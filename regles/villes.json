@@ -1,0 +1,17 @@
+{
+  "_commentaire": "Villes du monde. population = population municipale arrondie (INSEE). revenuRelatif = niveau de revenu par rapport à la moyenne (1 = moyenne). tags = atouts géographiques : 'cereales' (terres à blé), 'bois' (massif forestier exploité), 'port' (port pétrolier), 'raffinerie' (raffinerie en activité).",
+  "villes": [
+    { "id": "paris", "nom": "Paris", "lat": 48.8566, "lon": 2.3522, "population": 2100000, "revenuRelatif": 1.3, "tags": ["cereales"], "description": "Capitale. Ses besoins sont énormes ; les plaines à blé de la Beauce et de la Brie l'entourent." },
+    { "id": "lille", "nom": "Lille", "lat": 50.6292, "lon": 3.0573, "population": 236000, "revenuRelatif": 0.9, "tags": ["cereales"], "description": "Métropole du Nord, au cœur d'une grande plaine agricole." },
+    { "id": "le-havre", "nom": "Le Havre", "lat": 49.4944, "lon": 0.1079, "population": 166000, "revenuRelatif": 0.85, "tags": ["cereales", "port", "raffinerie"], "description": "Grand port de l'estuaire de la Seine. Raffinerie de Gonfreville et plateaux céréaliers du pays de Caux." },
+    { "id": "strasbourg", "nom": "Strasbourg", "lat": 48.5734, "lon": 7.7521, "population": 291000, "revenuRelatif": 1.0, "tags": ["cereales", "bois"], "description": "Capitale alsacienne, entre la plaine du Rhin et les forêts des Vosges." },
+    { "id": "rennes", "nom": "Rennes", "lat": 48.1173, "lon": -1.6778, "population": 227000, "revenuRelatif": 1.0, "tags": ["cereales"], "description": "Capitale bretonne, entourée de terres agricoles." },
+    { "id": "nantes", "nom": "Nantes", "lat": 47.2184, "lon": -1.5536, "population": 325000, "revenuRelatif": 1.0, "tags": ["cereales", "port", "raffinerie"], "description": "Sur l'estuaire de la Loire, avec le port et la raffinerie de Donges." },
+    { "id": "bordeaux", "nom": "Bordeaux", "lat": 44.8378, "lon": -0.5792, "population": 262000, "revenuRelatif": 1.05, "tags": ["bois", "port"], "description": "Porte de la forêt des Landes, le plus grand massif forestier cultivé d'Europe." },
+    { "id": "toulouse", "nom": "Toulouse", "lat": 43.6047, "lon": 1.4442, "population": 504000, "revenuRelatif": 1.0, "tags": ["cereales"], "description": "Ville rose, au milieu des coteaux céréaliers du Lauragais." },
+    { "id": "marseille", "nom": "Marseille", "lat": 43.2965, "lon": 5.3698, "population": 873000, "revenuRelatif": 0.9, "tags": ["port", "raffinerie"], "description": "Premier port de France. Le complexe de Fos-Lavéra reçoit et raffine le pétrole." },
+    { "id": "lyon", "nom": "Lyon", "lat": 45.7640, "lon": 4.8357, "population": 522000, "revenuRelatif": 1.1, "tags": ["raffinerie"], "description": "Carrefour du couloir rhodanien. La raffinerie de Feyzin est alimentée par oléoduc depuis Fos." },
+    { "id": "clermont-ferrand", "nom": "Clermont-Ferrand", "lat": 45.7772, "lon": 3.0870, "population": 147000, "revenuRelatif": 0.95, "tags": ["cereales", "bois"], "description": "Au pied des volcans : la Limagne fertile et les forêts du Massif central." },
+    { "id": "dijon", "nom": "Dijon", "lat": 47.3220, "lon": 5.0415, "population": 159000, "revenuRelatif": 0.95, "tags": ["cereales", "bois"], "description": "Capitale bourguignonne, entre plateaux céréaliers et forêts du Morvan." }
+  ]
+}

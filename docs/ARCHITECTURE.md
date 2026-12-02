@@ -1,0 +1,94 @@
+# Architecture de MD$EB
+
+## Contraintes de départ
+
+- PC Windows 10/11 **sans droits administrateur** et **sans compilation native**.
+- Lancement par double-clic, jeu accessible depuis un smartphone via un tunnel.
+- Code lisible par un amateur, commenté en français ; règles du jeu dans des fichiers de données.
+- Sobriété : rien ne tourne pour rien, ni en production ni pendant les tests.
+
+## Choix de la pile technique
+
+| Choix | Pourquoi |
+|---|---|
+| **Node.js portable** (zip officiel téléchargé dans `tools/`, empreinte SHA-256 vérifiée) | Un seul exécutable, sans installation ni droits admin. Même langage (JavaScript) côté serveur et navigateur : un amateur n'a qu'un langage à lire. |
+| **`node:sqlite`** (intégré à Node ≥ 22.13) | Base SQLite **sans module natif à compiler** (le point faible habituel sous Windows). Transactions atomiques, mode WAL, `VACUUM INTO` pour des sauvegardes cohérentes à chaud. |
+| **`ws`** (seule dépendance, 100 % JavaScript) | WebSocket pour pousser l'horloge et les mises à jour de marché aux navigateurs. |
+| **Aucun framework web, aucun outil de build** | Serveur HTTP de Node + modules ES natifs du navigateur. Pas de `node_modules` géant, pas d'étape de compilation : on modifie un fichier, on relance, c'est tout. |
+| **Tests avec `node:test`** | Intégré à Node, aucune dépendance de test. |
+| **`cloudflared` quick tunnel** | Gratuit, sans compte, sans ouvrir de port sur la box ; l'exécutable est portable. |
+
+## Organisation des dossiers
+
+```
+start.bat / tunnel.bat / restore.bat   lanceurs (appellent les scripts PowerShell)
+scripts/        start.ps1, tunnel.ps1, restore.ps1, commun.ps1, simuler.js
+regles/         toutes les règles du jeu (JSON)
+server/         le serveur
+  moteur/       le cœur de la simulation, sans aucune entrée/sortie
+public/         l'application web (HTML, CSS, modules JS)
+docs/wiki/      pages du wiki écrites à la main (Markdown)
+test/           tests automatiques
+data/           la partie (SQLite) — non versionné
+backups/        sauvegardes — non versionné
+tools/          Node portable, cloudflared — non versionné
+```
+
+## Le moteur (`server/moteur/`)
+
+Le moteur est **pur** : il ne lit ni l'heure, ni le disque, ni le réseau. Il reçoit un état et un instant, et calcule.
+
+- **Pas fixe de 5 minutes**, aligné sur l'heure (0 h 00, 0 h 05…). `Simulation.avancerJusqua(t)` exécute tous les pas manquants jusqu'à `t`. C'est la même fonction qui sert :
+  - en production, une fois toutes les 5 minutes ;
+  - au **rattrapage** après un arrêt (par lots, avec un plafond de 60 jours) ;
+  - aux **tests et simulations accélérées** (30 jours ≈ 4 s).
+- **Déterministe** : le hasard vient d'un générateur à graine (mulberry32) dont l'état est sauvegardé. Même état + même instant ⇒ même résultat.
+- **Horloge injectable** : l'application reçoit une fonction `maintenant()`. Les tests passent une horloge factice qu'ils avancent à volonté.
+- **Argent en centimes entiers** : aucune erreur d'arrondi. Toute création ou destruction d'argent passe par `moteur/argent.js` et est rangée dans une catégorie de **source** ou de **puits**. L'identité *masse monétaire = sources − puits* est vérifiée par les tests.
+
+| Module | Rôle |
+|---|---|
+| `carnet.js` | carnet d'ordres d'un marché : priorité prix puis ancienneté, exécution au prix de l'ordre déjà présent |
+| `ordres.js` | passer/annuler un ordre, réserver l'argent ou le stock, régler les échanges, taxe, bougies |
+| `producteurs.js` | producteurs PNJ : coût, prix demandé selon le stock, production, achats d'intrants, dividendes |
+| `population.js` | habitants : besoins selon l'heure et le jour, pouvoir d'achat, ordres d'achat par tranches |
+| `argent.js` | grand livre des sources et puits |
+| `simulation.js` | création du monde, enchaînement des pas, joueurs |
+
+## Le serveur (`server/`)
+
+- `application.js` assemble tout : charge la partie (ou la crée), rattrape le temps perdu, puis **programme un seul minuteur jusqu'au prochain pas** (pas de boucle active). Après chaque pas : écriture en base dans une transaction, diffusion d'un court message aux navigateurs connectés.
+- `stockage.js` : SQLite. L'état de la simulation est un document JSON ; l'historique (bougies horaires, échanges des joueurs, flux journaliers) est dans des tables.
+- `indicateurs.js` : transforme l'état en valeurs **expliquées** (format standard ci-dessous).
+- `serveur-http.js` : API JSON + fichiers statiques (liste blanche du dossier `public/`). `temps-reel.js` : WebSocket.
+- `comptes.js`, `securite.js` : comptes, sessions, limites.
+- `wiki.js`, `markdown.js` : wiki (pages écrites + pages générées depuis `regles/`), recherche.
+- `sauvegardes.js` : sauvegarde quotidienne et au démarrage, rotation.
+
+### Format standard d'une valeur expliquée
+
+```json
+{ "v": 2.81, "u": "€/kg", "d": "Prix du pain à Paris",
+  "l": [ { "t": "Dernier échange", "v": 2.81, "u": "€/kg" }, { "t": "…", "o": "+" } ],
+  "w": "origine-des-prix" }
+```
+
+`v` valeur, `u` unité, `d` description, `l` lignes de détail (texte, valeur, unité, opérateur), `w` page du wiki. Le navigateur a **un seul composant d'infobulle** pour toutes ces valeurs (survol sur PC, toucher sur mobile).
+
+## Sécurité
+
+- Le serveur écoute sur `127.0.0.1` uniquement ; l'accès extérieur passe exclusivement par le tunnel.
+- Mots de passe hachés avec **scrypt** (sel aléatoire) ; jetons de session aléatoires, stockés hachés (SHA-256), cookie `HttpOnly`, `SameSite=Strict`, `Secure` derrière le tunnel.
+- Requêtes POST : en-tête `X-MDEB` obligatoire et contrôle de l'origine (protection CSRF).
+- Limitation des tentatives (connexion, inscription, ordres) par adresse IP et par compte.
+- Toutes les entrées sont validées côté serveur (types, bornes, listes autorisées).
+- Fichiers servis : uniquement ceux du dossier `public/`, chemins normalisés ; **aucun accès aux autres fichiers du PC**.
+- En-têtes de sécurité : CSP stricte (pas de script ni de style en ligne), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`.
+- Le HTML du wiki est produit par le serveur avec échappement systématique.
+
+## Sobriété (coût)
+
+- Un pas toutes les 5 minutes, calculé en quelques millisecondes ; entre deux pas, le serveur dort.
+- Les navigateurs reçoivent un message par pas et rechargent uniquement l'écran affiché (avec un délai minimal).
+- Historique compacté en bougies horaires ; seuls les 30 derniers échanges par marché sont gardés en mémoire.
+- Tests et simulations entièrement accélérés : `npm test` dure environ 5 secondes et n'ouvre de serveur que le temps d'un test, sur un port aléatoire, arrêté aussitôt.

@@ -1,0 +1,27 @@
+{
+  "_commentaire": "Produits échangés. Les prix sont en centimes d'euro. 'consommation' n'existe que pour les biens achetés par les habitants : besoin par habitant et par jour, valeur perçue (prix jugé normal par un habitant au pouvoir d'achat moyen), et tranches de demande (part du besoin, prix maximum en multiple de la valeur perçue).",
+  "ressources": [
+    { "id": "petrole", "nom": "Pétrole brut", "unite": "baril", "symbole": "bl", "categorie": "brute",
+      "description": "Pétrole brut importé par bateau (1 baril = 159 litres). La France en produit très peu : il arrive dans les ports puis gagne les raffineries, parfois par oléoduc." },
+    { "id": "carburant", "nom": "Carburant", "unite": "hectolitre", "symbole": "hL", "categorie": "finale",
+      "description": "Gazole et essence (1 hL = 100 litres), taxes comprises. Consommé par les habitants, mais aussi par les fermes et les exploitations forestières : c'est le carrefour des trois filières.",
+      "consommation": { "besoinParHabitantJour": 0.015, "valeurPercue": 17500, "profilHoraire": "carburant", "profilHebdo": "carburant",
+        "tranches": [ { "part": 0.6, "prix": 1.35 }, { "part": 0.3, "prix": 1.05 }, { "part": 0.1, "prix": 0.85 } ] } },
+    { "id": "cereales", "nom": "Céréales", "unite": "quintal", "symbole": "q", "categorie": "brute",
+      "description": "Blé tendre (1 quintal = 100 kg). Cultivé dans les grandes plaines, acheté par les moulins." },
+    { "id": "farine", "nom": "Farine", "unite": "sac de 25 kg", "symbole": "sac", "categorie": "intermediaire",
+      "description": "Farine de blé en sacs de 25 kg, produite par les moulins et achetée par les boulangeries." },
+    { "id": "pain", "nom": "Pain", "unite": "kg", "symbole": "kg", "categorie": "finale",
+      "description": "Pain frais, vendu au kilo. Un besoin de base : les habitants en achètent même s'il est cher.",
+      "consommation": { "besoinParHabitantJour": 0.12, "valeurPercue": 380, "profilHoraire": "pain", "profilHebdo": "pain",
+        "tranches": [ { "part": 0.6, "prix": 1.4 }, { "part": 0.3, "prix": 1.1 }, { "part": 0.1, "prix": 0.85 } ] } },
+    { "id": "bois", "nom": "Bois d'œuvre", "unite": "m³ de grumes", "symbole": "m³", "categorie": "brute",
+      "description": "Troncs abattus et ébranchés (grumes), mesurés en mètres cubes. Achetés par les scieries." },
+    { "id": "planches", "nom": "Planches", "unite": "m³ de sciages", "symbole": "m³", "categorie": "intermediaire",
+      "description": "Bois scié (planches, madriers), mesuré en mètres cubes. Acheté par les fabriques de meubles." },
+    { "id": "meubles", "nom": "Meubles", "unite": "meuble", "symbole": "u", "categorie": "finale",
+      "description": "Meubles en bois massif. Un achat qu'on peut reporter : la demande baisse vite quand le prix monte, et les magasins sont fermés la nuit.",
+      "consommation": { "besoinParHabitantJour": 0.0015, "valeurPercue": 24000, "profilHoraire": "magasins", "profilHebdo": "magasins",
+        "tranches": [ { "part": 0.3, "prix": 1.25 }, { "part": 0.4, "prix": 1.0 }, { "part": 0.3, "prix": 0.8 } ] } }
+  ]
+}

@@ -1,0 +1,126 @@
+'use strict';
+/*
+ * Simulation accélérée sans joueur : fait tourner le monde N jours d'un coup et relève,
+ * chaque jour à midi (heure de Paris), quelques indicateurs.
+ *
+ * Utilisée par :
+ *   - le test automatique « 30 jours » (test/simulation-30-jours.test.js) ;
+ *   - le script `npm run simuler` qui écrit le rapport docs/RAPPORT-SIMULATION.md.
+ */
+const { Simulation } = require('./moteur/simulation');
+const argent = require('./moteur/argent');
+
+const JOUR = 86400000;
+
+/**
+ * @param regles  règles chargées
+ * @param jours   nombre de jours à simuler
+ * @param t0      instant de départ (par défaut : lundi 5 janvier 2026, minuit à Paris)
+ */
+function simulerJours(regles, jours, t0 = Date.UTC(2026, 0, 4, 23, 0)) {
+  const sim = new Simulation(regles, null, { t0 });
+  const masseInitiale = argent.masseMonetaire(sim.etat);
+  const releves = [];
+  const debut = Date.now();
+  // Un relevé par jour à 12 h, heure de Paris (13 h après t0) ; le dernier à la fin de la période.
+  for (let j = 0; j <= jours; j++) {
+    const t = t0 + j * JOUR + 13 * 3600000;
+    sim.avancerJusqua(Math.min(t, t0 + jours * JOUR), { tailleLot: 1e9 });
+    releves.push(relever(sim, regles, j));
+  }
+  sim.avancerJusqua(t0 + jours * JOUR, { tailleLot: 1e9 });
+  return { sim, releves, masseInitiale, dureeMs: Date.now() - debut, nbPas: sim.etat.nbPas };
+}
+
+function relever(sim, regles, jour) {
+  const etat = sim.etat;
+  const prix = {};
+  for (const [cle, m] of Object.entries(etat.marches)) prix[cle] = m.dernierPrix;
+  const satisfaction = {};
+  for (const v of regles.villes) satisfaction[v.id] = { ...etat.agents[`pop:${v.id}`].satisfaction };
+  return {
+    jour,
+    t: etat.dernierPas,
+    masse: argent.masseMonetaire(etat),
+    soldeTheorique: argent.soldeTheorique(etat),
+    flux: { ...etat.flux.totaux },
+    fluxHier: { ...etat.flux.hier },
+    cours: { ...etat.cours },
+    prix,
+    satisfaction,
+  };
+}
+
+module.exports = { simulerJours };
+
+/*
+ * Vérifications de santé de l'économie après une simulation accélérée.
+ * Retourne une liste [{ nom, ok, detail }].
+ */
+function verifier(regles, res) {
+  const { releves, masseInitiale, sim } = res;
+  const v = [];
+  const ajouter = (nom, ok, detail) => v.push({ nom, ok: Boolean(ok), detail });
+
+  // 1. Pas d'argent créé de nulle part : identité comptable exacte, chaque jour.
+  const ecarts = releves.filter((r) => r.masse !== r.soldeTheorique);
+  ajouter("Aucun argent créé de nulle part (masse = sources − puits, chaque jour, au centime)", ecarts.length === 0,
+    ecarts.length ? `${ecarts.length} jour(s) en écart` : `${releves.length} relevés exacts`);
+
+  // 2. La masse monétaire reste dans une bande raisonnable et se stabilise.
+  const ratios = releves.map((r) => r.masse / masseInitiale);
+  const min = Math.min(...ratios);
+  const max = Math.max(...ratios);
+  ajouter('Masse monétaire entre 80 % et 125 % de la masse initiale', min >= 0.8 && max <= 1.25,
+    `de ${(min * 100).toFixed(1)} % à ${(max * 100).toFixed(1)} %`);
+  if (releves.length > 11) {
+    const recent = releves.slice(-11);
+    const derive = Math.abs(recent.at(-1).masse / recent[0].masse - 1);
+    ajouter('Masse monétaire stable sur les 10 derniers jours (dérive < 5 %)', derive < 0.05, `dérive ${(derive * 100).toFixed(2)} %`);
+  }
+
+  // 3. Prix bornés : chaque marché approvisionné par un PNJ reste entre 0,5 et 2 fois son prix de départ.
+  let horsBornes = [];
+  let sansPrix = [];
+  for (const ville of regles.villes) {
+    for (const def of regles.producteursParVille[ville.id]) {
+      const cle = `${ville.id}|${def.produit}`;
+      const depart = regles.prixDepart[ville.id][def.produit];
+      for (const r of releves.slice(1)) {
+        const p = r.prix[cle];
+        if (p === null || p === undefined) { sansPrix.push(`${cle} (J${r.jour})`); continue; }
+        if (!(p >= 0.5 * depart && p <= 2 * depart)) horsBornes.push(`${cle} J${r.jour} : ${p} c (départ ${depart} c)`);
+      }
+    }
+  }
+  sansPrix = [...new Set(sansPrix.map((x) => x.split(' ')[0]))];
+  ajouter('Tous les marchés approvisionnés ont des échanges', sansPrix.length === 0, sansPrix.length ? sansPrix.join(', ') : 'oui');
+  ajouter('Prix bornés (entre 0,5 et 2 fois le prix de départ, chaque jour)', horsBornes.length === 0, horsBornes.length ? horsBornes.slice(0, 5).join(' ; ') : 'aucun dépassement');
+
+  // 4. Pas d'emballement en fin de période : variation des 10 derniers jours < 30 %.
+  if (releves.length > 11) {
+    const a = releves.at(-11);
+    const b = releves.at(-1);
+    const emballes = [];
+    for (const cle of Object.keys(b.prix)) {
+      if (a.prix[cle] && b.prix[cle] && Math.abs(b.prix[cle] / a.prix[cle] - 1) > 0.3) emballes.push(`${cle} : ${a.prix[cle]} → ${b.prix[cle]}`);
+    }
+    ajouter("Pas d'emballement sur les 10 derniers jours (variation < 30 %)", emballes.length === 0, emballes.length ? emballes.join(' ; ') : 'aucun');
+  }
+
+  // 5. L'économie ne s'effondre pas : les habitants trouvent de quoi vivre.
+  const fin = releves.at(-1);
+  const seuils = { pain: 0.95, carburant: 0.8, meubles: 0.6 };
+  const insatisfaits = [];
+  for (const [ville, sat] of Object.entries(fin.satisfaction)) {
+    for (const [p, s] of Object.entries(sat)) if (s < (seuils[p] ?? 0.5)) insatisfaits.push(`${ville} ${p} ${(s * 100).toFixed(0)} %`);
+  }
+  ajouter('Habitants approvisionnés en fin de période (pain ≥ 95 %, carburant ≥ 80 %, meubles ≥ 60 %)', insatisfaits.length === 0, insatisfaits.length ? insatisfaits.join(', ') : 'oui');
+
+  // 6. Aucun compte négatif, aucune valeur aberrante.
+  const anomalies = Object.values(sim.etat.agents).filter((a) => !Number.isInteger(a.argent) || a.argent < 0 || a.argentEngage < 0 || a.argentEngage > a.argent);
+  ajouter('Aucun solde négatif ni valeur aberrante', anomalies.length === 0, anomalies.length ? anomalies.map((a) => a.id).join(', ') : 'oui');
+  return v;
+}
+
+module.exports.verifier = verifier;

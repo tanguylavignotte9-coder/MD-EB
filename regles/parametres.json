@@ -1,0 +1,103 @@
+{
+  "_commentaire": "Paramètres de l'économie et du serveur. Montants en centimes d'euro (100 = 1 €). Les vitesses sont exprimées 'par heure' de jeu : elles ne dépendent pas du pas de simulation.",
+
+  "serveur": {
+    "_commentaire": "hote 127.0.0.1 = seul ce PC (et le tunnel) peut se connecter. Ne pas mettre 0.0.0.0 sans savoir pourquoi.",
+    "port": 3000,
+    "hote": "127.0.0.1"
+  },
+
+  "temps": {
+    "fuseau": "Europe/Paris",
+    "pasMinutes": 5,
+    "rattrapageMaxJours": 60,
+    "tailleLotRattrapage": 288,
+    "heuresNuit": [0, 1, 2, 3, 4, 5]
+  },
+
+  "monde": {
+    "graine": 20260101
+  },
+
+  "argent": {
+    "_commentaire": "Sources (création d'argent) et puits (destruction). Tous sont tracés dans le grand livre.",
+    "capitalDepartJoueur": 1000000,
+    "taxeTransaction": 0.003,
+    "revenuExterieurParHabitantJour": 400,
+    "epargneReferenceParHabitant": 2000,
+    "tauxDepenseHorsFilieresParJour": 1.0,
+    "pouvoirAchatMin": 0.6,
+    "pouvoirAchatMax": 1.4
+  },
+
+  "joueurs": {
+    "villeDepartDefaut": "paris",
+    "stockDepart": { "cereales": 20, "farine": 10 }
+  },
+
+  "producteurs": {
+    "_commentaire": "Comportement des producteurs PNJ. Les durées sont en heures de jeu.",
+    "margeCible": 0.10,
+    "facteurCapacite": 1.6,
+    "stockCibleHeures": 12,
+    "intrantsCibleHeures": 12,
+    "correctionStockHeures": 6,
+    "sensibilitePrixStock": 0.3,
+    "sensibiliteAchat": 0.1,
+    "tresorerieJours": 3,
+    "plancherPrix": 0.85,
+    "plafondPrix": 3.0,
+    "partDividendeParJour": 2,
+    "seuilRecapitalisation": 0.2,
+    "ecartDeuxiemeTranche": 0.04,
+    "partDeuxiemeTranche": 0.3
+  },
+
+  "conjoncture": {
+    "_commentaire": "Cours mondiaux (hors simulation) qui fluctuent lentement autour de 1. Ils multiplient le coût externe des recettes qui y font référence (champ indiceCours). volatiliteJour = amplitude typique d'une journée ; rappelJour = force qui ramène le cours vers 1.",
+    "petrole":  { "volatiliteJour": 0.025, "rappelJour": 0.08, "min": 0.6, "max": 1.6 },
+    "cereales": { "volatiliteJour": 0.012, "rappelJour": 0.05, "min": 0.7, "max": 1.4 },
+    "bois":     { "volatiliteJour": 0.008, "rappelJour": 0.05, "min": 0.8, "max": 1.25 }
+  },
+
+  "population": {
+    "bruitDemande": 0.05,
+    "partMaxEpargneEngagee": 0.5
+  },
+
+  "profilsHoraires": {
+    "_commentaire": "Intensité de la consommation heure par heure (0 h à 23 h). Les valeurs sont renormalisées pour que la moyenne fasse 1 : seule la forme compte.",
+    "pain":      [0.1, 0.05, 0.05, 0.05, 0.1, 0.4, 1.4, 2.2, 2.0, 1.3, 1.1, 1.6, 1.8, 1.0, 0.8, 0.9, 1.3, 1.8, 2.0, 1.6, 1.0, 0.5, 0.3, 0.15],
+    "carburant": [0.2, 0.1, 0.1, 0.1, 0.2, 0.6, 1.5, 2.0, 1.6, 1.1, 1.0, 1.1, 1.2, 1.1, 1.1, 1.3, 1.7, 2.0, 1.8, 1.3, 0.9, 0.6, 0.4, 0.3],
+    "magasins":  [0, 0, 0, 0, 0, 0, 0, 0.1, 0.3, 1.2, 1.8, 2.0, 1.6, 1.4, 1.8, 2.2, 2.4, 2.4, 2.2, 1.6, 0.6, 0.1, 0, 0]
+  },
+
+  "profilsHebdo": {
+    "_commentaire": "Intensité du lundi au dimanche, renormalisée à une moyenne de 1.",
+    "pain":      [1.0, 1.0, 1.0, 1.0, 1.0, 1.2, 1.1],
+    "carburant": [1.05, 1.0, 1.0, 1.0, 1.15, 0.95, 0.85],
+    "magasins":  [0.9, 1.0, 1.0, 1.0, 1.1, 1.6, 0.4]
+  },
+
+  "historique": {
+    "bougieMinutes": 60,
+    "derniersEchanges": 30,
+    "joursGraphique": 7
+  },
+
+  "sauvegardes": {
+    "heureLocale": 4,
+    "nombreAGarder": 14
+  },
+
+  "securite": {
+    "dureeSessionJours": 30,
+    "requetesParMinuteParIp": 240,
+    "echecsConnexionMaxParIp": 10,
+    "echecsConnexionMaxParPseudo": 5,
+    "fenetreEchecsMinutes": 15,
+    "inscriptionsMaxParIpParHeure": 3,
+    "ordresMaxParMinuteParJoueur": 30,
+    "connexionsTempsReelMaxParIp": 6
+  }
+}

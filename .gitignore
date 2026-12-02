@@ -1,0 +1,11 @@
+# Runtime portable (Node.js, cloudflared) téléchargé par start.bat / tunnel.bat
+/tools/
+# Dépendances
+node_modules/
+# Données de la partie et sauvegardes
+/data/
+/backups/
+# Divers
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14213d">
+  <meta name="description" content="MD$EB — l'app de l'entrepreneur : marchés, prix et économie de la France en temps réel.">
+  <title>MD$EB</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <header class="entete">
+    <a class="marque" href="#/tableau" aria-label="MD$EB — accueil">MD<span>$</span>EB</a>
+    <nav class="nav" id="nav" aria-label="Navigation principale" hidden>
+      <a href="#/tableau" data-route="tableau">Tableau de bord</a>
+      <a href="#/carte" data-route="carte">Carte</a>
+      <a href="#/marches" data-route="marches">Marchés</a>
+      <a href="#/wiki" data-route="wiki">Wiki</a>
+      <a href="#/entreprises" data-route="entreprises" class="bientot">Entreprises</a>
+      <a href="#/logistique" data-route="logistique" class="bientot">Logistique</a>
+      <a href="#/finances" data-route="finances" class="bientot">Finances</a>
+      <a href="#/messages" data-route="messages" class="bientot">Messages</a>
+    </nav>
+    <div class="entete-droite">
+      <span class="horloge" id="horloge" title="Heure de Paris">--:--</span>
+      <span class="etat-lien" id="etat-lien" title="Connexion temps réel"></span>
+      <button class="bouton-discret" id="deconnexion" hidden>Déconnexion</button>
+    </div>
+  </header>
+  <main id="contenu" class="contenu" tabindex="-1">
+    <p class="chargement">Chargement…</p>
+  </main>
+  <div id="infobulle" class="infobulle" role="tooltip" hidden></div>
+  <div id="notification" class="notification" role="status" aria-live="polite" hidden></div>
+  <noscript>MD$EB a besoin de JavaScript pour fonctionner.</noscript>
+</body>
+</html>

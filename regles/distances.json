@@ -1,0 +1,16 @@
+{
+  "_commentaire": "Distances routières approximatives en km (itinéraire autoroutier usuel). Chaque paire n'est écrite qu'une fois : la distance est la même dans les deux sens.",
+  "distances": {
+    "paris":            { "lille": 225, "le-havre": 197, "strasbourg": 490, "rennes": 350, "nantes": 385, "bordeaux": 585, "toulouse": 680, "marseille": 775, "lyon": 465, "clermont-ferrand": 420, "dijon": 315 },
+    "lille":            { "le-havre": 295, "strasbourg": 525, "rennes": 560, "nantes": 600, "bordeaux": 800, "toulouse": 905, "marseille": 1000, "lyon": 690, "clermont-ferrand": 640, "dijon": 500 },
+    "le-havre":         { "strasbourg": 680, "rennes": 280, "nantes": 380, "bordeaux": 640, "toulouse": 830, "marseille": 970, "lyon": 660, "clermont-ferrand": 580, "dijon": 500 },
+    "strasbourg":       { "rennes": 830, "nantes": 860, "bordeaux": 960, "toulouse": 970, "marseille": 800, "lyon": 490, "clermont-ferrand": 620, "dijon": 330 },
+    "rennes":           { "nantes": 110, "bordeaux": 450, "toulouse": 690, "marseille": 1030, "lyon": 720, "clermont-ferrand": 560, "dijon": 615 },
+    "nantes":           { "bordeaux": 345, "toulouse": 565, "marseille": 980, "lyon": 680, "clermont-ferrand": 510, "dijon": 620 },
+    "bordeaux":         { "toulouse": 245, "marseille": 645, "lyon": 555, "clermont-ferrand": 370, "dijon": 690 },
+    "toulouse":         { "marseille": 405, "lyon": 540, "clermont-ferrand": 375, "dijon": 725 },
+    "marseille":        { "lyon": 315, "clermont-ferrand": 475, "dijon": 505 },
+    "lyon":             { "clermont-ferrand": 165, "dijon": 195 },
+    "clermont-ferrand": { "dijon": 305 }
+  }
+}
