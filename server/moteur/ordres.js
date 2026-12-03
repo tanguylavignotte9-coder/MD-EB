@@ -81,7 +81,14 @@ function regler(ctx, achat, vente, q, prix) {
     const avant = Math.max(0, stock(acheteur, marche.ville, marche.produit));
     const ancien = acheteur.prixMoyenAchat[marche.produit] || prix;
     acheteur.prixMoyenAchat[marche.produit] = (avant * ancien + q * prix) / (avant + q);
+    if (acheteur.compte) acheteur.compte.jour.achats = (acheteur.compte.jour.achats || 0) + montant + taxeA;
+    // Une douane n'achète que pour exporter.
+    if (acheteur.genre === 'douane' && acheteur.aExporter) {
+      acheteur.aExporter[marche.produit] = (acheteur.aExporter[marche.produit] || 0) + q;
+      acheteur.valeurExport[marche.produit] = (acheteur.valeurExport[marche.produit] || 0) + montant;
+    }
   }
+  if (vendeur.type === 'pnj' && vendeur.compte) vendeur.compte.jour.ventes = (vendeur.compte.jour.ventes || 0) + montant - taxeV;
 
   // Marchandise.
   if (vendeur.type === 'entreprise') reglerVendeurEntreprise(ctx, vendeur, vente, q, montant, taxeV);
@@ -92,7 +99,10 @@ function regler(ctx, achat, vente, q, prix) {
   // Mémoire du marché.
   enregistrerEchange(ctx, q, prix, acheteur, vendeur);
   if (acheteur.type === 'pnj') acheteur.achatsPas[marche.produit] = (acheteur.achatsPas[marche.produit] || 0) + q;
-  if (vendeur.type === 'pnj') vendeur.ventesPas += q;
+  if (vendeur.type === 'pnj') {
+    vendeur.ventesPas += q;
+    if (vendeur.ventesProduit) vendeur.ventesProduit[marche.produit] = (vendeur.ventesProduit[marche.produit] || 0) + q;
+  }
   if (ctx.surEchange) ctx.surEchange({ marche, q, prix, acheteur, vendeur, taxeA, taxeV, t: ctx.t, achat, vente });
 }
 
@@ -154,13 +164,15 @@ function quotaAchat(etat, regles, ent, ville, produit) {
 }
 
 // Vérifie qu'un lieu peut servir pour un ordre d'une entreprise sur ce marché.
-function verifierLieu(etat, regles, agent, lieuId, ville, produit, reservoir = false) {
+// Un chantier (P4) peut recevoir ses matériaux de construction (ordres d'achat), rien d'autre.
+function verifierLieu(etat, regles, agent, lieuId, ville, produit, reservoir = false, sens = 'achat') {
   const l = lieux.lieu(etat, lieuId);
   if (!l || l.ent !== agent.id) throw new Error('Lieu inconnu : choisissez un de vos sites ou véhicules.');
   if (lieux.estVehicule(l) && l.statut !== 'parque') throw new Error("Ce véhicule n'est pas garé : il ne peut ni charger ni vendre.");
   if (l.ville !== ville) throw new Error(`Ce lieu n'est pas à ${regles.villeParId[ville].nom}.`);
-  if (!lieux.estVehicule(l) && l.statut !== 'actif') throw new Error("Ce site n'est pas encore en service.");
-  if (!reservoir && !lieux.accepte(regles, l, produit)) throw new Error(regles.ressourceParId[produit].liquide ? 'Un liquide ne voyage que dans un camion-citerne.' : 'Un camion-citerne ne transporte que des liquides.');
+  const chantierOk = l.statut === 'chantier' && sens === 'achat';
+  if (!lieux.estVehicule(l) && l.statut !== 'actif' && !chantierOk) throw new Error("Ce site n'est pas encore en service.");
+  if (!reservoir && !lieux.accepte(regles, l, produit)) throw new Error(lieux.raisonRefus(regles, l, produit));
   return l;
 }
 
@@ -199,10 +211,11 @@ function placerOrdre(ctx, agent, { ville, produit, sens, prix, qte, lieu = null,
   if (!marche) throw new Error('Marché inconnu.');
   if (agent.type === 'joueur') throw new Error("Depuis P2, on achète et on vend au nom d'une entreprise, depuis un de ses sites ou véhicules.");
   const ent = agent.type === 'entreprise';
+  if (ent && regles.ressourceParId[produit].conditionnement === 'reseau') throw new Error("L'électricité ne s'achète pas au carnet : vos sites sont raccordés au réseau et paient ce qu'ils consomment (et vos centrales y vendent ce qu'elles produisent).");
   let l = null;
   if (ent) {
     if (agent.statut !== 'active' && sens === 'achat') throw new Error("Entreprise en cessation d'activité : achats impossibles.");
-    l = verifierLieu(etat, regles, agent, lieu, ville, produit, reservoir);
+    l = verifierLieu(etat, regles, agent, lieu, ville, produit, reservoir, sens);
   }
 
   let reserve = 0;
@@ -210,8 +223,12 @@ function placerOrdre(ctx, agent, { ville, produit, sens, prix, qte, lieu = null,
     reserve = reservation(regles, prix, qte);
     if (reserve > argentDisponible(agent)) throw new Error('Argent disponible insuffisant (pensez aux ordres déjà ouverts et à la taxe).');
     if (ent) {
+      // P4 : les matériaux livrés à un chantier (mis en œuvre dans le bâtiment, jamais revendus)
+      // échappent au plafond anti-accaparement, dans la limite de ce qui manque au chantier.
+      const manqueChantier = l.statut === 'chantier' ? resteChantier(etat, regles, agent, l, produit) : null;
+      if (manqueChantier !== null && qte > manqueChantier + 1e-9) throw new Error(`Ce chantier n'a plus besoin que de ${Math.max(0, Math.floor(manqueChantier))} unités de ce matériau (ordres ouverts compris).`);
       const qa = quotaAchat(etat, regles, agent, ville, produit);
-      if (qte > qa.reste) throw new Error(`Règle anti-accaparement : vous pouvez encore acheter ${qa.reste} unités sur ce marché aujourd'hui (plafond ${qa.quota} par jour).`);
+      if (manqueChantier === null && qte > qa.reste) throw new Error(`Règle anti-accaparement : vous pouvez encore acheter ${qa.reste} unités sur ce marché aujourd'hui (plafond ${qa.quota} par jour).`);
       if (!reservoir && qte > lieux.quantiteQuiTient(regles, l, produit) + 1e-9) throw new Error('Pas assez de place dans ce lieu pour cette quantité.');
     }
   } else if (sens === 'vente') {
@@ -300,7 +317,15 @@ function ordresDuLieu(etat, agent, lieuId) {
   return ordresOuverts(etat, agent).filter((o) => o.lieu === lieuId);
 }
 
+// Ce qui manque encore à un chantier pour un matériau, déduction faite des ordres d'achat ouverts.
+function resteChantier(etat, regles, agent, l, produit) {
+  const requis = regles.siteParId[l.type].construction.materiaux[produit] || 0;
+  let ouvert = 0;
+  for (const o of ordresDuLieu(etat, agent, l.id)) if (o.produit === produit && o.sens === 'achat') ouvert += o.qte;
+  return Math.max(0, requis - lieux.stock(l, produit) - ouvert);
+}
+
 module.exports = {
-  cleMarche, stock, ajouterStock, engage, argentDisponible, stockDisponible,
-  reservation, taxe, placerOrdre, annulerOrdre, annulerTousLesOrdres, ordresOuverts, ordresDuLieu, quotaAchat,
+  cleMarche, stock, ajouterStock, engage, ajouterEngage, argentDisponible, stockDisponible, enregistrerEchange,
+  reservation, taxe, placerOrdre, annulerOrdre, annulerTousLesOrdres, ordresOuverts, ordresDuLieu, resteChantier, quotaAchat,
 };

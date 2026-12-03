@@ -24,6 +24,7 @@ const compta = require('./compta');
 const ordres = require('./ordres');
 const E = require('./entreprises');
 const fret = require('./fret');
+const matiere = require('./matiere');
 
 const H = 3600000;
 
@@ -94,6 +95,7 @@ function rendreVehicule(ctx, ent, veh) {
   if (ordres.ordresDuLieu(etat, ent, veh.id).length) throw new Error("Annulez d'abord les ordres passés depuis ce véhicule.");
   // Le carburant qui reste dans le réservoir est rendu avec le véhicule (perte).
   if (veh.reservoir.valeur > 0) compta.ecrire(ent, 'conso_carburant', -veh.reservoir.valeur, [veh.id]);
+  if (veh.reservoir.q > 0) matiere.perdre(etat, 'carburant', veh.reservoir.q);
   delete etat.vehicules[veh.id];
   ent.vehicules = ent.vehicules.filter((x) => x !== veh.id);
   for (const r of ent.regles) if (r.lieu === veh.id) r.actif = false;
@@ -117,11 +119,12 @@ function transferer(ctx, ent, de, vers, produit, q, options = {}) {
   if (de.id === vers.id) throw new Error('Choisissez deux lieux différents.');
   for (const l of [de, vers]) {
     if (lieux.estVehicule(l) && l.statut !== 'parque') throw new Error(`${l.nom} n'est pas garé.`);
-    if (!lieux.estVehicule(l) && l.statut !== 'actif') throw new Error(`${l.nom} n'est pas encore en service.`);
+    // Un chantier (P4) peut recevoir ses matériaux.
+    if (!lieux.estVehicule(l) && l.statut !== 'actif' && !(l === vers && l.statut === 'chantier')) throw new Error(`${l.nom} n'est pas encore en service.`);
   }
   if (de.ville !== vers.ville) throw new Error('Les deux lieux doivent être dans la même ville (sinon, il faut un trajet).');
   if (!regles.ressourceParId[produit]) throw new Error('Produit inconnu.');
-  if (!lieux.accepte(regles, vers, produit)) throw new Error(regles.ressourceParId[produit].liquide ? 'Un liquide ne voyage que dans un camion-citerne.' : 'Un camion-citerne ne transporte que des liquides.');
+  if (!lieux.accepte(regles, vers, produit)) throw new Error(lieux.raisonRefus(regles, vers, produit));
   let quantite = Math.min(q, lieux.disponible(de, produit));
   if (!options.partiel && quantite + 1e-9 < q) throw new Error('Stock disponible insuffisant.');
   const place = lieux.quantiteQuiTient(regles, vers, produit);
@@ -226,6 +229,7 @@ function partir(ctx, ent, veh, vers, destination = null) {
   veh.reservoir.q = Math.max(0, veh.reservoir.q - besoin);
   veh.reservoir.valeur = veh.reservoir.q > 1e-9 ? veh.reservoir.valeur - valeurBrulee : 0;
   compta.ecrire(ent, 'conso_carburant', -valeurBrulee, [veh.id]);
+  matiere.consommer(etat, 'carburant', besoin);
   // Entretien au km (réduit si l'entreprise a un dépôt dans la ville de départ).
   const depot = depotDans(etat, regles, ent, veh.ville);
   const reduc = depot ? regles.siteParId[depot.type].reductionEntretien || 0 : 0;

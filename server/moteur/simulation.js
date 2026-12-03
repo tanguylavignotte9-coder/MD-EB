@@ -21,7 +21,12 @@
 const argent = require('./argent');
 const carnet = require('./carnet');
 const ordres = require('./ordres');
-const { creerProducteur, agirProducteur } = require('./producteurs');
+const { creerProducteur, agirProducteur, agirCentrale, nouveauJourPnj } = require('./producteurs');
+const distribution = require('./distribution');
+const douanes = require('./douanes');
+const convois = require('./convois');
+const reseau = require('./reseau');
+const matiere = require('./matiere');
 const { creerPopulation, agirPopulation, nouveauJour, epargneReference } = require('./population');
 const { heureLocale } = require('../temps-paris');
 const aleatoire = require('../aleatoire');
@@ -42,7 +47,7 @@ const liquidation = require('./liquidation');
 const cessions = require('./cessions');
 const { lireChemin, ecrireChemin } = require('../regles');
 
-const VERSION_ETAT = 3;
+const VERSION_ETAT = 4;
 
 // Structures ajoutées en P2 (création d'un monde, ou migration d'un monde de P1).
 function ajouterStructuresP2(regles, etat) {
@@ -106,6 +111,164 @@ function migrerV2(regles, etat) {
   etat.version = 3;
 }
 
+// ---------------------------------------------------------------- P4 : un monde entièrement physique
+
+// Tous les PNJ « physiques » du monde, dans l'ordre où ils agissent.
+function tousLesPnj(regles) {
+  return [...regles.etablissements, ...regles.douanes, ...regles.distributeurs, ...regles.transporteurs];
+}
+
+// Ceux qui n'existent pas encore dans l'état.
+function pnjACreer(regles, etat) {
+  return tousLesPnj(regles).filter((def) => !etat.agents[def.id]);
+}
+
+function creerAgentPnj(regles, def) {
+  if (def.genre === 'distributeur') return distribution.creerDistributeur(regles, def);
+  if (def.genre === 'douane') return douanes.creerDouane(regles, def);
+  if (def.genre === 'transporteur') return convois.creerTransporteur(regles, def);
+  return creerProducteur(regles, def);
+}
+
+function ajouterStructuresP4(regles, etat) {
+  etat.convois = [];
+  etat.seq.convoi = 0;
+  etat.statsConvois = { jour: { convois: 0, vehicules: 0, lots: 0 }, hier: null };
+  for (const nom of Object.keys(regles.parametres.conjoncture || {})) if (!nom.startsWith('_') && etat.cours[nom] === undefined) etat.cours[nom] = 1;
+}
+
+/*
+ * Migration d'une partie de P3 (version 3) vers P4 (version 4). Voir docs/DECISIONS.md (D-P4-migration).
+ *
+ * Gardé tel quel : comptes, joueurs, entreprises (y compris concurrents PNJ), sites, véhicules,
+ * stocks des joueurs, emplacements, ordres des joueurs, grand livre, événements, actus.
+ * Reconstruit : les PNJ du monde (établissements, négociants, douanes, transporteurs, réseau).
+ *   1. Les anciens PNJ dont l'identifiant existe encore (même ville, même recette) sont gardés,
+ *      avec leur argent et leur stock ; on leur ajoute les champs nouveaux.
+ *   2. Les autres sont dissous : leur stock est confié au PNJ qui vend ce produit dans la même
+ *      ville (négociant, établissement, douane) — sinon il est perdu (compté en pertes au bilan
+ *      matière) ; leur argent va dans une « cagnotte ».
+ *   3. Les nouveaux PNJ reçoivent leur trésorerie de départ prise dans la cagnotte, puis, s'il en
+ *      manque, dans l'épargne des habitants (au plus la moitié). AUCUN argent n'est créé ni détruit :
+ *      si l'argent disponible ne suffit pas, toutes les trésoreries de départ sont réduites d'autant.
+ *   4. Les nouvelles villes reçoivent leurs habitants, leurs marchés et leurs emplacements ; l'épargne
+ *      de départ de ces habitants est financée comme la trésorerie des nouveaux PNJ (point 3).
+ *   5. Les anciennes missions de fret « des habitants » encore ouvertes sont retirées (elles ne
+ *      transportaient rien) ; celles en route sont livrées normalement.
+ *   6. Le bilan matière démarre après la migration (stock initial = ce qui existe alors).
+ */
+function migrerV3(regles, etat) {
+  const rapport = { gardes: 0, dissous: 0, crees: 0, stocksConfies: 0, stocksPerdus: {}, nouvellesVilles: [], argentRedistribue: 0, facteurTresorerie: 1 };
+  // 4. Nouvelles villes : marchés, habitants.
+  for (const v of regles.villes) {
+    for (const p of regles.ressources) {
+      const cle = ordres.cleMarche(v.id, p.id);
+      if (!etat.marches[cle]) etat.marches[cle] = carnet.creerMarche(v.id, p.id);
+    }
+    if (!etat.agents[`pop:${v.id}`]) {
+      const pop = creerPopulation(regles, v);
+      etat.agents[pop.id] = pop;
+      rapport.nouvellesVilles.push(v.id);
+    }
+  }
+  for (const v of regles.villes) {
+    const pop = etat.agents[`pop:${v.id}`];
+    for (const id of regles.produitsConsommes) {
+      for (const champ of ['resteBesoin', 'besoinPas', 'consoJour', 'besoinJour']) if (pop[champ][id] === undefined) pop[champ][id] = 0;
+      if (pop.satisfaction[id] === undefined) pop.satisfaction[id] = 1;
+    }
+  }
+  // 1-2. Anciens PNJ.
+  let cagnotte = 0;
+  const pot = { id: 'migration', argent: 0 };
+  const orphelins = [];
+  for (const a of Object.values(etat.agents)) {
+    if (a.type !== 'pnj') continue;
+    ordres.annulerTousLesOrdres(etat, a);
+    const def = regles.pnjParId[a.id];
+    if (def && def.genre !== 'distributeur' && def.genre !== 'douane' && def.genre !== 'transporteur') {
+      // Établissement gardé : nouveaux champs.
+      const neuf = creerAgentPnj(regles, def);
+      for (const [k, val] of Object.entries(neuf)) if (a[k] === undefined) a[k] = val;
+      a.genre = def.genre;
+      a.stocks[def.ville] = a.stocks[def.ville] || {};
+      for (const vv of Object.keys(a.stocks)) {
+        if (vv === def.ville) continue;
+        for (const [p, q] of Object.entries(a.stocks[vv])) if (q > 0) orphelins.push({ ville: vv, produit: p, q });
+        delete a.stocks[vv];
+      }
+      rapport.gardes += 1;
+      continue;
+    }
+    for (const [vv, parProduit] of Object.entries(a.stocks || {})) {
+      for (const [p, q] of Object.entries(parProduit)) if (q > 0) orphelins.push({ ville: vv, produit: p, q });
+    }
+    if (a.argent > 0) argent.transferer(etat, a, pot, a.argent, null, true);
+    else if (a.argent < 0) argent.transferer(etat, pot, a, -a.argent, null, true);
+    delete etat.agents[a.id];
+    rapport.dissous += 1;
+  }
+  // 3. Nouveaux PNJ (le réseau électrique, s'il n'existe pas déjà).
+  if (!etat.agents.reseau) reseau.creer(regles, etat);
+  // Les habitants des nouvelles villes reçoivent leur épargne de départ de la même façon.
+  const nouveaux = [
+    ...rapport.nouvellesVilles.map((id) => ({ id: `pop:${id}`, tresorerieCible: epargneReference(regles, regles.villeParId[id]), existe: true })),
+    ...pnjACreer(regles, etat),
+  ];
+  const besoin = nouveaux.reduce((s, d) => s + d.tresorerieCible, 0);
+  let disponible = pot.argent;
+  const pops = regles.villes.map((v) => etat.agents[`pop:${v.id}`]).filter((p) => !rapport.nouvellesVilles.includes(p.ville));
+  const epargnePops = pops.reduce((s, p) => s + Math.max(0, p.argent - p.argentEngage), 0);
+  if (disponible < besoin) {
+    const prendre = Math.min(besoin - disponible, Math.floor(epargnePops / 2));
+    for (const p of pops) {
+      const part = Math.floor(prendre * Math.max(0, p.argent - p.argentEngage) / Math.max(1, epargnePops));
+      if (part > 0) argent.transferer(etat, p, pot, part, null, true);
+    }
+    disponible = pot.argent;
+  }
+  rapport.facteurTresorerie = besoin > 0 ? Math.min(1, disponible / besoin) : 1;
+  for (const def of nouveaux) {
+    const a = def.existe ? etat.agents[def.id] : creerAgentPnj(regles, def);
+    etat.agents[a.id] = a;
+    const m = Math.min(pot.argent, Math.floor(def.tresorerieCible * rapport.facteurTresorerie));
+    if (m > 0) argent.transferer(etat, pot, a, m, null, true);
+    rapport.crees += 1;
+  }
+  rapport.argentRedistribue = besoin;
+  // Le reste de la cagnotte (arrondis, ou anciens PNJ plus riches que les nouveaux) va aux habitants.
+  if (pot.argent > 0) {
+    const reste = pot.argent;
+    pops.forEach((p, i) => {
+      const part = i === pops.length - 1 ? pot.argent : Math.floor(reste / pops.length);
+      if (part > 0) argent.transferer(etat, pot, p, part, null, true);
+    });
+  }
+  // 2 (suite). Stocks des PNJ dissous : confiés au PNJ qui vend ce produit dans la ville.
+  for (const o of orphelins) {
+    const recepteur = (regles.distributeursParVille[o.ville] || []).find((d) => d.produit === o.produit)
+      || (regles.producteursParVille[o.ville] || []).find((d) => d.produit === o.produit)
+      || (regles.douaneParVille[o.ville] && regles.douaneParVille[o.ville].imports[o.produit] ? regles.douaneParVille[o.ville] : null);
+    if (recepteur && etat.agents[recepteur.id]) {
+      ordres.ajouterStock(etat.agents[recepteur.id], o.ville, o.produit, o.q);
+      rapport.stocksConfies += 1;
+    } else {
+      rapport.stocksPerdus[o.produit] = (rapport.stocksPerdus[o.produit] || 0) + o.q;
+    }
+  }
+  // 4 (suite). Emplacements des nouvelles villes, nouvelles structures.
+  immobilier.creerEmplacements(regles, etat, rapport.nouvellesVilles.map((id) => regles.villeParId[id]));
+  ajouterStructuresP4(regles, etat);
+  // 5. Anciennes missions de fret des habitants.
+  for (const o of etat.fret.offres) if (o.statut === 'ouverte' && o.expediteur.startsWith('pop:')) o.statut = 'annulee';
+  etat.fret.offres = etat.fret.offres.filter((o) => o.statut !== 'annulee');
+  // 6. Bilan matière.
+  matiere.creer(etat, regles);
+  etat.migrationP4 = rapport;
+  etat.version = 4;
+  if (Math.abs(pot.argent) > 0) throw new Error('Migration : la cagnotte devrait être vide');
+}
+
 /*
  * Réglages de l'administrateur (regles/reglages.json) : les valeurs modifiées en jeu sont gardées
  * dans etat.reglages et appliquées par-dessus regles/parametres.json. On repart toujours des
@@ -130,6 +293,7 @@ class Simulation {
     this.etat = etat || Simulation.creerMonde(regles, options.t0 ?? 0);
     if (this.etat.version === 1) migrerV1(regles, this.etat);
     if (this.etat.version === 2) migrerV2(regles, this.etat);
+    if (this.etat.version === 3) migrerV3(regles, this.etat);
     if (this.etat.version !== VERSION_ETAT) throw new Error(`Version de sauvegarde inconnue (${this.etat.version})`);
     // Ce qui doit être écrit en base à la prochaine sauvegarde.
     this.aEcrire = { bougies: [], echangesJoueurs: [], journees: [], comptaJours: [], notifications: [], actus: [] };
@@ -164,14 +328,18 @@ class Simulation {
       const pop = creerPopulation(regles, v);
       etat.agents[pop.id] = pop;
       argent.creer(etat, 'dotation_initiale', pop, epargneReference(regles, v));
-      for (const def of regles.producteursParVille[v.id]) {
-        const a = creerProducteur(regles, def);
-        etat.agents[a.id] = a;
-        argent.creer(etat, 'dotation_initiale', a, def.tresorerieCible);
-      }
     }
+    // P4 : établissements, négociants, douanes et transporteurs PNJ, réseau électrique.
+    for (const def of pnjACreer(regles, etat)) {
+      const a = creerAgentPnj(regles, def);
+      etat.agents[a.id] = a;
+      argent.creer(etat, 'dotation_initiale', a, def.tresorerieCible);
+    }
+    reseau.creer(regles, etat);
     ajouterStructuresP2(regles, etat);
     ajouterStructuresP3(regles, etat);
+    ajouterStructuresP4(regles, etat);
+    matiere.creer(etat, regles);
     return etat;
   }
 
@@ -239,6 +407,10 @@ class Simulation {
       const archive = argent.changerDeJour(etat, h.date);
       if (archive) this.aEcrire.journees.push(archive);
       for (const v of regles.villes) nouveauJour(etat.agents[`pop:${v.id}`]);
+      for (const def of tousLesPnj(regles)) nouveauJourPnj(etat.agents[def.id]);
+      reseau.nouveauJour(etat);
+      etat.statsConvois.hier = etat.statsConvois.jour;
+      etat.statsConvois.jour = { convois: 0, vehicules: 0, lots: 0 };
       this.nouveauJourEntreprises(h.date);
     }
 
@@ -262,21 +434,37 @@ class Simulation {
     // Phase 1 : habitants et PNJ retirent leurs ordres du pas précédent
     // (les ordres passés à la main par les joueurs, eux, restent dans les carnets ;
     // les ordres d'achat des règles automatiques sont retirés comme ceux des PNJ).
+    // Les négociants, douanes et transporteurs PNJ n'agissent qu'une fois par heure : leurs
+    // ordres restent dans les carnets pendant toute l'heure.
+    // (Au tout premier pas d'un monde neuf ou migré, ils agissent aussi, sans attendre l'heure pile.)
+    const heurePile = h.minute === 0 || !etat.horairesLances;
+    etat.horairesLances = true;
     for (const a of Object.values(etat.agents)) {
-      if (a.type === 'pnj' || a.type === 'population') ordres.annulerTousLesOrdres(etat, a);
+      if (a.type === 'population' || (a.type === 'pnj' && (!a.horaire || heurePile))) ordres.annulerTousLesOrdres(etat, a);
       else if (a.type === 'entreprise') automatisation.retirerOrdresAchat(etat, a);
     }
 
-    // Phase 2 : dans chaque ville, les producteurs agissent de l'amont vers l'aval,
-    // puis les habitants passent leurs ordres d'achat.
-    for (const v of regles.villes) {
-      for (const def of regles.producteursParVille[v.id]) agirProducteur(ctx, etat.agents[def.id], def);
-      agirPopulation(ctx, etat.agents[`pop:${v.id}`]);
+    // Phase 2 : le réseau électrique fait le point (prix de l'heure, puissance des centrales),
+    // puis les établissements PNJ agissent de l'amont vers l'aval (toutes villes confondues).
+    reseau.preparer(ctx, h.minute);
+    for (const def of regles.etablissements) {
+      if (def.genre === 'centrale') agirCentrale(ctx, etat.agents[def.id], def);
+      else agirProducteur(ctx, etat.agents[def.id], def);
     }
+    // Une fois par heure : douanes (ports, frontières), négociants, transporteurs PNJ.
+    if (heurePile) {
+      for (const def of regles.douanes) douanes.agirDouane(ctx, etat.agents[def.id], def);
+      for (const def of regles.distributeurs) distribution.agirDistributeur(ctx, etat.agents[def.id], def);
+      for (const def of regles.transporteurs) convois.agirTransporteur(ctx, etat.agents[def.id], def);
+    }
+    // Les habitants achètent ce qui est en vente dans LEUR ville (et tirent leur électricité).
+    for (const v of regles.villes) agirPopulation(ctx, etat.agents[`pop:${v.id}`]);
 
     // Phase 3 : les entreprises des joueurs (camions, sites, charges, règles automatiques),
-    // puis la bourse de fret.
+    // le réseau paie les centrales, les convois PNJ avancent, puis la bourse de fret.
     this.pasEntreprises(ctx, dtH / 24);
+    reseau.cloturer(ctx);
+    convois.pasConvois(ctx);
     fret.pasFret(ctx, dtH);
 
     etat.dernierPas = t;
@@ -301,8 +489,8 @@ class Simulation {
       immobilier.pasImmobilier(ctx, ent, dtJ);
       for (const sid of ent.sites) production.pasSite(ctx, ent, etat.sites[sid], dtJ);
       // Péremption (pain...) dans les sites et les véhicules.
-      for (const sid of ent.sites) lieux.appliquerPertes(this.regles, etat.sites[sid], dtJ);
-      for (const vid of ent.vehicules) lieux.appliquerPertes(this.regles, etat.vehicules[vid], dtJ);
+      for (const sid of ent.sites) lieux.appliquerPertes(this.regles, etat.sites[sid], dtJ, etat);
+      for (const vid of ent.vehicules) lieux.appliquerPertes(this.regles, etat.vehicules[vid], dtJ, etat);
       E.interets(ctx, ent, dtJ);
       automatisation.pasAutomatisation(ctx, ent);
       E.verifierSante(ctx, ent);
@@ -455,4 +643,4 @@ class Simulation {
   }
 }
 
-module.exports = { Simulation, VERSION_ETAT };
+module.exports = { Simulation, VERSION_ETAT, migrerV3 };

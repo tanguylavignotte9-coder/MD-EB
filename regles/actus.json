@@ -10,7 +10,14 @@
     "Un client de {ville} a payé son pain en pièces de 1 centime. La boulangère a mis quarante minutes à compter.",
     "Une scierie de {ville} organise une journée portes ouvertes : 3 visiteurs, dont 2 employés.",
     "À {ville}, un camion-citerne rempli de jus de pomme a été pris pour un convoi de carburant. Grosse déception à la station.",
-    "Le marché de {ville} adopte une nouvelle cloche d'ouverture. Elle sonne faux, mais elle sonne fort."
+    "Le marché de {ville} adopte une nouvelle cloche d'ouverture. Elle sonne faux, mais elle sonne fort.",
+    "Une vache de {ville} s'est échappée de sa prairie et a été retrouvée devant la fromagerie. Les enquêteurs n'excluent aucune piste.",
+    "Le comité des fêtes de {ville} a tenté de construire la plus grande bouteille de vin du monde. Elle fuit.",
+    "Un camion-benne de sable s'est trompé de chantier à {ville} : un parc municipal compte désormais une plage.",
+    "Les techniciens du réseau électrique de {ville} jurent que la panne de mardi venait d'un écureuil. L'écureuil n'a pas répondu à nos questions.",
+    "À {ville}, un sucrier géant installé devant la mairie attire surtout les guêpes.",
+    "Une centrale à béton de {ville} organise un concours de châteaux de sable… en béton. Le jury n'arrive pas à les démolir.",
+    "Un douanier du port de {ville} a déclaré un conteneur entier de nains de jardin. Personne ne sait qui les a commandés."
   ],
   "_commentaireNoms": "Noms des entreprises PNJ concurrentes : « {forme} {nom} », avec une forme et un nom de famille tirés au hasard.",
   "formesConcurrents": [

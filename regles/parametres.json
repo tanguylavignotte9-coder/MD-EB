@@ -25,7 +25,7 @@
     "_commentaire": "Sources (création d'argent) et puits (destruction). Tous sont tracés dans le grand livre.",
     "capitalDepartJoueur": 10000000,
     "taxeTransaction": 0.003,
-    "revenuExterieurParHabitantJour": 400,
+    "revenuExterieurParHabitantJour": 460,
     "epargneReferenceParHabitant": 2000,
     "tauxDepenseHorsFilieresParJour": 1.0,
     "pouvoirAchatMin": 0.6,
@@ -65,12 +65,7 @@
   },
 
   "fret": {
-    "_commentaire": "Bourse de fret. Les offres PNJ (marchandises diverses : palettes, colis, matériaux...) sont payées par les habitants de la ville de destination, à la livraison. Rémunération = (fixe + tarif × tonnes × km) × aléa, avec tarif (centimes par tonne-km) = tarifTkmBase + tarifTkmPetitsLots ÷ (tonnes + 1) : les petits lots paient plus cher à la tonne. Livré en retard : seule la part partRetard est payée.",
-    "offresParMillionHabitantsHeure": 2,
-    "offresOuvertesMaxParVille": 8,
-    "tonnages": [0.5, 1, 3, 8, 15, 24],
-    "poidsTonnages": [3, 3, 2, 2, 1, 1],
-    "densiteTM3": 0.3,
+    "_commentaire": "Bourse de fret. Depuis P4, les missions PNJ sont les expéditions RÉELLES des négociants PNJ (marchandise physique, voir distribution et fretPnj) ; les anciennes missions « marchandises diverses » payées par les habitants ne sont plus créées (celles d'une partie migrée vont à leur terme). Rémunération = (fixe + tarif × tonnes × km) × aléa, avec tarif (centimes par tonne-km) = tarifTkmBase + tarifTkmPetitsLots ÷ (tonnes + 1) : les petits lots paient plus cher à la tonne. Livré en retard : seule la part partRetard est payée.",
     "fixe": 6500,
     "tarifTkmBase": 7,
     "tarifTkmPetitsLots": 50,
@@ -79,19 +74,74 @@
     "delaiMinFacteur": 1.5,
     "delaiMaxFacteur": 3,
     "delaiMargeH": 2,
-    "partRetard": 0.5,
-    "natures": ["Palettes de marchandises diverses", "Matériaux de construction", "Colis de messagerie", "Pièces détachées", "Produits d'entretien", "Électroménager", "Fournitures de bureau", "Engrais en sacs"]
+    "partRetard": 0.5
+  },
+
+  "fretPnj": {
+    "_commentaire": "Expéditions des négociants PNJ. Chaque lot est d'abord publié sur la bourse de fret, réservé aux transporteurs joueurs pendant delaiPublicationH heures ; s'il n'est pas pris, le transporteur PNJ de la ville de départ l'emmène en convoi. Rémunération = tarif de la bourse de fret × un aléa entre fret.aleaMin et fret.aleaMax. Échéance = durée du trajet (camion porteur) × delaiFacteur + delaiMargeH. Au plus lotsOuvertsMaxParNegociant lots ouverts à la fois par négociant (davantage pour un gros négociant : de quoi couvrir 1,5 fois ses ventes pendant delaiPublicationH + 2 heures).",
+    "delaiPublicationH": 4,
+    "delaiFacteur": 2,
+    "delaiMargeH": 8,
+    "lotsOuvertsMaxParNegociant": 6
+  },
+
+  "transporteursPnj": {
+    "_commentaire": "Transporteurs PNJ (un par ville). Ils emmènent en convoi les lots que personne n'a pris : autant de véhicules loués que nécessaire (le type dépend du conditionnement du produit), aux conditions des joueurs : location et entretien (puits), chauffeurs payés aux habitants de la ville de départ, carburant PHYSIQUE acheté sur le marché de la ville de départ et brûlé en route. Ils gardent un stock de carburant d'environ carburantStockHeures de leur consommation. Un convoi ne part que s'il a son carburant. Ils sont payés par le négociant à la livraison.",
+    "vehiculeParConditionnement": { "general": "semi-remorque", "liquide": "camion-citerne", "alimentaire": "citerne-alimentaire", "vrac": "camion-benne" },
+    "carburantStockHeures": 24,
+    "tresorerieJours": 4
+  },
+
+  "distribution": {
+    "_commentaire": "Négociants PNJ. Dans chaque ville qui consomme plus d'un produit qu'elle n'en produit, un négociant l'achète dans une ville productrice ou un port (au plus sourcesMax sources, les plus proches), le fait transporter et le revend sur le marché de sa ville. Chaque heure, il choisit la source la moins chère, transport compris, et commande de quoi garder environ stockCibleHeures de ses ventes (en comptant ce qui est en route). Il expédie un lot dès qu'il en a au moins lotMinPartVehicule d'un camion, ou au bout de attenteMaxH heures. Prix = coût rendu (achat + transport) × (1 + marge), corrigé selon le stock comme les producteurs.",
+    "marge": 0.06,
+    "stockCibleHeures": 48,
+    "lotMinPartVehicule": 0.6,
+    "attenteMaxH": 12,
+    "sourcesMax": 3
+  },
+
+  "exterieur": {
+    "_commentaire": "Commerce avec l'étranger, UNIQUEMENT par les ports et les points frontière (voir le champ exterieur de chaque produit). Importer : le négociant du port commande à l'étranger au prix mondial × cours mondial × (1 + fraisImport) (puits « importations ») ; la marchandise arrive après delaiPortH heures dans un port, delaiFrontiereH à une frontière ; il la revend au prix de revient + margeImport. Pour les produits que la France importe en masse (partImport : pétrole, charbon, uranium, une partie du minerai), il vise un stock de stockCibleHeures de ses ventes. Pour les autres, il garde un stock de sécurité de stockSecuriteHeures de la consommation de la ville, vendu au prix de revient + margeSecurite : un plafond aux prix intérieurs. Exporter : le négociant achète sur le marché de sa ville au prix mondial × cours × (1 − fraisExport), au plus exportMaxPartDemande de la consommation nationale par jour ; la marchandise quitte le pays et l'argent payé par l'étranger entre dans l'économie (source « exportations »).",
+    "fraisImport": 0.06,
+    "fraisExport": 0.12,
+    "delaiPortH": 72,
+    "delaiFrontiereH": 24,
+    "margeImport": 0.08,
+    "margeSecurite": 0.3,
+    "stockCibleHeures": 96,
+    "stockSecuriteHeures": 12,
+    "exportMaxPartDemande": 0.05,
+    "villesPorts": ["le-havre", "nantes", "bordeaux", "marseille", "dunkerque", "brest"],
+    "villesFrontieres": ["lille", "strasbourg", "metz", "nice"]
+  },
+
+  "reseau": {
+    "_commentaire": "Réseau électrique national. L'électricité ne se stocke pas et ne voyage pas en camion : à chaque instant, les centrales produisent exactement ce que les sites et les habitants tirent, plus les pertes en ligne (pertes). Les centrales des joueurs sont appelées en premier (elles vendent tout ce qu'elles produisent) ; puis les centrales PNJ par coût croissant (solaire, barrages, nucléaire, charbon). Prix de gros = coût de la centrale la plus chère appelée pendant l'heure précédente × (1 + marge) ; prix rendu = prix de gros ÷ (1 − pertes) + acheminement (lignes et taxes, versé aux habitants de la ville). Une ville ne peut pas tirer plus de raccordementFacteur × sa consommation moyenne : au-delà, délestage.",
+    "pertes": 0.06,
+    "acheminement": 6000,
+    "marge": 0.12,
+    "raccordementFacteur": 2.2
+  },
+
+  "groupesDemande": {
+    "_commentaire": "Comment les habitants achètent chaque groupe de produits (champ consommation.groupe de ressources.json) : tranches de demande = part du besoin et prix maximum (en multiple de la valeur perçue × pouvoir d'achat). Essentiels : on paie cher pour en avoir. Plaisirs : on renonce vite quand c'est cher. BTP : les chantiers de la ville (logements, voirie).",
+    "essentiel": { "nom": "Essentiels", "tranches": [ { "part": 0.6, "prix": 1.4 }, { "part": 0.3, "prix": 1.1 }, { "part": 0.1, "prix": 0.85 } ] },
+    "courant":   { "nom": "Courants",   "tranches": [ { "part": 0.4, "prix": 1.25 }, { "part": 0.4, "prix": 1.0 }, { "part": 0.2, "prix": 0.8 } ] },
+    "plaisir":   { "nom": "Plaisirs",   "tranches": [ { "part": 0.3, "prix": 1.25 }, { "part": 0.4, "prix": 1.0 }, { "part": 0.3, "prix": 0.8 } ] },
+    "btp":       { "nom": "BTP de la ville", "tranches": [ { "part": 0.4, "prix": 1.25 }, { "part": 0.4, "prix": 1.0 }, { "part": 0.2, "prix": 0.8 } ] }
   },
 
   "producteurs": {
-    "_commentaire": "Comportement des producteurs PNJ. Les durées sont en heures de jeu. lissagePrixHeures : le prix réagit au stock moyen des dernières heures (et non au stock de l'instant), comme un commerçant qui ne change pas ses étiquettes toutes les cinq minutes.",
+    "_commentaire": "Comportement des producteurs PNJ. Les durées sont en heures de jeu. stockCibleHeures : stock de produits finis visé, en heures de ventes (stockCibleHeuresPerissables pour ce qui se perd vite : pain, lait, raisin...). lissagePrixHeures : le prix réagit au stock moyen des dernières heures (et non au stock de l'instant), comme un commerçant qui ne change pas ses étiquettes toutes les cinq minutes.",
     "margeCible": 0.10,
     "facteurCapacite": 1.6,
-    "stockCibleHeures": 12,
-    "intrantsCibleHeures": 12,
+    "stockCibleHeures": 36,
+    "stockCibleHeuresPerissables": 12,
+    "intrantsCibleHeures": 24,
     "correctionStockHeures": 6,
     "sensibilitePrixStock": 0.3,
-    "lissagePrixHeures": 24,
+    "lissagePrixHeures": 48,
     "sensibiliteAchat": 0.1,
     "tresorerieJours": 3,
     "plancherPrix": 0.85,
@@ -106,7 +156,9 @@
     "_commentaire": "Cours mondiaux (hors simulation) qui fluctuent lentement autour de 1. Ils multiplient le coût externe des recettes qui y font référence (champ indiceCours). volatiliteJour = amplitude typique d'une journée ; rappelJour = force qui ramène le cours vers 1.",
     "petrole":  { "volatiliteJour": 0.025, "rappelJour": 0.08, "min": 0.6, "max": 1.6 },
     "cereales": { "volatiliteJour": 0.012, "rappelJour": 0.05, "min": 0.7, "max": 1.4 },
-    "bois":     { "volatiliteJour": 0.008, "rappelJour": 0.05, "min": 0.8, "max": 1.25 }
+    "bois":     { "volatiliteJour": 0.008, "rappelJour": 0.05, "min": 0.8, "max": 1.25 },
+    "charbon":  { "volatiliteJour": 0.015, "rappelJour": 0.06, "min": 0.65, "max": 1.6 },
+    "metaux":   { "volatiliteJour": 0.015, "rappelJour": 0.06, "min": 0.7, "max": 1.5 }
   },
 
   "evenements": {
@@ -123,7 +175,7 @@
     "maxParVille": 1,
     "maxParType": 2,
     "heureExamen": 10,
-    "typesSites": ["boulangerie", "moulin", "menuiserie", "scierie"],
+    "typesSites": ["boulangerie", "moulin", "menuiserie", "scierie", "fromagerie", "chai", "abattoir", "centrale-beton"],
     "margeMin": 0.15,
     "emplacementsLibresMin": 2,
     "partEffectifMax": 0.6,
@@ -183,19 +235,27 @@
     "_commentaire": "Intensité de la consommation heure par heure (0 h à 23 h). Les valeurs sont renormalisées pour que la moyenne fasse 1 : seule la forme compte.",
     "pain":      [0.1, 0.05, 0.05, 0.05, 0.1, 0.4, 1.4, 2.2, 2.0, 1.3, 1.1, 1.6, 1.8, 1.0, 0.8, 0.9, 1.3, 1.8, 2.0, 1.6, 1.0, 0.5, 0.3, 0.15],
     "carburant": [0.2, 0.1, 0.1, 0.1, 0.2, 0.6, 1.5, 2.0, 1.6, 1.1, 1.0, 1.1, 1.2, 1.1, 1.1, 1.3, 1.7, 2.0, 1.8, 1.3, 0.9, 0.6, 0.4, 0.3],
-    "magasins":  [0, 0, 0, 0, 0, 0, 0, 0.1, 0.3, 1.2, 1.8, 2.0, 1.6, 1.4, 1.8, 2.2, 2.4, 2.4, 2.2, 1.6, 0.6, 0.1, 0, 0]
+    "magasins":  [0, 0, 0, 0, 0, 0, 0, 0.1, 0.3, 1.2, 1.8, 2.0, 1.6, 1.4, 1.8, 2.2, 2.4, 2.4, 2.2, 1.6, 0.6, 0.1, 0, 0],
+    "alimentation": [0, 0, 0, 0, 0, 0, 0.2, 0.6, 1.2, 1.6, 1.8, 2.0, 1.6, 1.0, 0.9, 1.0, 1.4, 1.9, 2.2, 1.8, 0.8, 0.2, 0, 0],
+    "electricite": [0.7, 0.65, 0.6, 0.6, 0.62, 0.7, 0.9, 1.15, 1.2, 1.1, 1.05, 1.05, 1.1, 1.05, 1.0, 1.0, 1.05, 1.2, 1.4, 1.45, 1.35, 1.2, 1.0, 0.8],
+    "chantiers": [0, 0, 0, 0, 0, 0, 0.5, 2.0, 2.4, 2.4, 2.4, 2.0, 0.8, 1.6, 2.2, 2.2, 2.0, 1.4, 0.3, 0, 0, 0, 0, 0],
+    "soleil":    [0, 0, 0, 0, 0, 0, 0.05, 0.3, 0.8, 1.4, 1.9, 2.2, 2.3, 2.2, 1.9, 1.4, 0.8, 0.3, 0.05, 0, 0, 0, 0, 0]
   },
 
   "profilsHebdo": {
     "_commentaire": "Intensité du lundi au dimanche, renormalisée à une moyenne de 1.",
     "pain":      [1.0, 1.0, 1.0, 1.0, 1.0, 1.2, 1.1],
     "carburant": [1.05, 1.0, 1.0, 1.0, 1.15, 0.95, 0.85],
-    "magasins":  [0.9, 1.0, 1.0, 1.0, 1.1, 1.6, 0.4]
+    "magasins":  [0.9, 1.0, 1.0, 1.0, 1.1, 1.6, 0.4],
+    "alimentation": [0.9, 0.95, 0.95, 1.0, 1.1, 1.5, 0.6],
+    "electricite": [1.03, 1.03, 1.03, 1.03, 1.02, 0.95, 0.91],
+    "fin-de-semaine": [0.7, 0.75, 0.8, 0.9, 1.3, 1.6, 0.95],
+    "chantiers": [1.2, 1.2, 1.2, 1.2, 1.15, 0.05, 0.01]
   },
 
   "historique": {
     "bougieMinutes": 60,
-    "derniersEchanges": 30,
+    "derniersEchanges": 10,
     "joursGraphique": 7,
     "_compactage": "Ménage quotidien de la base (à l'heure des sauvegardes) : on garde le détail récent et des résumés pour le passé, pour que la partie ne grossisse pas sans fin. Bougies horaires gardées bougiesHorairesJours jours, puis regroupées en une bougie par jour (gardées ensuite : 96 lignes par jour pour tout le monde). Comptabilité analytique (par site, véhicule, produit) gardée comptaDetailJours jours ; totaux par poste gardés jour par jour comptaJournaliereJours jours, puis regroupés par mois. Grand livre de l'argent gardé en entier (une trentaine de lignes par jour). Échanges des joueurs gardés echangesJours jours, notifications notificationsJours jours, articles du journal : les actusGardees derniers, messages du canal général : les messagesGenerauxGardes derniers, messages privés messagesPrivesJours jours. Une fois par semaine (le dimanche), la base est réorganisée pour récupérer la place libérée.",
     "bougiesHorairesJours": 35,

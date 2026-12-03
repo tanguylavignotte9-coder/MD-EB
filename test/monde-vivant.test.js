@@ -35,6 +35,8 @@ function site(sim, compte, ent, ville, type, mode = 'location') {
   sim.action(compte, 'acquerirEmplacement', { entreprise: ent.id, emplacement: emp.id, mode }, t);
   const { site: id } = sim.action(compte, 'construireSite', { entreprise: ent.id, emplacement: emp.id, type }, t);
   const s = sim.etat.sites[id];
+  // P4 : matériaux du chantier supposés livrés (les chantiers sont testés dans monde-physique.test.js).
+  if (s.statut === 'chantier') { s.statut = 'construction'; s.etatProd = 'construction'; }
   s.finConstruction = t;
   return s;
 }
@@ -132,7 +134,8 @@ test('concurrents PNJ : s\'installent là où la marge est bonne, avec les règl
   assert.ok(ent.regles.length >= 2, 'règles d\'achat et de vente posées');
   assert.ok(sim.etat.actus.some((a) => a.type === 'concurrent'));
   assert.throws(() => sim.action(1, 'apport', { entreprise: ent.id, montant: 100 }, ctx.t), /Joueur inconnu|introuvable/);
-  avancer(sim, 4 * JOUR);
+  // (P4 : 6 jours au lieu de 4 — le concurrent fait d'abord livrer les matériaux de son chantier.)
+  avancer(sim, 6 * JOUR);
   verifierComptes(sim);
   assert.ok(ent.historique.some((h) => h.ca > 0), 'il vend sa production');
   // Retrait : liquidation à l'heure suivante, emplacement rendu, boni aux habitants.
@@ -298,7 +301,8 @@ test("migration d'une partie P2 (état v2) : rien n'est perdu, les structures P3
   delete etat.agents[ent.id].historique;
   etat.version = 2;
   const sim2 = new Simulation(R, etat);
-  assert.equal(sim2.etat.version, 3);
+  // (P4 : la migration continue jusqu'à la version 4 ; on attend donc 4 au lieu de 3.)
+  assert.equal(sim2.etat.version, 4);
   assert.ok(sim2.etat.evenements && Array.isArray(sim2.etat.actus) && sim2.etat.cessions);
   assert.equal(sim2.etat.agents[ent.id].argent, ent.argent);
   avancer(sim2, JOUR);

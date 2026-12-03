@@ -25,6 +25,7 @@ const argent = require('./argent');
 const compta = require('./compta');
 const E = require('./entreprises');
 const lieux = require('./lieux');
+const matiere = require('./matiere');
 const ordres = require('./ordres');
 const cessions = require('./cessions');
 
@@ -97,9 +98,17 @@ function vendreStocks(ctx, ent, l) {
   }
   // Ce qui reste (invendu, fractions, carburant du réservoir) est perdu.
   let perdu = 0;
-  for (const p of Object.keys(l.stocks)) perdu += lieux.retirer(l, p, lieux.stock(l, p));
+  for (const p of Object.keys(l.stocks)) {
+    const q = lieux.stock(l, p);
+    perdu += lieux.retirer(l, p, q);
+    matiere.perdre(etat, p, q);
+  }
   l.engages = {};
-  if (l.reservoir) { perdu += l.reservoir.valeur; l.reservoir = { q: 0, valeur: 0 }; }
+  if (l.reservoir) {
+    perdu += l.reservoir.valeur;
+    matiere.perdre(etat, 'carburant', l.reservoir.q);
+    l.reservoir = { q: 0, valeur: 0 };
+  }
   return { encaisse, perdu };
 }
 

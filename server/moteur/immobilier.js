@@ -7,11 +7,18 @@
  * ou les louer (loyer versé en continu aux habitants). On y aménage ensuite un site
  * (regles/sites.json) : les travaux coûtent de l'argent (payé à des fournisseurs hors du jeu)
  * et prennent du temps réel.
+ *
+ * P4 : la construction consomme aussi des MATÉRIAUX PHYSIQUES (béton, acier, planches) qu'il faut
+ * livrer sur le chantier : achetés sur le marché de la ville avec le chantier comme lieu de
+ * livraison, ou apportés par camion. Tant qu'il en manque, le chantier attend (statut « chantier ») ;
+ * dès qu'ils sont tous là, ils sont mis en œuvre (consommés, leur valeur s'ajoute à celle du
+ * bâtiment) et les travaux démarrent pour la durée prévue.
  */
 const argent = require('./argent');
 const lieux = require('./lieux');
 const compta = require('./compta');
 const E = require('./entreprises');
+const matiere = require('./matiere');
 const { siteImplantable } = require('../regles');
 
 const borner = (x, min, max) => Math.min(max, Math.max(min, x));
@@ -35,8 +42,9 @@ function nombreEmplacements(regles, ville, taille) {
 }
 
 // Création des emplacements du monde (déterministe : aucun tirage au hasard).
-function creerEmplacements(regles, etat) {
-  for (const v of regles.villes) {
+// villes : seulement celles-ci (migration : les villes ajoutées) ; par défaut toutes.
+function creerEmplacements(regles, etat, villes = regles.villes) {
+  for (const v of villes) {
     for (const taille of Object.keys(regles.immobilier.emplacements)) {
       if (taille.startsWith('_')) continue;
       const n = nombreEmplacements(regles, v, taille);
@@ -134,10 +142,12 @@ function construire(ctx, ent, id, typeId, nom = null) {
   etat.seq.site += 1;
   const sid = `s${etat.seq.site}`;
   compta.investir(ent, cout, `Travaux : ${type.nom} à ${ville.nom}`, t);
+  const aMateriaux = Object.keys(type.construction.materiaux).length > 0;
   const site = {
     id: sid, ent: ent.id, type: typeId, nom: nom || `${type.nom} de ${ville.nom}`, ville: e.ville, emplacement: id,
-    statut: 'construction', debutConstruction: t, finConstruction: t + type.construction.heures * 3600000,
-    employes: 0, etatProd: 'construction',
+    statut: aMateriaux ? 'chantier' : 'construction', debutConstruction: t,
+    finConstruction: aMateriaux ? null : t + type.construction.heures * 3600000,
+    employes: 0, etatProd: aMateriaux ? 'chantier' : 'construction',
     ...lieux.nouveauStock(),
     valeurConstruction: cout, valeurAmortissable: 0, amortissementAns: type.amortissementAns || 10, amorti: 0,
     production: { pas: 0, jour: 0, hier: 0 }, restes: {},
@@ -148,7 +158,36 @@ function construire(ctx, ent, id, typeId, nom = null) {
   return site;
 }
 
-/** Un pas : loyers des emplacements loués, fin des travaux. */
+/** Matériaux qui manquent encore sur un chantier : { produit: { requis, presents, manque } }. */
+function materiauxManquants(regles, site) {
+  const res = {};
+  for (const [p, q] of Object.entries(regles.siteParId[site.type].construction.materiaux)) {
+    const presents = lieux.stock(site, p);
+    res[p] = { requis: q, presents, manque: Math.max(0, q - presents) };
+  }
+  return res;
+}
+
+// Tous les matériaux sont là : on les met en œuvre, les travaux (minutés) commencent.
+function demarrerTravaux(ctx, ent, site) {
+  const { etat, regles, t } = ctx;
+  const type = regles.siteParId[site.type];
+  let valeur = 0;
+  for (const [p, q] of Object.entries(type.construction.materiaux)) {
+    valeur += lieux.retirer(site, p, q);
+    matiere.consommer(etat, p, q);
+  }
+  site.valeurMateriaux = Math.round(valeur);
+  site.valeurConstruction += Math.round(valeur);
+  compta.ecrire(ent, 'production_immobilisee', Math.round(valeur), [site.id], `Matériaux mis en œuvre : ${site.nom}`, t);
+  site.statut = 'construction';
+  site.etatProd = 'construction';
+  site.debutTravaux = t;
+  site.finConstruction = t + type.construction.heures * 3600000;
+  ctx.notifier(ent.compteId, { type: 'construction', entreprise: ent.id, texte: `Chantier de ${site.nom} : tous les matériaux sont livrés, les travaux commencent (${type.construction.heures} h).`, lien: `#/entreprises/${ent.id}/site/${site.id}` });
+}
+
+/** Un pas : loyers des emplacements loués, chantiers, fin des travaux. */
 function pasImmobilier(ctx, ent, dtJ) {
   const { etat, regles, t } = ctx;
   for (const id of ent.emplacements) {
@@ -159,6 +198,7 @@ function pasImmobilier(ctx, ent, dtJ) {
     }
     if (e.site) {
       const s = etat.sites[e.site];
+      if (s.statut === 'chantier' && Object.values(materiauxManquants(regles, s)).every((m) => m.manque <= 1e-6)) demarrerTravaux(ctx, ent, s);
       if (s.statut === 'construction' && t >= s.finConstruction) {
         s.statut = 'actif';
         s.etatProd = 'actif';
@@ -170,4 +210,4 @@ function pasImmobilier(ctx, ent, dtJ) {
   }
 }
 
-module.exports = { prixEmplacement, nombreEmplacements, creerEmplacements, acquerir, liberer, construire, pasImmobilier };
+module.exports = { prixEmplacement, nombreEmplacements, creerEmplacements, acquerir, liberer, construire, pasImmobilier, materiauxManquants };

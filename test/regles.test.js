@@ -17,24 +17,37 @@ function volOiseau(a, b) {
   return 2 * 6371 * Math.asin(Math.sqrt(x));
 }
 
-test('une douzaine de villes, distances routières complètes et réalistes', () => {
-  assert.ok(R.villes.length >= 10 && R.villes.length <= 15);
+// P4 : le monde passe d'une douzaine à une vingtaine de villes (bornes adaptées, même vérification des distances).
+test('une vingtaine de villes, distances routières complètes et réalistes', () => {
+  assert.ok(R.villes.length >= 18 && R.villes.length <= 24);
   for (const a of R.villes) {
     for (const b of R.villes) {
       if (a === b) continue;
       const route = R.distances[a.id][b.id];
       const oiseau = volOiseau(a, b);
-      // La route est plus longue que le vol d'oiseau, mais pas absurdement.
-      assert.ok(route >= oiseau * 0.98 && route <= oiseau * 1.6, `${a.id}–${b.id} : ${route} km pour ${oiseau.toFixed(0)} km à vol d'oiseau`);
+      // La route est plus longue que le vol d'oiseau, mais pas absurdement. (P4 : 1,7 au lieu de 1,6,
+      // car Grenoble–Nice traverse les Alpes : 335 km de route réels pour 205 km à vol d'oiseau.)
+      assert.ok(route >= oiseau * 0.98 && route <= oiseau * 1.7, `${a.id}–${b.id} : ${route} km pour ${oiseau.toFixed(0)} km à vol d'oiseau`);
     }
   }
 });
 
-test('chaque ville peut produire tout ce dont elle a besoin (directement ou par importation)', () => {
+// P4 : une ville ne produit plus tout elle-même (vraie géographie). Chaque produit que ses
+// habitants ou ses producteurs consomment doit y être disponible PHYSIQUEMENT : produit sur place,
+// apporté par un négociant (qui l'achète dans une autre ville) ou importé par son port / sa frontière.
+test('chaque ville est approvisionnée en tout ce dont elle a besoin (production locale, négociant ou douane)', () => {
+  assert.deepEqual(R.socleInutile, [], 'établissements du socle sans débouché');
   for (const v of R.villes) {
-    const produits = R.producteursParVille[v.id].map((d) => d.produit);
-    for (const p of ['pain', 'farine', 'cereales', 'meubles', 'planches', 'bois', 'carburant']) assert.ok(produits.includes(p), `${v.id} sans ${p}`);
+    const locaux = new Set(R.producteursParVille[v.id].map((d) => d.produit));
+    const apportes = new Set((R.distributeursParVille[v.id] || []).map((d) => d.produit));
+    const douane = R.douaneParVille[v.id];
+    const importes = new Set(douane ? Object.keys(douane.imports) : []);
+    for (const [p, q] of Object.entries(R.demandeJour[v.id])) {
+      if (!(q > 0) || R.ressourceParId[p].conditionnement === 'reseau') continue;
+      assert.ok(locaux.has(p) || apportes.has(p) || importes.has(p), `${v.id} sans ${p}`);
+    }
     for (const d of R.producteursParVille[v.id]) assert.ok(d.capaciteParPas > 0 && d.tresorerieCible > 0);
+    for (const d of R.distributeursParVille[v.id] || []) assert.ok(d.sources.length > 0, `${v.id} : négociant ${d.produit} sans source`);
   }
 });
 
@@ -79,7 +92,8 @@ test('tous les liens internes du wiki mènent à une page existante', () => {
 test('la recherche du wiki trouve les pages, sans tenir compte des accents', () => {
   const w = new Wiki(R);
   assert.equal(w.rechercher('carnet ordres')[0].id, 'marches-et-carnet');
-  assert.ok(w.rechercher('electricite').length === 0);
+  // (P4 : « électricité » a maintenant sa page ; on cherche un mot qui n'existe nulle part.)
+  assert.ok(w.rechercher('xylophone').length === 0);
   assert.ok(w.rechercher('épargne').some((r) => r.id === 'la-population'));
 });
 

@@ -1,14 +1,16 @@
 # Ma première semaine
 
-Un guide pas à pas pour monter une **boulangerie intégrée à Paris** avec les 100 000 € de départ. Les chiffres sont indicatifs : ils dépendent des prix du moment.
+Un guide pas à pas pour monter une **boulangerie intégrée à Paris** avec le capital de départ. D'autres filières ont leur site débutant (fromagerie, chai, menuiserie, centrale à béton...) : voir [Les filières](wiki:les-filieres). Les chiffres sont indicatifs : ils dépendent des prix du moment.
 
 ## Jour 1 : fonder et s'installer
 
 1. **Entreprises** → « Fonder une entreprise ». Nom, siège : Paris, capital : **80 000 €** (gardez une réserve personnelle pour renflouer en cas de coup dur).
 2. **Immobilier** → Paris : **louez un local** (environ 100 € par jour). Acheter coûterait plus de 200 000 € : trop tôt.
-3. Sur ce local, **aménagez une boulangerie** : 60 000 € de travaux, **24 heures** de chantier.
+3. Sur ce local, **lancez le chantier d'une boulangerie** : 45 000 € de travaux.
+4. **Livrez les matériaux** sur le chantier : 40 m³ de béton, 2 t d'acier et 8 m³ de planches. Le plus simple : sur le marché de Paris, achetez-les en choisissant le chantier comme lieu de livraison (comptez quelques milliers d'euros). Survolez le chantier : il dit ce qui manque encore. Voir [Construire un site](wiki:construire-un-site).
+5. Dès que tout est sur place, les **24 heures** de travaux commencent.
 
-Pendant les travaux, regardez le marché du pain à Paris (environ 2,80 € le kg) et celui de la farine (environ 8 € le sac de 25 kg).
+Pendant les travaux, regardez le marché du pain à Paris et celui de la farine. Survolez les prix : vous verrez qui vend (le moulin PNJ, un négociant...) et à quel coût.
 
 ## Jour 2 : produire
 
@@ -24,7 +26,7 @@ Une boulangerie de 6 employés consomme environ 12 sacs de farine par jour (0,03
 
 ## Jours 3 et 4 : surveiller les chiffres
 
-Écran **Finances** → période « jour » : ventes, achats, salaires, loyer, énergie, amortissement. Si le résultat est positif, passez à 12 employés. S'il est négatif :
+Écran **Finances** → période « jour » : ventes, achats, salaires, loyer, électricité, amortissement. L'électricité vient du réseau, à un prix qui varie dans la journée (voir [L'électricité](wiki:l-electricite)). Si le résultat est positif, passez à 12 employés. S'il est négatif :
 
 - le pain se vend-il ? (30 % du stock invendu se perd chaque jour) ;
 - le prix minimum est-il trop haut, ou la farine trop chère ?
@@ -38,7 +40,9 @@ La farine vient d'un moulin, qui achète des céréales. Deux idées :
 
 ## Jours 6 et 7 : le transport
 
-Louez un **porteur** (160 € par jour) et créez une **navette** entre un entrepôt dans une ville à blé et votre moulin. Entre deux allers-retours, prenez des missions de la [bourse de fret](wiki:la-bourse-de-fret) pour ne pas rouler à vide.
+Louez un **porteur** et créez une **navette** entre un entrepôt dans une ville à blé et votre moulin. Entre deux allers-retours, prenez des lots des négociants PNJ sur la [bourse de fret](wiki:la-bourse-de-fret) pour ne pas rouler à vide : ce sont de vraies marchandises, qui attendent un transporteur (voir [Les transporteurs PNJ](wiki:les-transporteurs-pnj)).
+
+Autre départ possible : le transport seul. Un camion loué et les lots des négociants suffisent pour gagner sa vie, sans rien construire.
 
 ## Les erreurs classiques
 

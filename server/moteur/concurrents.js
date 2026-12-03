@@ -79,13 +79,22 @@ function estimer(ctx, ville, typeId) {
   if (!libres.length) return null;
   const loyer = libres[0].loyerJour;
   const fixesJour = employes * P.entreprises.salaireJourEmploye + loyer;
-  const variable = intrants + type.energieParUnite + (rec.taxeParUnite || 0);
+  // Électricité (P4) : au prix rendu du réseau.
+  const electricite = (type.electriciteKWh || 0) / 1000 * (etat.reseau ? etat.reseau.prixDetail : 0);
+  // Matériaux du chantier (P4), au prix du marché de la ville.
+  let materiaux = 0;
+  for (const [m, q] of Object.entries(type.construction.materiaux || {})) {
+    const p = prixRef(etat, ville, m, 'achat');
+    if (!p) return null;
+    materiaux += q * p * (1 + P.argent.taxeTransaction);
+  }
+  const variable = intrants + electricite + (rec.taxeParUnite || 0);
   const coutUnitaire = variable + fixesJour / parJour;
   const recette = prixSortie * (1 - P.argent.taxeTransaction);
   return {
     ville, type: typeId, rec, employes, parJour, prixSortie, coutUnitaire, intrants,
     marge: (recette - coutUnitaire) / recette,
-    besoinCapital: Math.round(type.construction.cout + C.joursCapital * (variable * parJour + fixesJour)),
+    besoinCapital: Math.round(type.construction.cout + materiaux + C.joursCapital * (variable * parJour + fixesJour)),
     libres: libres.length,
   };
 }
@@ -166,10 +175,15 @@ function ouvrir(ctx, ville = null) {
   immobilier.acquerir(ctx, ent, emp.id, 'location');
   const site = immobilier.construire(ctx, ent, emp.id, projet.type, null);
   production.definirEmployes(ctx, ent, site, projet.employes);
-  for (const [e, qe] of Object.entries(projet.rec.entrees || {})) {
-    automatisation.ajouterRegle(ctx, ent, { type: 'achat', produit: e, lieu: site.id, stockCible: Math.ceil(qe * projet.parJour), prix: 1 });
+  // P4 : d'abord le chantier (acheter les matériaux, livrés sur place), ensuite la production.
+  ent.reglesProduction = { employes: projet.employes, parJour: projet.parJour };
+  if (site.statut === 'chantier') {
+    for (const [m, q] of Object.entries(regles.siteParId[projet.type].construction.materiaux || {})) {
+      automatisation.ajouterRegle(ctx, ent, { type: 'achat', produit: m, lieu: site.id, stockCible: q, prix: 1 });
+    }
+  } else {
+    poserReglesProduction(ctx, ent, site);
   }
-  automatisation.ajouterRegle(ctx, ent, { type: 'vente', produit: projet.rec.sortie, lieu: site.id, stockMin: 0, mode: 'aligne', prix: 1 });
   ajusterPrix(ctx, ent);
   ent.projet = { marge: projet.marge, coutUnitaire: Math.round(projet.coutUnitaire) };
   etat.concurrents.derniereCreationT = t;
@@ -180,6 +194,19 @@ function ouvrir(ctx, ville = null) {
     texte: `Des investisseurs de ${nomV} ouvrent une ${regles.siteParId[projet.type].nom.toLowerCase()} (marge espérée ${Math.round(projet.marge * 100)} %). Ils vendront leur ${regles.ressourceParId[projet.rec.sortie].nom.toLowerCase()} sur le marché local à partir de ${regles.siteParId[projet.type].construction.heures} h.`,
   });
   return ent;
+}
+
+// Règles de production d'un concurrent : acheter les intrants, écouler la production.
+function poserReglesProduction(ctx, ent, site) {
+  const { regles } = ctx;
+  const rec = regles.recetteParId[regles.siteParId[site.type].recette];
+  for (const r of [...ent.regles]) automatisation.supprimerRegle(ctx, ent, r.id);
+  for (const [e, qe] of Object.entries(rec.entrees || {})) {
+    automatisation.ajouterRegle(ctx, ent, { type: 'achat', produit: e, lieu: site.id, stockCible: Math.ceil(qe * ent.reglesProduction.parJour), prix: 1 });
+  }
+  automatisation.ajouterRegle(ctx, ent, { type: 'vente', produit: rec.sortie, lieu: site.id, stockMin: 0, mode: 'aligne', prix: 1 });
+  ent.reglesProduction.posees = true;
+  ajusterPrix(ctx, ent);
 }
 
 /*
@@ -235,6 +262,11 @@ function revue(ctx, ent) {
 function pasHoraire(ctx) {
   const { etat, regles, t } = ctx;
   const C = regles.parametres.concurrents;
+  // Chantier terminé : on passe des règles « matériaux » aux règles de production.
+  for (const ent of liste(etat)) {
+    const site = etat.sites[ent.sites[0]];
+    if (site && ent.reglesProduction && !ent.reglesProduction.posees && site.statut !== 'chantier' && ent.statut === 'active') poserReglesProduction(ctx, ent, site);
+  }
   if (heureLocale(t, regles.parametres.temps.fuseau).heure !== C.heureExamen) return;
   for (const ent of liste(etat)) revue(ctx, ent);
   if (C.max <= 0 || evenements.calme(ctx)) return;

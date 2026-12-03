@@ -13,8 +13,11 @@
  *   reserve { t, m3 }                        place réservée (ordre d'achat ouvert)
  *
  * La place est limitée : un site par son volume de stockage (m³), un véhicule par sa charge
- * utile (t) ET son volume (m³). Les liquides (pétrole, carburant) ne voyagent qu'en citerne.
+ * utile (t) ET son volume (m³). Un véhicule ne prend que les conditionnements qu'il sait porter
+ * (liquides en citerne, lait en citerne alimentaire, vrac en benne...). L'électricité ne se stocke
+ * nulle part. Un site en CHANTIER (P4) ne reçoit que ses matériaux de construction.
  */
+const { peutTransporter, NOMS_CONDITIONNEMENTS } = require('../regles');
 
 const EPS = 1e-9;
 
@@ -48,7 +51,8 @@ function capacite(regles, l) {
     const type = regles.vehiculeParId[l.type];
     return { t: type.chargeT, m3: type.volumeM3 };
   }
-  return { t: Infinity, m3: regles.siteParId[l.type].stockageM3 };
+  const type = regles.siteParId[l.type];
+  return { t: Infinity, m3: l.statut === 'chantier' ? type.chantierM3 : type.stockageM3 };
 }
 
 // Place occupée : marchandises + fret transporté pour d'autres + place réservée.
@@ -73,10 +77,22 @@ function placeLibre(regles, l) {
   return { t: Math.max(0, c.t - o.t), m3: Math.max(0, c.m3 - o.m3) };
 }
 
-// Le lieu accepte-t-il ce produit ? (un véhicule-citerne ne prend que des liquides, et inversement)
+// Le lieu accepte-t-il ce produit ? (conditionnement du véhicule ; électricité nulle part ; chantier : ses matériaux)
 function accepte(regles, l, produit) {
-  if (!estVehicule(l)) return true;
-  return regles.vehiculeParId[l.type].citerne === regles.ressourceParId[produit].liquide;
+  const r = regles.ressourceParId[produit];
+  if (r.conditionnement === 'reseau') return false;
+  if (estVehicule(l)) return peutTransporter(regles.vehiculeParId[l.type], r);
+  if (l.statut === 'chantier') return Boolean(regles.siteParId[l.type].construction.materiaux[produit]);
+  return true;
+}
+
+// Pourquoi un lieu refuse un produit (message pour le joueur).
+function raisonRefus(regles, l, produit) {
+  const r = regles.ressourceParId[produit];
+  if (r.conditionnement === 'reseau') return "L'électricité ne se stocke pas : elle arrive par le réseau.";
+  if (estVehicule(l)) return `${r.nom} : il faut ${NOMS_CONDITIONNEMENTS[r.conditionnement]}.`;
+  if (l.statut === 'chantier') return 'Un chantier ne reçoit que ses matériaux de construction.';
+  return 'Ce lieu ne peut pas recevoir ce produit.';
 }
 
 // Combien d'unités de ce produit tiennent encore (nombre réel, éventuellement fractionnaire).
@@ -143,22 +159,25 @@ function deplacer(de, vers, produit, q) {
 /*
  * Péremption : une part du stock disparaît chaque jour (pain : 30 %).
  * Seule la partie non réservée se perd (une marchandise en vente reste vendable).
- * Retourne la valeur perdue.
+ * Retourne la valeur perdue. `etat` (facultatif) : pour le bilan matière.
  */
-function appliquerPertes(regles, l, dtJ) {
+function appliquerPertes(regles, l, dtJ, etat = null) {
   let perdu = 0;
   for (const p of Object.keys(l.stocks)) {
     const taux = regles.ressourceParId[p].pertesParJour;
     if (!taux) continue;
     const libre = disponible(l, p);
     const q = libre * (1 - (1 - taux) ** dtJ);
-    if (q > 1e-9) perdu += retirer(l, p, q);
+    if (q > 1e-9) {
+      perdu += retirer(l, p, q);
+      if (etat) require('./matiere').perdre(etat, p, q);
+    }
   }
   return perdu;
 }
 
 module.exports = {
   lieu, estVehicule, villeDe, nouveauStock, stock, engage, disponible, coutMoyen, capacite, occupation,
-  placeLibre, accepte, quantiteQuiTient, ajouter, retirer, ajouterEngage, reserverPlace, valeurTotale,
+  placeLibre, accepte, raisonRefus, quantiteQuiTient, ajouter, retirer, ajouterEngage, reserverPlace, valeurTotale,
   estVide, deplacer, appliquerPertes,
 };

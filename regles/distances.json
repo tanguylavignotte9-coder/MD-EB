@@ -1,16 +1,24 @@
 {
-  "_commentaire": "Distances routières approximatives en km (itinéraire autoroutier usuel). Chaque paire n'est écrite qu'une fois : la distance est la même dans les deux sens.",
+  "_commentaire": "Distances routières approximatives en km (itinéraire autoroutier usuel). Chaque paire n'est écrite qu'une fois : la distance est la même dans les deux sens. Pour ajouter une ville, ajoutez sa distance à chacune des autres.",
   "distances": {
-    "paris":            { "lille": 225, "le-havre": 197, "strasbourg": 490, "rennes": 350, "nantes": 385, "bordeaux": 585, "toulouse": 680, "marseille": 775, "lyon": 465, "clermont-ferrand": 420, "dijon": 315 },
-    "lille":            { "le-havre": 295, "strasbourg": 525, "rennes": 560, "nantes": 600, "bordeaux": 800, "toulouse": 905, "marseille": 1000, "lyon": 690, "clermont-ferrand": 640, "dijon": 500 },
-    "le-havre":         { "strasbourg": 680, "rennes": 280, "nantes": 380, "bordeaux": 640, "toulouse": 830, "marseille": 970, "lyon": 660, "clermont-ferrand": 580, "dijon": 500 },
-    "strasbourg":       { "rennes": 830, "nantes": 860, "bordeaux": 960, "toulouse": 970, "marseille": 800, "lyon": 490, "clermont-ferrand": 620, "dijon": 330 },
-    "rennes":           { "nantes": 110, "bordeaux": 450, "toulouse": 690, "marseille": 1030, "lyon": 720, "clermont-ferrand": 560, "dijon": 615 },
-    "nantes":           { "bordeaux": 345, "toulouse": 565, "marseille": 980, "lyon": 680, "clermont-ferrand": 510, "dijon": 620 },
-    "bordeaux":         { "toulouse": 245, "marseille": 645, "lyon": 555, "clermont-ferrand": 370, "dijon": 690 },
-    "toulouse":         { "marseille": 405, "lyon": 540, "clermont-ferrand": 375, "dijon": 725 },
-    "marseille":        { "lyon": 315, "clermont-ferrand": 475, "dijon": 505 },
-    "lyon":             { "clermont-ferrand": 165, "dijon": 195 },
-    "clermont-ferrand": { "dijon": 305 }
+    "paris":            { "lille": 225, "le-havre": 197, "strasbourg": 490, "rennes": 350, "nantes": 385, "bordeaux": 585, "toulouse": 680, "marseille": 775, "lyon": 465, "clermont-ferrand": 420, "dijon": 315, "dunkerque": 290, "metz": 330, "reims": 145, "grenoble": 575, "montpellier": 750, "nice": 930, "brest": 590, "limoges": 395 },
+    "lille":            { "le-havre": 295, "strasbourg": 525, "rennes": 560, "nantes": 600, "bordeaux": 800, "toulouse": 905, "marseille": 1000, "lyon": 690, "clermont-ferrand": 640, "dijon": 500, "dunkerque": 80, "metz": 365, "reims": 205, "grenoble": 795, "montpellier": 965, "nice": 1150, "brest": 760, "limoges": 610 },
+    "le-havre":         { "strasbourg": 680, "rennes": 280, "nantes": 380, "bordeaux": 640, "toulouse": 830, "marseille": 970, "lyon": 660, "clermont-ferrand": 580, "dijon": 500, "dunkerque": 285, "metz": 520, "reims": 300, "grenoble": 770, "montpellier": 935, "nice": 1110, "brest": 480, "limoges": 495 },
+    "strasbourg":       { "rennes": 830, "nantes": 860, "bordeaux": 960, "toulouse": 970, "marseille": 800, "lyon": 490, "clermont-ferrand": 620, "dijon": 330, "dunkerque": 600, "metz": 165, "reims": 345, "grenoble": 535, "montpellier": 795, "nice": 790, "brest": 1030, "limoges": 750 },
+    "rennes":           { "nantes": 110, "bordeaux": 450, "toulouse": 690, "marseille": 1030, "lyon": 720, "clermont-ferrand": 560, "dijon": 615, "dunkerque": 545, "metz": 680, "reims": 495, "grenoble": 830, "montpellier": 900, "nice": 1170, "brest": 245, "limoges": 395 },
+    "nantes":           { "bordeaux": 345, "toulouse": 565, "marseille": 980, "lyon": 680, "clermont-ferrand": 510, "dijon": 620, "dunkerque": 650, "metz": 720, "reims": 530, "grenoble": 790, "montpellier": 820, "nice": 1090, "brest": 300, "limoges": 315 },
+    "bordeaux":         { "toulouse": 245, "marseille": 645, "lyon": 555, "clermont-ferrand": 370, "dijon": 690, "dunkerque": 870, "metz": 860, "reims": 735, "grenoble": 660, "montpellier": 485, "nice": 800, "brest": 625, "limoges": 225 },
+    "toulouse":         { "marseille": 405, "lyon": 540, "clermont-ferrand": 375, "dijon": 725, "dunkerque": 975, "metz": 940, "reims": 820, "grenoble": 535, "montpellier": 245, "nice": 560, "brest": 865, "limoges": 290 },
+    "marseille":        { "lyon": 315, "clermont-ferrand": 475, "dijon": 505, "dunkerque": 1065, "metz": 770, "reims": 715, "grenoble": 305, "montpellier": 170, "nice": 200, "brest": 1250, "limoges": 610 },
+    "lyon":             { "clermont-ferrand": 165, "dijon": 195, "dunkerque": 755, "metz": 455, "reims": 485, "grenoble": 110, "montpellier": 305, "nice": 470, "brest": 965, "limoges": 345 },
+    "clermont-ferrand": { "dijon": 305, "dunkerque": 710, "metz": 590, "reims": 500, "grenoble": 295, "montpellier": 335, "nice": 625, "brest": 795, "limoges": 180 },
+    "dijon":            { "dunkerque": 565, "metz": 260, "reims": 285, "grenoble": 300, "montpellier": 495, "nice": 660, "brest": 860, "limoges": 440 },
+    "dunkerque":        { "metz": 430, "reims": 270, "grenoble": 860, "montpellier": 1015, "nice": 1220, "brest": 780, "limoges": 690 },
+    "metz":             { "reims": 190, "grenoble": 545, "montpellier": 755, "nice": 840, "brest": 920, "limoges": 700 },
+    "reims":            { "grenoble": 590, "montpellier": 790, "nice": 900, "brest": 735, "limoges": 535 },
+    "grenoble":         { "montpellier": 295, "nice": 335, "brest": 1045, "limoges": 460 },
+    "montpellier":      { "nice": 325, "brest": 1110, "limoges": 515 },
+    "nice":             { "brest": 1360, "limoges": 740 },
+    "brest":            { "limoges": 595 }
   }
 }

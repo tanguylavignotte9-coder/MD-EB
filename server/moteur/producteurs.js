@@ -1,54 +1,74 @@
 'use strict';
 /*
- * Producteurs PNJ (personnages non-joueurs) : fermes, moulins, boulangeries, scieries...
+ * Établissements PNJ (personnages non-joueurs) : fermes, moulins, boulangeries, usines, centrales...
  *
- * Ils font tourner l'économie même sans joueur. Leur comportement est volontairement simple
- * et entièrement explicable :
+ * Depuis P4, ce sont de vrais établissements, avec les mêmes contraintes physiques que les sites
+ * des joueurs : un stock réel dans leur ville (intrants et produit), des intrants achetés sur le
+ * marché de LEUR ville (s'ils n'y sont pas produits, un négociant PNJ les y apporte), de
+ * l'électricité tirée du réseau, des salariés payés aux habitants, des denrées qui se périment.
+ * Ils sont dans des zones industrielles propres au monde : ils n'occupent aucun emplacement des
+ * joueurs. Leur comportement reste simple et entièrement explicable :
  *
- *  1. Coût de revient = salaires + intrants (au coût moyen d'achat) + coût externe + transport + taxe.
+ *  1. Coût de revient = salaires + intrants (au coût moyen d'achat) + électricité + taxe.
  *  2. Prix demandé = coût de revient + marge, corrigé selon le stock :
  *       stock sous la cible  → ça part vite → le prix monte (jusqu'à +sensibilité) ;
  *       stock au-dessus      → ça ne part pas → le prix baisse.
  *     Il reste entre « plancher × coût » et « plafond × coût ».
  *  3. Production = ventes moyennes des dernières 24 h + rattrapage de l'écart de stock,
- *     sans dépasser la capacité.
+ *     sans dépasser la capacité, ni les intrants présents, ni l'électricité livrée.
  *  4. Achats d'intrants : on vise un stock d'intrants de quelques heures. On accepte la
  *     meilleure offre de vente du marché (un peu plus si on est à court), sans jamais dépasser
  *     ce que la vente du produit fini permet de payer.
  *  5. Trésorerie : l'argent en trop est reversé aux habitants (dividendes) ; si la caisse est
  *     presque vide, les habitants remettent de l'argent (recapitalisation).
  *
+ * Les centrales électriques (genre « centrale ») n'ont pas de stock de produit : c'est le réseau
+ * (reseau.js) qui les appelle quand on tire du courant. Ici, elles achètent seulement leur
+ * combustible et gèrent leur trésorerie.
+ *
  * Les durées sont exprimées en heures : le comportement ne dépend pas du pas de simulation.
  */
 const argent = require('./argent');
 const ordres = require('./ordres');
+const matiere = require('./matiere');
+const reseau = require('./reseau');
 
 const borner = (x, min, max) => Math.min(max, Math.max(min, x));
+
+// Petite comptabilité des PNJ : montants du jour (et de la veille), pour les infobulles.
+function compter(agent, poste, montant) {
+  if (!agent.compte) agent.compte = { jour: {}, hier: {} };
+  agent.compte.jour[poste] = (agent.compte.jour[poste] || 0) + montant;
+}
+
+function nouveauJourPnj(agent) {
+  if (!agent.compte) agent.compte = { jour: {}, hier: {} };
+  agent.compte.hier = agent.compte.jour;
+  agent.compte.jour = {};
+}
+
+function agentPnjVide(def) {
+  return {
+    id: def.id, type: 'pnj', genre: def.genre, ville: def.ville,
+    argent: 0, argentEngage: 0, stocks: { [def.ville]: {} }, engages: {}, ordres: {},
+    prixAchat: {}, prixMoyenAchat: {}, ventesPas: 0, achatsPas: {}, restes: {}, compte: { jour: {}, hier: {} },
+  };
+}
 
 function creerProducteur(regles, def) {
   const rec = regles.recetteParId[def.recette];
   const prix = regles.prixDepart[def.ville];
   const agent = {
-    id: def.id,
-    type: 'pnj',
-    ville: def.ville,
+    ...agentPnjVide(def),
     recette: def.recette,
     produit: def.produit,
-    argent: 0,
-    argentEngage: 0,
-    stocks: { [def.ville]: { [def.produit]: def.cibleStock } },
-    engages: {},
-    ordres: {},
-    utilisation: 1 / regles.parametres.producteurs.facteurCapacite,
+    utilisation: 1 / (rec.facteurCapacite || regles.parametres.producteurs.facteurCapacite),
     prixVente: prix[def.produit],
-    prixAchat: {},
-    prixMoyenAchat: {},
-    ventesPas: 0,
-    achatsPas: {},
     venteMoyenne: def.demandeJour / regles.pasParJour,
     productionPas: 0,
     coutUnitaire: 0,
   };
+  if (!rec.centrale) agent.stocks[def.ville][def.produit] = def.cibleStock;
   for (const [e] of Object.entries(rec.entrees)) {
     agent.stocks[def.ville][e] = def.ciblesIntrants[e];
     agent.prixAchat[e] = prix[e];
@@ -58,25 +78,20 @@ function creerProducteur(regles, def) {
   return agent;
 }
 
-/*
- * Coût de revient d'une unité, avec sa décomposition (pour l'infobulle).
- * Montants en centimes (non arrondis).
- */
-// Coût externe (achat hors simulation + transport) d'une unité, avec le cours mondial du moment.
-// ef : facteurs du monde vivant (saisons, événements : voir effets.js), facultatif.
-function coutExterneUnitaire(rec, def, etat, ef = null) {
-  const indice = rec.indiceCours && etat && etat.cours ? etat.cours[rec.indiceCours] || 1 : 1;
-  const fc = ef ? ef.cout(def.ville, rec.id) : 1;
-  const fCours = ef && rec.indiceCours ? ef.cours(rec.indiceCours) : 1;
-  const fTransport = ef ? ef.transport(def.ville) : 1;
-  return rec.coutExterne * indice * fCours * fc + (def.transport ? def.transport.coutUnitaire * fTransport : 0);
-}
-
 // Salaire par unité produite, avec le facteur de coût (saison, événement).
 function salaireUnitaire(rec, def, ef = null) {
   return rec.salaireParUnite * (ef ? ef.cout(def.ville, rec.id) : 1);
 }
 
+// Prix de l'électricité rendue (centimes par MWh) : celui du réseau, ou celui du départ.
+function prixElectricite(regles, etat) {
+  return etat && etat.reseau ? etat.reseau.prixDetail : (regles.reseauDepart ? regles.reseauDepart.prixDetail : 0);
+}
+
+/*
+ * Coût de revient d'une unité, avec sa décomposition (pour l'infobulle).
+ * Montants en centimes (non arrondis).
+ */
 function coutUnitaire(regles, agent, def, etat = null, ef = null) {
   const rec = regles.recetteParId[agent.recette];
   const postes = [];
@@ -85,22 +100,83 @@ function coutUnitaire(regles, agent, def, etat = null, ef = null) {
   for (const [e, q] of Object.entries(rec.entrees)) {
     postes.push({ nom: `${regles.ressourceParId[e].nom}`, montant: q * (agent.prixMoyenAchat[e] || 0), intrant: e, quantite: q, prixUnitaire: agent.prixMoyenAchat[e] || 0 });
   }
-  if (rec.coutExterne) {
-    const indice = (rec.indiceCours && etat && etat.cours ? etat.cours[rec.indiceCours] || 1 : 1) * (ef && rec.indiceCours ? ef.cours(rec.indiceCours) : 1);
-    postes.push({ nom: `${rec.indiceCours ? `Achat hors simulation (cours mondial × ${indice.toFixed(2)})` : 'Achat hors simulation'}${fc !== 1 ? ` × ${fc.toFixed(2)} (saison ou événement)` : ''}`, montant: rec.coutExterne * indice * fc, externe: true });
-  }
-  if (def.transport && def.transport.coutUnitaire) {
-    const ft = ef ? ef.transport(def.ville) : 1;
-    postes.push({ nom: `Transport (${def.transport.mode}, ${def.transport.km} km)${ft !== 1 ? ` × ${ft.toFixed(2)} (grève)` : ''}`, montant: def.transport.coutUnitaire * ft, externe: true });
+  if (rec.electriciteKWh) {
+    const pe = prixElectricite(regles, etat);
+    postes.push({ nom: `Électricité (${rec.electriciteKWh} kWh × ${(pe / 100000).toFixed(3)} €/kWh, réseau)`, montant: rec.electriciteKWh / 1000 * pe, electricite: true });
   }
   if (rec.taxeParUnite) postes.push({ nom: rec.nomTaxe || 'Taxe', montant: rec.taxeParUnite, taxe: true });
   const total = postes.reduce((s, p) => s + p.montant, 0);
   return { postes, total };
 }
 
+// Péremption des stocks d'un PNJ dans une ville (pain, lait, raisin...). Seule la partie non engagée se perd.
+function appliquerPertesPnj(etat, regles, agent, ville, dtJ) {
+  const stocks = agent.stocks[ville];
+  if (!stocks) return;
+  for (const p of Object.keys(stocks)) {
+    const taux = regles.ressourceParId[p].pertesParJour;
+    if (!taux) continue;
+    const libre = Math.max(0, stocks[p] - ordres.engage(agent, ville, p));
+    const q = libre * (1 - (1 - taux) ** dtJ);
+    if (q > 1e-9) {
+      stocks[p] -= q;
+      matiere.perdre(etat, p, q);
+    }
+  }
+}
+
+// Trésorerie : dividendes aux habitants quand la caisse déborde, recapitalisation quand elle est presque vide.
+function gererTresorerie(ctx, agent, tresorerieCible, dtH) {
+  const { etat, regles } = ctx;
+  const P = regles.parametres.producteurs;
+  const population = etat.agents[`pop:${agent.ville}`];
+  const libre = ordres.argentDisponible(agent);
+  if (libre > tresorerieCible) {
+    const dividende = Math.floor((libre - tresorerieCible) * (1 - Math.exp(-P.partDividendeParJour * dtH / 24)));
+    if (dividende > 0) {
+      argent.transferer(etat, agent, population, dividende, 'dividendes');
+      compter(agent, 'dividendes', dividende);
+    }
+  } else if (agent.argent < tresorerieCible * P.seuilRecapitalisation) {
+    const besoin = Math.floor(tresorerieCible * 0.5 - agent.argent);
+    const apport = Math.min(besoin, Math.floor(ordres.argentDisponible(population) * 0.05));
+    if (apport > 0) {
+      argent.transferer(etat, population, agent, apport, 'recapitalisations');
+      compter(agent, 'recapitalisations', apport);
+    }
+  }
+}
+
+// Achat des intrants : on vise un stock de quelques heures, sans payer plus que ce que la vente permet.
+function acheterIntrants(ctx, agent, def, rec, plan, cout, prixReference) {
+  const { etat, regles } = ctx;
+  const P = regles.parametres.producteurs;
+  const taux = regles.parametres.argent.taxeTransaction;
+  const ville = agent.ville;
+  const coutDirect = cout.postes.filter((p) => !p.intrant).reduce((s, p) => s + p.montant, 0);
+  for (const [e, q] of Object.entries(rec.entrees)) {
+    const marcheE = etat.marches[ordres.cleMarche(ville, e)];
+    const stockE = Math.max(0, ordres.stock(agent, ville, e));
+    const cible = def.ciblesIntrants[e];
+    const autres = cout.postes.filter((p) => p.intrant && p.intrant !== e).reduce((s, p) => s + p.montant, 0);
+    const maxPayable = Math.max(1, ((prixReference - coutDirect - autres) / q) * 0.98);
+    const meilleure = marcheE.ventes[0];
+    const reference = meilleure ? meilleure.prix : marcheE.dernierPrix || agent.prixAchat[e];
+    const urgence = borner(1 - stockE / Math.max(cible, 1e-9), 0, 1);
+    const offre = borner(reference * (1 + P.sensibiliteAchat * urgence), 1, maxPayable);
+    agent.prixAchat[e] = offre;
+    agent.maxPayable = agent.maxPayable || {};
+    agent.maxPayable[e] = maxPayable;
+    const prixOrdre = Math.max(1, Math.floor(offre));
+    let quantite = Math.ceil(cible + plan * q - stockE);
+    quantite = Math.min(quantite, Math.floor(ordres.argentDisponible(agent) / (prixOrdre * (1 + taux) + 1)));
+    if (quantite > 0) ordres.placerOrdre(ctx, agent, { ville, produit: e, sens: 'achat', prix: prixOrdre, qte: quantite });
+  }
+}
+
 /*
- * Un pas de simulation pour un producteur.
- * ctx = { etat, regles, t, surEchange, bougiesFermees, dtH }
+ * Un pas de simulation pour un établissement (hors centrale).
+ * ctx = { etat, regles, t, surEchange, bougiesFermees, dtH, effets }
  */
 function agirProducteur(ctx, agent, def) {
   const { etat, regles, dtH } = ctx;
@@ -108,15 +184,18 @@ function agirProducteur(ctx, agent, def) {
   const rec = regles.recetteParId[agent.recette];
   const ville = agent.ville;
   const population = etat.agents[`pop:${ville}`];
-  const taux = regles.parametres.argent.taxeTransaction;
 
-  // --- 1. Bilan du pas précédent -------------------------------------------
+  // --- 1. Bilan du pas précédent, péremption -----------------------------------
   // Moyenne glissante des ventes sur environ 24 heures (lisse le cycle jour/nuit).
   const alpha = 1 - Math.exp(-dtH / 24);
   agent.venteMoyenne += alpha * (agent.ventesPas - agent.venteMoyenne);
+  // Moyenne plus lente (~3 jours) pour le stock visé : elle ignore le rythme de la semaine.
+  if (agent.venteLente === undefined) agent.venteLente = agent.venteMoyenne;
+  agent.venteLente += (1 - Math.exp(-dtH / 72)) * (agent.ventesPas - agent.venteLente);
   agent.ventesPasPrecedent = agent.ventesPas;
   agent.ventesPas = 0;
   agent.achatsPas = {};
+  appliquerPertesPnj(etat, regles, agent, ville, dtH / 24);
 
   // --- 2. Coût de revient ----------------------------------------------------
   const ef = ctx.effets || null;
@@ -124,15 +203,17 @@ function agirProducteur(ctx, agent, def) {
   agent.coutUnitaire = cout.total;
   // Capacité du moment : un événement (mauvaise récolte, grève...) peut la réduire.
   const capaciteParPas = def.capaciteParPas * (ef ? ef.production(ville, agent.produit) : 1);
-  const coutDirect = cout.postes.filter((p) => !p.intrant).reduce((s, p) => s + p.montant, 0);
 
   // --- 3. Prix demandé ---------------------------------------------------------
-  // coût + marge, corrigé selon le stock : stock vide → +sensibilité, stock double de la cible → −sensibilité.
+  // coût + marge, corrigé selon le stock LISSÉ sur quelques dizaines d'heures : un commerçant ne
+  // change pas ses étiquettes toutes les cinq minutes.
   const stockSortie = ordres.stock(agent, ville, agent.produit);
-  // Le prix suit le stock LISSÉ sur quelques dizaines d'heures (paramètre lissagePrixHeures) :
-  // un commerçant ne change pas ses étiquettes toutes les cinq minutes, et un stock qui gonfle en
-  // semaine avant l'affluence du week-end ne justifie pas des soldes.
-  const ratioInstant = borner(stockSortie / Math.max(def.cibleStock, 1e-9), 0, 2);
+  // Stock visé : stockCibleHeures de ventes, d'après les ventes RÉELLES (moyenne glissante), au
+  // moins la moitié de la cible de départ. Les négociants achètent par gros lots : il faut de la réserve.
+  const heuresStock = regles.ressourceParId[agent.produit].pertesParJour > 0.05 ? P.stockCibleHeuresPerissables : P.stockCibleHeures;
+  const cibleStock = Math.max(def.cibleStock * 0.5, agent.venteLente * regles.pasParHeure * heuresStock);
+  agent.cibleStock = cibleStock;
+  const ratioInstant = borner(stockSortie / Math.max(cibleStock, 1e-9), 0, 2);
   const lissage = P.lissagePrixHeures ? 1 - Math.exp(-dtH / P.lissagePrixHeures) : 1;
   const ratio = agent.ratioStock === undefined ? ratioInstant : agent.ratioStock + lissage * (ratioInstant - agent.ratioStock);
   agent.ratioStock = ratio;
@@ -141,60 +222,59 @@ function agirProducteur(ctx, agent, def) {
   agent.prixVente = Math.max(1, Math.round(prix));
 
   // --- 4. Plan de production ---------------------------------------------------
-  // On produit ce qu'on vend en moyenne, plus (ou moins) de quoi ramener le stock à sa cible
-  // en `correctionStockHeures` heures. Jamais plus que la capacité.
-  const correction = (def.cibleStock - stockSortie) / (P.correctionStockHeures * regles.pasParHeure);
-  let plan = borner(agent.venteMoyenne + correction, 0, capaciteParPas);
+  const correction = (cibleStock - stockSortie) / (P.correctionStockHeures * regles.pasParHeure);
+  // Production au rythme des ventes des derniers jours (le stock absorbe les creux du week-end).
+  let plan = borner(agent.venteLente + correction, 0, capaciteParPas);
   if (agent.prixVente < cout.total) plan *= 0.5; // vendre à perte : on ralentit
   agent.utilisation = plan / def.capaciteParPas;
 
   // --- 5. Achat des intrants ----------------------------------------------------
-  for (const [e, q] of Object.entries(rec.entrees)) {
-    const marcheE = etat.marches[ordres.cleMarche(ville, e)];
-    const stockE = Math.max(0, ordres.stock(agent, ville, e));
-    const cible = def.ciblesIntrants[e];
-    // Ce que la vente du produit fini permet de payer pour cet intrant.
-    const autres = cout.postes.filter((p) => p.intrant && p.intrant !== e).reduce((s, p) => s + p.montant, 0);
-    const maxPayable = Math.max(1, ((agent.prixVente - coutDirect - autres) / q) * 0.98);
-    // Référence : la meilleure offre de vente du moment, sinon le dernier cours.
-    const meilleure = marcheE.ventes[0];
-    const reference = meilleure ? meilleure.prix : marcheE.dernierPrix || agent.prixAchat[e];
-    const urgence = borner(1 - stockE / Math.max(cible, 1e-9), 0, 1);
-    const offre = borner(reference * (1 + P.sensibiliteAchat * urgence), 1, maxPayable);
-    agent.prixAchat[e] = offre;
-    agent.maxPayable = agent.maxPayable || {};
-    agent.maxPayable[e] = maxPayable;
-
-    const prixOrdre = Math.max(1, Math.floor(offre));
-    let quantite = Math.ceil(cible + plan * q - stockE);
-    quantite = Math.min(quantite, Math.floor(ordres.argentDisponible(agent) / (prixOrdre * (1 + taux) + 1)));
-    if (quantite > 0) {
-      ordres.placerOrdre(ctx, agent, { ville, produit: e, sens: 'achat', prix: prixOrdre, qte: quantite });
-    }
-  }
+  acheterIntrants(ctx, agent, def, rec, plan, cout, agent.prixVente);
 
   // --- 5 bis. Production ---------------------------------------------------------
   let quantite = plan;
+  agent.limite = null;
   for (const [e, q] of Object.entries(rec.entrees)) {
-    quantite = Math.min(quantite, Math.max(0, ordres.stock(agent, ville, e)) / q);
+    const possible = Math.max(0, ordres.stock(agent, ville, e)) / q;
+    if (possible < quantite) { quantite = possible; agent.limite = e; }
   }
   // Coûts payés en argent à chaque unité produite (hors intrants déjà achetés).
   const salaire = salaireUnitaire(rec, def, ef);
-  const externe = coutExterneUnitaire(rec, def, etat, ef);
   const taxeU = rec.taxeParUnite;
-  const parUnite = salaire + externe + taxeU;
-  if (parUnite > 0) quantite = Math.min(quantite, ordres.argentDisponible(agent) / parUnite);
+  const elecU = rec.electriciteKWh / 1000 * prixElectricite(regles, etat);
+  const parUnite = salaire + taxeU + elecU;
+  if (parUnite > 0) {
+    const possible = Math.max(0, ordres.argentDisponible(agent)) / parUnite;
+    if (possible < quantite) { quantite = possible; agent.limite = 'tresorerie'; }
+  }
   quantite = Math.max(0, quantite);
-  if (quantite > 0) {
-    for (const [e, q] of Object.entries(rec.entrees)) ordres.ajouterStock(agent, ville, e, -q * quantite);
+  // Électricité : le réseau peut délester (livrer moins que demandé).
+  if (quantite > 0 && rec.electriciteKWh) {
+    const voulu = quantite * rec.electriciteKWh / 1000;
+    const livre = reseau.fournir(ctx, ville, voulu);
+    if (livre < voulu - 1e-12) { quantite *= livre / voulu; agent.limite = 'electricite'; }
+    const paye = reseau.payerPnj(ctx, agent, ville, livre);
+    compter(agent, 'electricite', paye);
+    // (arrondis du paiement de l'électricité : on revérifie la caisse pour les salaires et taxes)
+    if (salaire + taxeU > 0) quantite = Math.min(quantite, Math.max(0, ordres.argentDisponible(agent)) / (salaire + taxeU));
+  }
+  if (quantite > 1e-12) {
+    for (const [e, q] of Object.entries(rec.entrees)) {
+      ordres.ajouterStock(agent, ville, e, -q * quantite);
+      matiere.consommer(etat, e, q * quantite);
+    }
     // Paiements arrondis au centime (vers le bas : jamais plus que la caisse).
     const montantSalaires = Math.floor(salaire * quantite);
-    const montantExterne = Math.floor(externe * quantite);
     const montantTaxe = Math.floor(taxeU * quantite);
     if (montantSalaires > 0) argent.transferer(etat, agent, population, montantSalaires, 'salaires');
-    if (montantExterne > 0) argent.detruire(etat, 'importations', agent, montantExterne);
     if (montantTaxe > 0) argent.detruire(etat, 'accise', agent, montantTaxe);
     ordres.ajouterStock(agent, ville, agent.produit, quantite);
+    matiere.produire(etat, agent.produit, quantite);
+    compter(agent, 'salaires', montantSalaires);
+    compter(agent, 'taxes', montantTaxe);
+    compter(agent, 'production', quantite);
+  } else {
+    quantite = 0;
   }
   agent.productionPas = quantite;
 
@@ -211,16 +291,34 @@ function agirProducteur(ctx, agent, def) {
   }
 
   // --- 7. Trésorerie ----------------------------------------------------------
-  const dtJ = dtH / 24;
-  const libre = ordres.argentDisponible(agent);
-  if (libre > def.tresorerieCible) {
-    const dividende = Math.floor((libre - def.tresorerieCible) * (1 - Math.exp(-P.partDividendeParJour * dtJ)));
-    if (dividende > 0) argent.transferer(etat, agent, population, dividende, 'dividendes');
-  } else if (agent.argent < def.tresorerieCible * P.seuilRecapitalisation) {
-    const besoin = Math.floor(def.tresorerieCible * 0.5 - agent.argent);
-    const apport = Math.min(besoin, Math.floor(ordres.argentDisponible(population) * 0.05));
-    if (apport > 0) argent.transferer(etat, population, agent, apport, 'recapitalisations');
-  }
+  gererTresorerie(ctx, agent, def.tresorerieCible, dtH);
 }
 
-module.exports = { creerProducteur, agirProducteur, coutUnitaire, coutExterneUnitaire, salaireUnitaire };
+/*
+ * Un pas pour une centrale PNJ : achat du combustible (uranium, charbon), trésorerie.
+ * La production elle-même est décidée par le réseau (appel des centrales par ordre de coût).
+ */
+function agirCentrale(ctx, agent, def) {
+  const { etat, regles, dtH } = ctx;
+  const rec = regles.recetteParId[agent.recette];
+  const alpha = 1 - Math.exp(-dtH / 24);
+  agent.venteMoyenne += alpha * (agent.ventesPas - agent.venteMoyenne);
+  agent.ventesPas = 0;
+  agent.achatsPas = {};
+  const ef = ctx.effets || null;
+  const cout = coutUnitaire(regles, agent, def, etat, ef);
+  agent.coutUnitaire = cout.total;
+  agent.prixVente = etat.reseau.prixGros;
+  agent.utilisation = agent.venteMoyenne / Math.max(def.capaciteParPas, 1e-9);
+  if (Object.keys(rec.entrees).length) {
+    // Le combustible se paie avec le prix de gros du moment (au moins le coût de revient + marge).
+    const reference = Math.max(etat.reseau.prixGros, cout.total * (1 + regles.parametres.producteurs.margeCible));
+    acheterIntrants(ctx, agent, def, rec, agent.venteMoyenne, cout, reference);
+  }
+  gererTresorerie(ctx, agent, def.tresorerieCible, dtH);
+}
+
+module.exports = {
+  creerProducteur, agirProducteur, agirCentrale, coutUnitaire, salaireUnitaire, agentPnjVide,
+  appliquerPertesPnj, gererTresorerie, compter, nouveauJourPnj, prixElectricite,
+};

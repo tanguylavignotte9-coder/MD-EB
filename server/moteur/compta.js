@@ -45,6 +45,7 @@ const POSTES = {
   dettes_effacees: { nom: 'Dette effacée par la banque', type: 'produit', description: 'Part du découvert qu\'une entreprise liquidée n\'a pas pu rembourser.' },
   plus_values: { nom: 'Plus ou moins-values de cession', type: 'produit', calcule: true, description: 'Prix de vente d\'un bien (terrain, bâtiment, véhicule) moins sa valeur nette comptable. Négative quand on revend moins cher que la valeur au bilan.' },
   amortissements: { nom: 'Amortissements', type: 'charge', calcule: true, description: 'Usure comptable des bâtiments et véhicules achetés : leur prix est réparti sur leur durée de vie.' },
+  production_immobilisee: { nom: 'Matériaux immobilisés', type: 'produit', calcule: true, description: "Matériaux (béton, acier, planches) mis en œuvre sur vos chantiers : ils quittent vos stocks et deviennent une partie de vos bâtiments (amortis ensuite). Ce n'est pas une perte : cette ligne compense la baisse des stocks." },
   variation_stocks: { nom: 'Variation des stocks', type: 'produit', calcule: true, description: 'Valeur des stocks en fin de période − valeur en début de période. Positive si vous avez stocké (les achats correspondants ne sont pas une perte), négative si vous avez déstocké.' },
 };
 

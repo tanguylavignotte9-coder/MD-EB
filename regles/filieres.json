@@ -1,0 +1,29 @@
+{
+  "_commentaire": "Filières : des groupes de produits qui s'enchaînent, de la matière première au produit fini. Elles servent à l'affichage (écran Filières, filtres des marchés, wiki) et au rapport de simulation. produits = produits de la filière, de l'amont vers l'aval ; un produit peut appartenir à plusieurs filières (électricité, emballages, carburant, acier : les carrefours). debutant = sites d'entrée conseillés (moins de 100 000 € avec les matériaux, emplacement loué).",
+  "filieres": [
+    { "id": "cereales-pain", "nom": "Céréales et pain", "produits": ["cereales", "farine", "pain"], "debutant": ["boulangerie", "ferme-cereales"],
+      "description": "Le blé des grandes plaines devient farine au moulin, puis pain dans chaque ville. Le pain se perd vite : il est fabriqué sur place." },
+    { "id": "bois-meubles", "nom": "Bois et meubles", "produits": ["bois", "planches", "meubles"], "debutant": ["menuiserie"],
+      "description": "Les grumes des massifs forestiers sont sciées en planches, puis transformées en meubles (livrés en carton). Les planches servent aussi aux chantiers." },
+    { "id": "petrole", "nom": "Pétrole, carburant et plastique", "produits": ["petrole", "carburant", "plastique"], "debutant": ["plasturgie"],
+      "description": "Le brut arrive dans les ports, devient carburant à la raffinerie (le carburant fait tourner tracteurs, camions et habitants) et plastique à l'usine pétrochimique." },
+    { "id": "lait-fromage", "nom": "Lait et fromage", "produits": ["cereales", "lait", "emballages", "fromage"], "debutant": ["fromagerie"],
+      "description": "Les vaches, nourries d'herbe et de céréales, donnent du lait, collecté en citerne alimentaire et affiné en fromage dans les régions d'élevage." },
+    { "id": "betterave-sucre", "nom": "Betterave et sucre", "produits": ["betterave", "emballages", "sucre"], "debutant": ["ferme-betteraves"],
+      "description": "La betterave du Nord et de la Champagne, transportée en benne, devient sucre dans les sucreries." },
+    { "id": "vigne-vin", "nom": "Vigne et vin", "produits": ["raisin", "bouteilles", "vin"], "debutant": ["chai"],
+      "description": "Le raisin des vignobles est vinifié sur place et mis en bouteilles (fabriquées par les verreries). Le vin s'exporte." },
+    { "id": "elevage-viande", "nom": "Élevage et viande", "produits": ["cereales", "betail", "emballages", "viande"], "debutant": ["abattoir"],
+      "description": "Les bovins des régions d'élevage, finis aux céréales, sont abattus et découpés ; la viande emballée se conserve quelques semaines." },
+    { "id": "acier-electromenager", "nom": "Acier et électroménager", "produits": ["minerai-fer", "charbon", "acier", "plastique", "emballages", "electromenager"], "debutant": ["atelier-electromenager"],
+      "description": "Minerai et charbon deviennent acier dans les aciéries des ports et de Lorraine ; acier, plastique et cartons deviennent appareils ménagers. L'acier sert aussi aux chantiers." },
+    { "id": "ciment-beton", "nom": "Calcaire, ciment et béton", "produits": ["calcaire", "charbon", "ciment", "sable", "beton"], "debutant": ["centrale-beton", "carriere"],
+      "description": "Le calcaire cuit au charbon donne le ciment ; ciment, sable et graviers donnent le béton, livré au BTP des villes et aux chantiers des entreprises." },
+    { "id": "sable-verre", "nom": "Sable et verre", "produits": ["sable", "calcaire", "bouteilles"], "debutant": ["sabliere"],
+      "description": "Sable et calcaire fondus au four électrique deviennent les bouteilles des chais." },
+    { "id": "papier-emballages", "nom": "Bois, papier et emballages", "produits": ["bois", "pate-papier", "emballages"], "debutant": ["cartonnerie"],
+      "description": "Les grumes deviennent pâte à papier (grosse consommatrice d'électricité), puis cartons d'emballage pour toute l'industrie." },
+    { "id": "electricite", "nom": "Électricité", "produits": ["uranium", "charbon", "electricite"], "debutant": ["parc-solaire"],
+      "description": "Centrales nucléaires, barrages, parcs solaires et centrales au charbon injectent dans le réseau ; chaque site et chaque habitant y puise. Pas de camion : le réseau a ses pertes et sa capacité." }
+  ]
+}

@@ -19,6 +19,8 @@
 const argent = require('./argent');
 const ordres = require('./ordres');
 const aleatoire = require('../aleatoire');
+const reseau = require('./reseau');
+const matiere = require('./matiere');
 
 const borner = (x, min, max) => Math.min(max, Math.max(min, x));
 
@@ -96,6 +98,7 @@ function agirPopulation(ctx, pop) {
   // 1. Consommation de ce qui a été acheté depuis le pas précédent.
   const stocks = pop.stocks[pop.ville];
   for (const id of regles.produitsConsommes) {
+    if (regles.ressourceParId[id].conditionnement === 'reseau') continue; // l'électricité est consommée dès qu'elle est tirée (étape 5)
     const achete = stocks[id] || 0;
     const besoin = pop.besoinPas[id] || 0;
     if (besoin > 0) {
@@ -104,6 +107,7 @@ function agirPopulation(ctx, pop) {
       pop.satisfaction[id] += alpha * (taux - pop.satisfaction[id]);
     }
     pop.consoJour[id] += achete;
+    if (achete > 0) matiere.consommer(etat, id, achete);
     stocks[id] = 0;
   }
 
@@ -135,6 +139,10 @@ function agirPopulation(ctx, pop) {
     pop.resteBesoin[id] = besoin - quantite;
     pop.besoinPas[id] = quantite;
     pop.besoinJour[id] += quantite;
+    if (regles.ressourceParId[id].conditionnement === 'reseau') {
+      budget -= tirerReseau(ctx, pop, id, quantite, budget, dtH);
+      continue;
+    }
     for (const tr of tranchesDemande(regles, id, quantite, pop.pouvoirAchat)) {
       let q = tr.qte;
       const cout = ordres.reservation(regles, tr.prix, 1);
@@ -144,6 +152,28 @@ function agirPopulation(ctx, pop) {
       budget -= ordres.reservation(regles, tr.prix, q);
     }
   }
+}
+
+/*
+ * L'électricité (P4) : les habitants ne passent pas d'ordre, ils sont raccordés au réseau. Ils tirent
+ * les tranches de leur besoin dont le prix maximum dépasse le prix rendu du réseau (on coupe le
+ * chauffage d'appoint quand l'électricité est trop chère), dans la limite de leur budget ; le réseau
+ * peut livrer moins (délestage). Retourne le montant payé.
+ */
+function tirerReseau(ctx, pop, id, quantite, budget, dtH) {
+  const { etat, regles } = ctx;
+  const prix = etat.reseau.prixDetail;
+  let voulu = 0;
+  for (const tr of tranchesDemande(regles, id, quantite, pop.pouvoirAchat)) if (tr.prix >= prix) voulu += tr.qte;
+  voulu = Math.min(voulu, Math.floor(Math.max(0, budget) / (prix + 1)));
+  const livre = voulu > 0 ? reseau.fournir(ctx, pop.ville, voulu) : 0;
+  const paye = livre > 0 ? reseau.payerPnj(ctx, pop, pop.ville, livre) : 0;
+  if (quantite > 0) {
+    const alpha = Math.min(1, dtH / 6);
+    pop.satisfaction[id] += alpha * (Math.min(1, livre / quantite) - pop.satisfaction[id]);
+  }
+  pop.consoJour[id] += livre;
+  return paye;
 }
 
 // Nouveau jour : on garde la consommation de la veille pour les explications.

@@ -1,17 +1,491 @@
 {
-  "_commentaire": "Villes du monde. population = population municipale arrondie (INSEE). revenuRelatif = niveau de revenu par rapport à la moyenne (1 = moyenne). tags = atouts géographiques : 'cereales' (terres à blé), 'bois' (massif forestier exploité), 'port' (port pétrolier), 'raffinerie' (raffinerie en activité).",
+  "_commentaire": "Villes du monde. population = population municipale arrondie (INSEE). revenuRelatif = niveau de revenu par rapport à la moyenne (1 = moyenne). tags = atouts de la ville : ressources naturelles ('cereales', 'betterave', 'lait', 'elevage', 'vigne', 'bois', 'minerai', 'calcaire', 'sable'), énergies ('soleil', 'hydraulique', 'nucleaire'), infrastructures ('port' = port maritime, 'frontiere' = point de passage vers l'étranger, 'raffinerie' = zone pétrochimique). Les sites des joueurs qui exploitent une ressource ne s'installent que là où la ville a l'atout. socle = établissements PNJ du monde (fermes, usines, centrales...) installés dans la ville, avec leur poids : la demande nationale d'un produit est répartie entre ses établissements au prorata de ces poids. Ils sont dans des zones industrielles propres au monde et n'occupent aucun emplacement réservé aux joueurs. Les recettes marquées « partout » (boulangerie, centrale à béton) ont un établissement dans chaque ville, sans qu'il faille l'écrire ici.",
   "villes": [
-    { "id": "paris", "nom": "Paris", "lat": 48.8566, "lon": 2.3522, "population": 2100000, "revenuRelatif": 1.3, "tags": ["cereales"], "description": "Capitale. Ses besoins sont énormes ; les plaines à blé de la Beauce et de la Brie l'entourent." },
-    { "id": "lille", "nom": "Lille", "lat": 50.6292, "lon": 3.0573, "population": 236000, "revenuRelatif": 0.9, "tags": ["cereales"], "description": "Métropole du Nord, au cœur d'une grande plaine agricole." },
-    { "id": "le-havre", "nom": "Le Havre", "lat": 49.4944, "lon": 0.1079, "population": 166000, "revenuRelatif": 0.85, "tags": ["cereales", "port", "raffinerie"], "description": "Grand port de l'estuaire de la Seine. Raffinerie de Gonfreville et plateaux céréaliers du pays de Caux." },
-    { "id": "strasbourg", "nom": "Strasbourg", "lat": 48.5734, "lon": 7.7521, "population": 291000, "revenuRelatif": 1.0, "tags": ["cereales", "bois"], "description": "Capitale alsacienne, entre la plaine du Rhin et les forêts des Vosges." },
-    { "id": "rennes", "nom": "Rennes", "lat": 48.1173, "lon": -1.6778, "population": 227000, "revenuRelatif": 1.0, "tags": ["cereales"], "description": "Capitale bretonne, entourée de terres agricoles." },
-    { "id": "nantes", "nom": "Nantes", "lat": 47.2184, "lon": -1.5536, "population": 325000, "revenuRelatif": 1.0, "tags": ["cereales", "port", "raffinerie"], "description": "Sur l'estuaire de la Loire, avec le port et la raffinerie de Donges." },
-    { "id": "bordeaux", "nom": "Bordeaux", "lat": 44.8378, "lon": -0.5792, "population": 262000, "revenuRelatif": 1.05, "tags": ["bois", "port"], "description": "Porte de la forêt des Landes, le plus grand massif forestier cultivé d'Europe." },
-    { "id": "toulouse", "nom": "Toulouse", "lat": 43.6047, "lon": 1.4442, "population": 504000, "revenuRelatif": 1.0, "tags": ["cereales"], "description": "Ville rose, au milieu des coteaux céréaliers du Lauragais." },
-    { "id": "marseille", "nom": "Marseille", "lat": 43.2965, "lon": 5.3698, "population": 873000, "revenuRelatif": 0.9, "tags": ["port", "raffinerie"], "description": "Premier port de France. Le complexe de Fos-Lavéra reçoit et raffine le pétrole." },
-    { "id": "lyon", "nom": "Lyon", "lat": 45.7640, "lon": 4.8357, "population": 522000, "revenuRelatif": 1.1, "tags": ["raffinerie"], "description": "Carrefour du couloir rhodanien. La raffinerie de Feyzin est alimentée par oléoduc depuis Fos." },
-    { "id": "clermont-ferrand", "nom": "Clermont-Ferrand", "lat": 45.7772, "lon": 3.0870, "population": 147000, "revenuRelatif": 0.95, "tags": ["cereales", "bois"], "description": "Au pied des volcans : la Limagne fertile et les forêts du Massif central." },
-    { "id": "dijon", "nom": "Dijon", "lat": 47.3220, "lon": 5.0415, "population": 159000, "revenuRelatif": 0.95, "tags": ["cereales", "bois"], "description": "Capitale bourguignonne, entre plateaux céréaliers et forêts du Morvan." }
+    {
+      "id": "paris",
+      "nom": "Paris",
+      "lat": 48.8566,
+      "lon": 2.3522,
+      "population": 2100000,
+      "revenuRelatif": 1.3,
+      "tags": [
+        "cereales",
+        "betterave",
+        "sable",
+        "calcaire"
+      ],
+      "socle": {
+        "culture-cereales": 3,
+        "culture-betterave": 1,
+        "sabliere": 1.5,
+        "meunerie": 3,
+        "ameublement": 1,
+        "cartonnerie": 1,
+        "sucrerie": 1
+      },
+      "description": "Capitale et premier marché du pays. Entourée des plaines à blé et à betterave de la Beauce et de la Brie, des sablières de Fontainebleau et des carrières de calcaire du Bassin parisien."
+    },
+    {
+      "id": "lille",
+      "nom": "Lille",
+      "lat": 50.6292,
+      "lon": 3.0573,
+      "population": 236000,
+      "revenuRelatif": 0.9,
+      "tags": [
+        "cereales",
+        "betterave",
+        "sable",
+        "frontiere"
+      ],
+      "socle": {
+        "culture-cereales": 2,
+        "culture-betterave": 2,
+        "sabliere": 1,
+        "meunerie": 1,
+        "ameublement": 1,
+        "cartonnerie": 1,
+        "sucrerie": 1.5,
+        "electromenager": 1
+      },
+      "description": "Métropole du Nord, au cœur d'une plaine agricole (blé, betterave), à la frontière belge. Vieille terre d'industrie : verrerie, sucreries, électroménager."
+    },
+    {
+      "id": "le-havre",
+      "nom": "Le Havre",
+      "lat": 49.4944,
+      "lon": 0.1079,
+      "population": 166000,
+      "revenuRelatif": 0.85,
+      "tags": [
+        "cereales",
+        "lait",
+        "calcaire",
+        "port",
+        "raffinerie",
+        "nucleaire"
+      ],
+      "socle": {
+        "culture-cereales": 1,
+        "elevage-laitier": 1.5,
+        "carriere-calcaire": 1,
+        "raffinage": 2,
+        "plasturgie": 1,
+        "fromagerie": 1,
+        "cimenterie": 1,
+        "centrale-nucleaire": 2
+      },
+      "description": "Grand port de l'estuaire de la Seine : pétrole, charbon, conteneurs. Raffinerie et pétrochimie de Gonfreville, centrales de Paluel et Penly, herbages et fromages normands."
+    },
+    {
+      "id": "strasbourg",
+      "nom": "Strasbourg",
+      "lat": 48.5734,
+      "lon": 7.7521,
+      "population": 291000,
+      "revenuRelatif": 1.0,
+      "tags": [
+        "cereales",
+        "bois",
+        "vigne",
+        "sable",
+        "hydraulique",
+        "frontiere"
+      ],
+      "socle": {
+        "culture-cereales": 1,
+        "exploitation-forestiere": 1.5,
+        "viticulture": 0.7,
+        "sabliere": 1,
+        "meunerie": 1,
+        "sciage": 1,
+        "ameublement": 1,
+        "papeterie": 1,
+        "vinification": 0.7,
+        "centrale-hydraulique": 1
+      },
+      "description": "Capitale alsacienne sur le Rhin, frontière avec l'Allemagne. Plaine céréalière, vignoble d'Alsace, forêts des Vosges, gravières et barrages du Rhin."
+    },
+    {
+      "id": "rennes",
+      "nom": "Rennes",
+      "lat": 48.1173,
+      "lon": -1.6778,
+      "population": 227000,
+      "revenuRelatif": 1.0,
+      "tags": [
+        "cereales",
+        "lait",
+        "elevage"
+      ],
+      "socle": {
+        "culture-cereales": 1,
+        "elevage-laitier": 3,
+        "elevage-bovin": 1,
+        "meunerie": 1,
+        "cartonnerie": 1,
+        "fromagerie": 2,
+        "abattage": 1.5,
+        "electromenager": 0.5
+      },
+      "description": "Capitale bretonne, cœur de la première région laitière et agroalimentaire de France."
+    },
+    {
+      "id": "nantes",
+      "nom": "Nantes",
+      "lat": 47.2184,
+      "lon": -1.5536,
+      "population": 325000,
+      "revenuRelatif": 1.0,
+      "tags": [
+        "cereales",
+        "lait",
+        "sable",
+        "port",
+        "raffinerie"
+      ],
+      "socle": {
+        "culture-cereales": 1,
+        "sabliere": 1,
+        "raffinage": 1,
+        "meunerie": 1,
+        "ameublement": 1,
+        "centrale-thermique": 1
+      },
+      "description": "Sur l'estuaire de la Loire : port de Saint-Nazaire, raffinerie de Donges, centrale thermique de Cordemais, sables de Loire."
+    },
+    {
+      "id": "bordeaux",
+      "nom": "Bordeaux",
+      "lat": 44.8378,
+      "lon": -0.5792,
+      "population": 262000,
+      "revenuRelatif": 1.05,
+      "tags": [
+        "bois",
+        "vigne",
+        "sable",
+        "soleil",
+        "nucleaire",
+        "port"
+      ],
+      "socle": {
+        "exploitation-forestiere": 3,
+        "viticulture": 3,
+        "sabliere": 1,
+        "sciage": 3,
+        "ameublement": 1,
+        "papeterie": 2,
+        "cartonnerie": 1,
+        "vinification": 3,
+        "centrale-nucleaire": 1.5,
+        "centrale-solaire": 0.5
+      },
+      "description": "Premier vignoble de prestige, porte de la forêt des Landes (pins, papeteries), port de la Gironde et centrale du Blayais."
+    },
+    {
+      "id": "toulouse",
+      "nom": "Toulouse",
+      "lat": 43.6047,
+      "lon": 1.4442,
+      "population": 504000,
+      "revenuRelatif": 1.0,
+      "tags": [
+        "cereales",
+        "elevage",
+        "sable",
+        "soleil",
+        "hydraulique",
+        "nucleaire"
+      ],
+      "socle": {
+        "culture-cereales": 1.5,
+        "elevage-bovin": 1,
+        "sabliere": 1,
+        "meunerie": 1,
+        "abattage": 1,
+        "centrale-nucleaire": 1,
+        "centrale-hydraulique": 1,
+        "centrale-solaire": 1
+      },
+      "description": "Ville rose : coteaux céréaliers du Lauragais, élevage du Sud-Ouest, barrages des Pyrénées et centrale de Golfech."
+    },
+    {
+      "id": "marseille",
+      "nom": "Marseille",
+      "lat": 43.2965,
+      "lon": 5.3698,
+      "population": 873000,
+      "revenuRelatif": 0.9,
+      "tags": [
+        "calcaire",
+        "soleil",
+        "port",
+        "raffinerie"
+      ],
+      "socle": {
+        "carriere-calcaire": 1,
+        "raffinage": 2,
+        "plasturgie": 1,
+        "meunerie": 1,
+        "siderurgie": 2,
+        "cimenterie": 1,
+        "centrale-thermique": 1,
+        "centrale-solaire": 1
+      },
+      "description": "Premier port de France. Fos-Lavéra reçoit le pétrole, le charbon et le minerai : raffineries, pétrochimie, aciérie de Fos, cimenteries, soleil de Provence."
+    },
+    {
+      "id": "lyon",
+      "nom": "Lyon",
+      "lat": 45.764,
+      "lon": 4.8357,
+      "population": 522000,
+      "revenuRelatif": 1.1,
+      "tags": [
+        "vigne",
+        "calcaire",
+        "sable",
+        "raffinerie",
+        "nucleaire",
+        "hydraulique"
+      ],
+      "socle": {
+        "viticulture": 1,
+        "carriere-calcaire": 1,
+        "sabliere": 1,
+        "meunerie": 1,
+        "ameublement": 1,
+        "cartonnerie": 1,
+        "vinification": 1,
+        "verrerie": 1,
+        "electromenager": 1.5,
+        "centrale-nucleaire": 1.5,
+        "centrale-hydraulique": 1
+      },
+      "description": "Carrefour du couloir rhodanien : chimie de Feyzin, petit électroménager, Beaujolais, centrale du Bugey et barrages du Rhône."
+    },
+    {
+      "id": "clermont-ferrand",
+      "nom": "Clermont-Ferrand",
+      "lat": 45.7772,
+      "lon": 3.087,
+      "population": 147000,
+      "revenuRelatif": 0.95,
+      "tags": [
+        "cereales",
+        "bois",
+        "lait",
+        "elevage",
+        "hydraulique"
+      ],
+      "socle": {
+        "culture-cereales": 1,
+        "exploitation-forestiere": 1,
+        "elevage-laitier": 1,
+        "elevage-bovin": 2,
+        "sciage": 0.5,
+        "fromagerie": 1.5,
+        "abattage": 1,
+        "centrale-hydraulique": 0.5
+      },
+      "description": "Au pied des volcans : la Limagne fertile, les estives d'Auvergne (salers, saint-nectaire, cantal) et les forêts du Massif central."
+    },
+    {
+      "id": "dijon",
+      "nom": "Dijon",
+      "lat": 47.322,
+      "lon": 5.0415,
+      "population": 159000,
+      "revenuRelatif": 0.95,
+      "tags": [
+        "cereales",
+        "bois",
+        "elevage",
+        "vigne",
+        "calcaire"
+      ],
+      "socle": {
+        "culture-cereales": 1.5,
+        "exploitation-forestiere": 1,
+        "elevage-bovin": 1.5,
+        "viticulture": 1,
+        "carriere-calcaire": 1,
+        "meunerie": 0.5,
+        "sciage": 1,
+        "vinification": 1,
+        "abattage": 1,
+        "cimenterie": 1
+      },
+      "description": "Capitale bourguignonne : grands crus, bœuf charolais, plateaux céréaliers, forêts du Morvan et calcaire de Bourgogne."
+    },
+    {
+      "id": "dunkerque",
+      "nom": "Dunkerque",
+      "lat": 50.9513,
+      "lon": 2.3765,
+      "population": 87000,
+      "revenuRelatif": 0.85,
+      "tags": [
+        "betterave",
+        "port",
+        "nucleaire"
+      ],
+      "socle": {
+        "culture-betterave": 1,
+        "sucrerie": 1,
+        "siderurgie": 3,
+        "centrale-nucleaire": 2
+      },
+      "description": "Troisième port de France, spécialiste du vrac (minerai, charbon). Le plus grand site sidérurgique du pays et la centrale de Gravelines."
+    },
+    {
+      "id": "metz",
+      "nom": "Metz",
+      "lat": 49.1193,
+      "lon": 6.1757,
+      "population": 120000,
+      "revenuRelatif": 0.95,
+      "tags": [
+        "minerai",
+        "calcaire",
+        "nucleaire",
+        "frontiere"
+      ],
+      "socle": {
+        "mine-fer": 1,
+        "siderurgie": 1,
+        "centrale-nucleaire": 2,
+        "centrale-thermique": 1
+      },
+      "description": "Bassin lorrain, à la frontière du Luxembourg et de l'Allemagne : minerai de fer (la « minette », rouverte dans le jeu), sidérurgie, centrale de Cattenom."
+    },
+    {
+      "id": "reims",
+      "nom": "Reims",
+      "lat": 49.2583,
+      "lon": 4.0317,
+      "population": 180000,
+      "revenuRelatif": 1.0,
+      "tags": [
+        "cereales",
+        "betterave",
+        "vigne",
+        "calcaire"
+      ],
+      "socle": {
+        "culture-cereales": 2,
+        "culture-betterave": 2,
+        "viticulture": 1.5,
+        "carriere-calcaire": 1,
+        "meunerie": 1,
+        "sucrerie": 1,
+        "vinification": 1.5,
+        "verrerie": 1,
+        "cimenterie": 1
+      },
+      "description": "Champagne : vignoble, grandes plaines de blé et de betterave sur la craie, sucreries et verreries."
+    },
+    {
+      "id": "grenoble",
+      "nom": "Grenoble",
+      "lat": 45.1885,
+      "lon": 5.7245,
+      "population": 158000,
+      "revenuRelatif": 1.05,
+      "tags": [
+        "bois",
+        "lait",
+        "calcaire",
+        "hydraulique"
+      ],
+      "socle": {
+        "exploitation-forestiere": 1,
+        "elevage-laitier": 0.7,
+        "carriere-calcaire": 1,
+        "sciage": 1,
+        "fromagerie": 1,
+        "cimenterie": 1,
+        "centrale-hydraulique": 2
+      },
+      "description": "Capitale des Alpes, berceau de la « houille blanche » (hydroélectricité) et du ciment ; forêts et alpages (beaufort, tomme)."
+    },
+    {
+      "id": "montpellier",
+      "nom": "Montpellier",
+      "lat": 43.6108,
+      "lon": 3.8767,
+      "population": 300000,
+      "revenuRelatif": 0.95,
+      "tags": [
+        "vigne",
+        "soleil"
+      ],
+      "socle": {
+        "viticulture": 2.5,
+        "vinification": 2,
+        "centrale-solaire": 1
+      },
+      "description": "Languedoc : le plus grand vignoble de France en surface, et l'un des meilleurs ensoleillements."
+    },
+    {
+      "id": "nice",
+      "nom": "Nice",
+      "lat": 43.7102,
+      "lon": 7.262,
+      "population": 342000,
+      "revenuRelatif": 1.05,
+      "tags": [
+        "soleil",
+        "hydraulique",
+        "frontiere"
+      ],
+      "socle": {
+        "centrale-hydraulique": 1,
+        "centrale-solaire": 1
+      },
+      "description": "Côte d'Azur, à la frontière italienne : grosse consommatrice, peu productrice. Barrages des Alpes du Sud et soleil."
+    },
+    {
+      "id": "brest",
+      "nom": "Brest",
+      "lat": 48.3904,
+      "lon": -4.4861,
+      "population": 140000,
+      "revenuRelatif": 0.95,
+      "tags": [
+        "lait",
+        "elevage",
+        "port"
+      ],
+      "socle": {
+        "elevage-laitier": 2,
+        "elevage-bovin": 0.5,
+        "fromagerie": 1,
+        "abattage": 0.5
+      },
+      "description": "Pointe du Finistère : port de commerce, bocage laitier et élevage. Loin de tout : tout ce qui n'y est pas produit vient par la route."
+    },
+    {
+      "id": "limoges",
+      "nom": "Limoges",
+      "lat": 45.8336,
+      "lon": 1.2611,
+      "population": 130000,
+      "revenuRelatif": 0.9,
+      "tags": [
+        "bois",
+        "elevage"
+      ],
+      "socle": {
+        "exploitation-forestiere": 1.5,
+        "elevage-bovin": 3,
+        "sciage": 1,
+        "ameublement": 1,
+        "papeterie": 1,
+        "abattage": 2
+      },
+      "description": "Limousin : berceau de la race bovine limousine, grandes forêts, papeteries et meubles."
+    }
   ]
 }

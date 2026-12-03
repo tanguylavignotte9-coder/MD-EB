@@ -30,6 +30,9 @@ function site(sim, compte, ent, ville, type, mode = 'location') {
   sim.action(compte, 'acquerirEmplacement', { entreprise: ent.id, emplacement: emp.id, mode }, t);
   const { site: id } = sim.action(compte, 'construireSite', { entreprise: ent.id, emplacement: emp.id, type }, t);
   const s = sim.etat.sites[id];
+  // P4 : un site neuf est d'abord un chantier qui attend ses matériaux. Ici, on les suppose livrés
+  // et mis en œuvre (les chantiers sont testés à part, dans monde-physique.test.js).
+  if (s.statut === 'chantier') { s.statut = 'construction'; s.etatProd = 'construction'; }
   s.finConstruction = t; // les travaux se terminent au prochain pas
   return s;
 }
@@ -91,6 +94,16 @@ test("l'immobilier : emplacements limités, prix selon la ville, travaux en temp
   assert.throws(() => sim.action(1, 'construireSite', { entreprise: ent.id, emplacement: emp.id, type: 'raffinerie' }, MATIN));
   const { site: id } = sim.action(1, 'construireSite', { entreprise: ent.id, emplacement: emp.id, type: 'boulangerie' }, MATIN);
   const s = sim.etat.sites[id];
+  // P4 : le site est d'abord un chantier ; les travaux ne commencent qu'une fois les matériaux
+  // (béton, acier, planches) livrés sur place. On les achète au marché de Paris, livrés au chantier.
+  avancer(sim, 10 * 60000);
+  assert.equal(s.statut, 'chantier', 'en attente des matériaux');
+  for (const [p, q] of Object.entries(R.siteParId.boulangerie.construction.materiaux)) {
+    const prix = sim.etat.marches[`paris|${p}`].ventes[0].prix * 2;
+    sim.action(1, 'ordre', { entreprise: ent.id, lieu: s.id, ville: 'paris', produit: p, sens: 'achat', prix, qte: q }, sim.etat.dernierPas);
+  }
+  avancer(sim, 5 * 60000);
+  assert.equal(s.statut, 'construction', 'matériaux livrés : les travaux commencent');
   avancer(sim, 23 * HEURE);
   assert.equal(s.statut, 'construction', 'pas fini au bout de 23 h');
   avancer(sim, 2 * HEURE);
@@ -117,8 +130,7 @@ test('production : intrants physiques, employés, salaires versés à la ville, 
   const prixMax = m.ventes[0].prix + 200;
   sim.action(1, 'ordre', { entreprise: ent.id, lieu: b.id, ville: 'paris', produit: 'farine', sens: 'achat', prix: prixMax, qte: 10 }, sim.etat.dernierPas);
   assert.equal(lieux.stock(b, 'farine'), 10);
-  const salairesAvant = sim.etat.flux.internesTotaux ? sim.etat.flux.internesTotaux.salaires_entreprises || 0 : null;
-  const popAvant = sim.etat.agents['pop:paris'].argent;
+  const salairesAvant = sim.etat.flux.internesDuJour.salaires_entreprises || 0;
   avancer(sim, 4 * HEURE);
   // 12 employés : capaciteJour pains par jour (620) = 103 en 4 h ; 0,032 sac par pain.
   const parQuatreH = (R.siteParId.boulangerie.capaciteJour * 4) / 24;
@@ -126,8 +138,9 @@ test('production : intrants physiques, employés, salaires versés à la ville, 
   assert.ok(fait > parQuatreH * 0.85 && fait <= parQuatreH + 0.5, `production ${fait}`);
   assert.ok(lieux.stock(b, 'pain') < fait, 'le pain invendu commence à se périmer');
   assert.ok(Math.abs(lieux.stock(b, 'farine') - (10 - fait * 0.032)) < 1e-6, 'la farine consommée correspond à la recette');
-  assert.ok(sim.etat.agents['pop:paris'].argent > popAvant, 'les salaires vont aux habitants de Paris');
-  if (salairesAvant !== null) assert.ok(sim.etat.flux.internesTotaux.salaires_entreprises > salairesAvant);
+  // (P4 : on lit le flux des salaires au lieu du solde des habitants de Paris, qui dépensent
+  // davantage dans un monde plus riche en produits : leur solde peut baisser sur 4 h.)
+  assert.ok(sim.etat.flux.internesDuJour.salaires_entreprises > salairesAvant, 'les salaires vont aux habitants de Paris');
   // Jusqu'à épuisement : 10 sacs = 312 pains (une douzaine d'heures), puis arrêt et notification.
   avancer(sim, 10 * HEURE);
   assert.equal(b.etatProd, 'arret_intrants');
@@ -324,8 +337,8 @@ test("migration d'une partie P1 : stocks « en compte » supprimés, capital com
   etat.flux.totaux.capital_joueurs += capitalP1;
   const sim2 = new Simulation(R, etat);
   const j = sim2.agentJoueur(1);
-  // Migration en chaîne : P1 → P2 → P3.
-  assert.equal(sim2.etat.version, 3);
+  // Migration en chaîne : P1 → P2 → P3 → P4 (P4 : la version attendue passe de 3 à 4).
+  assert.equal(sim2.etat.version, 4);
   assert.deepEqual(j.stocks, {});
   assert.equal(j.argent, R.parametres.argent.capitalDepartJoueur, 'complété jusqu\'au nouveau capital de départ');
   assert.ok(Object.keys(sim2.etat.emplacements).length > 50);

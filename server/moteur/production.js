@@ -5,16 +5,20 @@
  * À chaque pas, un site en service :
  *  1. paie ses employés (en continu, aux habitants de la ville : leurs salaires augmentent
  *     l'épargne et donc le pouvoir d'achat de la population) ;
- *  2. paie le stockage (énergie au m³ occupé) s'il s'agit d'un entrepôt ou d'un dépôt ;
+ *  2. tire du réseau l'électricité de son stockage (kWh par m³ occupé) s'il s'agit d'un entrepôt ;
  *  3. s'il produit : fabrique au plus « capacité × (employés ÷ employés max) × durée du pas »,
- *     limité par les intrants PRÉSENTS SUR PLACE, la place libre et la trésorerie.
- *     Les intrants consommés, les achats hors simulation et l'accise entrent dans la valeur du produit.
+ *     limité par les intrants PRÉSENTS SUR PLACE, la place libre, la trésorerie et l'électricité
+ *     livrée par le réseau (délestage). Les intrants consommés, l'électricité de production,
+ *     les achats hors simulation (terminal pétrolier) et l'accise entrent dans la valeur du produit.
+ *     Une centrale (parc solaire...) ne produit pas ici : c'est le réseau qui l'appelle (reseau.js).
  *
  * Quand la production est inférieure à la capacité, le site indique pourquoi
  * (manque d'intrants, stock plein, pas d'employés, trésorerie) et le joueur est prévenu.
  */
 const lieux = require('./lieux');
 const E = require('./entreprises');
+const matiere = require('./matiere');
+const reseau = require('./reseau');
 
 const RAISONS = {
   actif: 'En production',
@@ -25,8 +29,13 @@ const RAISONS = {
   arret_tresorerie: 'À l\'arrêt : trésorerie insuffisante',
   ralenti_intrants: 'Ralenti : pas assez d\'intrants',
   ralenti_place: 'Ralenti : presque plus de place',
+  arret_energie: 'À l\'arrêt : délestage du réseau électrique',
+  ralenti_energie: 'Ralenti : le réseau électrique ne livre pas assez (délestage)',
   cessation: 'À l\'arrêt : entreprise en cessation d\'activité',
   stockage: 'En service',
+  chantier: 'Chantier : en attente des matériaux',
+  reseau_sature: 'En service : le réseau n\'a pas eu besoin de votre courant ce pas-ci',
+  arret_nuit: 'En attente : pas de soleil (ou pas d\'eau) en ce moment',
 };
 
 // Coût hors simulation d'une unité (pétrole brut au cours mondial).
@@ -82,10 +91,11 @@ function pasSite(ctx, ent, site, dtJ) {
   if (active && site.employes > 0) {
     E.payerContinu(ctx, ent, site, 'salaires', site.employes * P.salaireJourEmploye * dtJ, { vers: pop, interne: 'salaires_entreprises', poste: 'salaires', objets: [site.id] });
   }
-  // 2. Coût de stockage (énergie au m³ occupé).
-  if (type.coutStockageM3Jour) {
+  // 2. Électricité du stockage (éclairage, chauffage, froid), au m³ occupé.
+  if (type.electriciteKWhM3Jour && active) {
     const occ = lieux.occupation(regles, site).m3 - site.reserve.m3;
-    E.payerContinu(ctx, ent, site, 'stockage', occ * type.coutStockageM3Jour * dtJ, { puits: 'energie', poste: 'energie', objets: [site.id] });
+    const mwh = occ * type.electriciteKWhM3Jour * dtJ / 1000;
+    if (mwh > 0) reseau.payerEntreprise(ctx, ent, site, reseau.fournir(ctx, site.ville, mwh));
   }
   if (!type.recette) {
     site.etatProd = active ? 'stockage' : 'cessation';
@@ -98,6 +108,7 @@ function pasSite(ctx, ent, site, dtJ) {
 
   // 3. Production.
   const rec = regles.recetteParId[type.recette];
+  if (rec.centrale) return; // le réseau appelle la centrale (reseau.js)
   // Un événement (mauvaise récolte, pénurie...) peut réduire la capacité de tous les producteurs de la ville.
   const facteurMonde = ctx.effets ? ctx.effets.production(site.ville, rec.sortie) : 1;
   const capacite = type.capaciteJour * (site.employes / type.employesMax) * dtJ * facteurMonde;
@@ -117,24 +128,40 @@ function pasSite(ctx, ent, site, dtJ) {
     if (possible < q) { q = possible; raison = 'place'; }
   }
   const externe = coutExterne(etat, rec);
-  const parUnite = type.energieParUnite + externe + rec.taxeParUnite;
+  const elecU = rec.electriciteKWh / 1000 * reseau.cout(etat, regles, 1).total;
+  const parUnite = elecU + externe + rec.taxeParUnite;
   if (parUnite > 0) {
     const possible = Math.max(0, E.argentDisponible(ent)) / parUnite;
     if (possible < q) { q = possible; raison = 'tresorerie'; }
   }
   q = Math.max(0, q);
+  // Électricité tirée du réseau : en cas de délestage, on produit moins.
+  let coutElec = 0;
+  if (q > 1e-9 && rec.electriciteKWh) {
+    const voulu = q * rec.electriciteKWh / 1000;
+    const livre = reseau.fournir(ctx, site.ville, voulu);
+    if (livre < voulu - 1e-12) { q *= livre / voulu; raison = 'energie'; }
+    coutElec = reseau.cout(etat, regles, livre).total;
+    reseau.payerEntreprise(ctx, ent, site, livre);
+  }
   if (q > 1e-9) {
     let valeur = 0;
-    for (const [e, qe] of Object.entries(rec.entrees)) valeur += lieux.retirer(site, e, qe * q);
-    E.payerContinu(ctx, ent, site, 'energie', type.energieParUnite * q, { puits: 'energie', poste: 'energie', objets: [site.id] });
+    for (const [e, qe] of Object.entries(rec.entrees)) {
+      valeur += lieux.retirer(site, e, qe * q);
+      matiere.consommer(etat, e, qe * q);
+    }
     if (externe) E.payerContinu(ctx, ent, site, 'externe', externe * q, { puits: 'importations', poste: 'importations' });
     if (rec.taxeParUnite) E.payerContinu(ctx, ent, site, 'accise', rec.taxeParUnite * q, { puits: 'accise', poste: 'taxes' });
-    lieux.ajouter(site, rec.sortie, q, valeur + (externe + rec.taxeParUnite) * q);
+    lieux.ajouter(site, rec.sortie, q, valeur + coutElec + (externe + rec.taxeParUnite) * q);
+    // Le brut d'un terminal pétrolier vient de l'étranger : c'est une importation, pas une production.
+    if (rec.type === 'import') matiere.importer(etat, rec.sortie, q);
+    else matiere.produire(etat, rec.sortie, q);
     site.production.pas = q;
     site.production.jour += q;
   }
   let etatProd = 'actif';
   if (raison && q < capacite * 0.999) etatProd = q <= capacite * 0.05 ? `arret_${raison}` : `ralenti_${raison === 'tresorerie' ? 'intrants' : raison}`;
+  site.raison = raison;
   if (raison === 'tresorerie' && q <= capacite * 0.05) etatProd = 'arret_tresorerie';
   notifierArret(ctx, ent, site, etatProd);
 }

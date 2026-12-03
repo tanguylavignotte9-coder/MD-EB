@@ -114,7 +114,7 @@ for (let heure = 1; heure <= jours * 24; heure++) {
   temps.pas += sim.mesure.pas - nAvant;
   suivreEvenements();
   const d0 = process.hrtime.bigint();
-  for (const rb of Object.values(robots)) rb.gerer(heure);
+  for (const rb of Object.values(robots)) { rb.fournirChantiers(); rb.gerer(heure); }
   temps.robotsMs += Number(process.hrtime.bigint() - d0) / 1e6;
   if (heure % 6 === 0) {
     const s0 = process.hrtime.bigint();

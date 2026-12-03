@@ -48,10 +48,12 @@ class Producteur extends Robot {
   get def() { return this.R.siteParId[this.type]; }
   get rec() { return this.R.recetteParId[this.def.recette]; }
 
-  // Coût de revient complet d'une unité (intrants au cours + énergie + taxes + salaires à l'effectif actuel).
+  // Coût de revient complet d'une unité (intrants au cours + électricité au prix public du réseau
+  // + taxes + salaires à l'effectif actuel).
   coutRevient(site) {
     const def = this.def;
-    let c = def.energieParUnite + (this.rec.taxeParUnite || 0);
+    const prixKWh = this.etat.reseau ? this.etat.reseau.prixDetail / 1000 : 0;
+    let c = (this.rec.electriciteKWh || 0) * prixKWh + (this.rec.taxeParUnite || 0);
     for (const [e, qe] of Object.entries(this.rec.entrees)) c += qe * (cours(this.etat, site.ville, e) || 0) * 1.01;
     const emp = Math.max(1, site.employes);
     c += (emp * this.R.parametres.entreprises.salaireJourEmploye) / (def.capaciteJour * (emp / def.employesMax));
@@ -66,7 +68,10 @@ class Producteur extends Robot {
       const p = cours(this.etat, site.ville, e);
       if (p) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: e, lieu: site.id, prix: euros(p * 1.08), stockCible: Math.ceil(qe * parJour * 0.5) });
     }
-    this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: this.rec.sortie, lieu: site.id, prix: euros(this.coutRevient(site) * 1.02), stockMin: 0, mode: 'aligne' });
+    // (Une centrale ne vend pas au carnet : le réseau lui achète toute sa production.)
+    if (this.R.ressourceParId[this.rec.sortie].conditionnement !== 'reseau') {
+      this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: this.rec.sortie, lieu: site.id, prix: euros(this.coutRevient(site) * 1.02), stockMin: 0, mode: 'aligne' });
+    }
   }
 
   gerer(heure) {
@@ -164,7 +169,9 @@ class Transporteur extends Robot {
       const type = this.R.vehiculeParId[v.type];
       const libre = lieux.placeLibre(this.R, v);
       let meilleure = null;
-      for (const o of offres.filter((x) => x.origine === v.ville && Boolean(x.produit && this.R.ressourceParId[x.produit].liquide) === type.citerne && x.t <= libre.t && x.m3 <= libre.m3)) {
+      // P4 : le véhicule doit convenir à la marchandise (citerne, citerne alimentaire, benne...).
+      const convient = (x) => type.conditionnements.includes(x.produit ? this.R.ressourceParId[x.produit].conditionnement : 'general');
+      for (const o of offres.filter((x) => x.origine === v.ville && convient(x) && x.t <= libre.t && x.m3 <= libre.m3)) {
         const e = transport.estimerTrajet(this.etat, this.R, this.ent, v, o.destination);
         if (this.t + e.duree.heures * H > o.echeanceT) continue;
         const marge = o.remuneration - e.total * 1.5;

@@ -1,13 +1,28 @@
 {
-  "_commentaire": "Saisons : facteurs mois par mois (de janvier à décembre), interpolés jour par jour pour éviter les sauts. 'cout' multiplie le coût de production des producteurs PNJ d'une recette (salaires et achats hors simulation) : les céréales coûtent moins cher après la moisson (juillet-août) et de plus en plus cher jusqu'au printemps, quand les silos se vident ; le bois est plus difficile à exploiter l'hiver. 'demande' multiplie la consommation des habitants : plus de carburant l'hiver (chauffage au fioul) et pendant les vacances d'été, soldes de meubles en janvier, moins de pain en août.",
+  "_commentaire": "Saisons : facteurs mois par mois (de janvier à décembre), interpolés jour par jour pour éviter les sauts. 'cout' multiplie le coût de production des établissements PNJ d'une recette (salaires) : les céréales coûtent moins cher après la moisson (juillet-août) et de plus en plus cher jusqu'au printemps, quand les silos se vident ; le bois est plus difficile à exploiter l'hiver ; le lait coûte moins cher au printemps (l'herbe pousse) ; les vendanges (septembre-octobre) font baisser le coût du raisin. 'demande' multiplie la consommation des habitants : plus de carburant l'hiver (fioul) et pendant les vacances d'été, plus d'électricité l'hiver (chauffage), vin et fromage pour les fêtes, chantiers au ralenti en hiver et en août, soldes de meubles et d'électroménager. 'capacite' multiplie la puissance des centrales d'une recette (PNJ et joueurs) : soleil d'été, barrages pleins au printemps et bas à la fin de l'été.",
   "cout": {
     "culture-cereales":        [1.08, 1.10, 1.12, 1.13, 1.10, 1.00, 0.86, 0.85, 0.92, 0.98, 1.02, 1.05],
-    "import-cereales":         [1.04, 1.05, 1.06, 1.06, 1.05, 1.00, 0.93, 0.92, 0.96, 0.99, 1.01, 1.02],
-    "exploitation-forestiere": [1.12, 1.10, 1.02, 0.96, 0.93, 0.92, 0.94, 0.95, 0.96, 1.00, 1.05, 1.10]
+    "culture-betterave":       [1.10, 1.12, 1.12, 1.10, 1.05, 1.02, 1.00, 0.98, 0.90, 0.86, 0.90, 1.02],
+    "exploitation-forestiere": [1.12, 1.10, 1.02, 0.96, 0.93, 0.92, 0.94, 0.95, 0.96, 1.00, 1.05, 1.10],
+    "elevage-laitier":         [1.06, 1.06, 1.02, 0.94, 0.90, 0.92, 0.98, 1.02, 1.02, 1.00, 1.02, 1.05],
+    "viticulture":             [1.06, 1.06, 1.06, 1.06, 1.06, 1.06, 1.04, 1.00, 0.88, 0.86, 0.96, 1.04]
   },
   "demande": {
-    "carburant": [1.12, 1.10, 1.03, 0.98, 0.97, 1.00, 1.08, 1.10, 0.97, 0.95, 1.00, 1.08],
-    "meubles":   [1.15, 0.90, 0.95, 1.00, 1.00, 0.95, 0.85, 0.85, 1.10, 1.05, 1.05, 1.15],
-    "pain":      [1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 0.96, 0.92, 1.00, 1.00, 1.00, 1.04]
+    "carburant":      [1.12, 1.10, 1.03, 0.98, 0.97, 1.00, 1.08, 1.10, 0.97, 0.95, 1.00, 1.08],
+    "electricite":    [1.20, 1.17, 1.08, 0.97, 0.90, 0.87, 0.88, 0.85, 0.90, 1.00, 1.10, 1.20],
+    "meubles":        [1.15, 0.90, 0.95, 1.00, 1.00, 0.95, 0.85, 0.85, 1.10, 1.05, 1.05, 1.15],
+    "electromenager": [1.15, 0.90, 0.95, 0.95, 1.00, 1.00, 0.90, 0.85, 1.00, 1.00, 1.20, 1.15],
+    "pain":           [1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 0.96, 0.92, 1.00, 1.00, 1.00, 1.04],
+    "vin":            [0.95, 0.90, 0.92, 0.95, 1.00, 1.02, 1.05, 1.00, 0.95, 0.95, 1.05, 1.35],
+    "fromage":        [1.08, 1.05, 1.00, 0.98, 0.95, 0.92, 0.90, 0.90, 0.98, 1.02, 1.05, 1.15],
+    "sucre":          [0.95, 0.95, 0.98, 1.00, 1.02, 1.05, 1.08, 1.05, 1.00, 0.97, 0.98, 1.05],
+    "viande":         [1.00, 0.98, 0.98, 1.00, 1.04, 1.06, 1.08, 1.04, 0.98, 0.96, 0.96, 1.04],
+    "beton":          [0.70, 0.80, 1.00, 1.10, 1.15, 1.15, 1.10, 0.75, 1.10, 1.10, 1.00, 0.80],
+    "acier":          [0.80, 0.85, 1.00, 1.08, 1.10, 1.10, 1.05, 0.80, 1.08, 1.08, 1.02, 0.85],
+    "planches":       [0.80, 0.85, 1.00, 1.08, 1.10, 1.10, 1.05, 0.80, 1.08, 1.08, 1.02, 0.85]
+  },
+  "capacite": {
+    "centrale-solaire":     [0.45, 0.60, 0.85, 1.05, 1.25, 1.40, 1.45, 1.35, 1.10, 0.80, 0.50, 0.40],
+    "centrale-hydraulique": [0.95, 1.00, 1.10, 1.25, 1.35, 1.25, 0.95, 0.75, 0.70, 0.80, 0.90, 0.95]
   }
 }

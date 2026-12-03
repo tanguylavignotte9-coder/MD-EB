@@ -107,7 +107,7 @@ const ACTIONS = {
   },
   annulerFret(ctx, joueur, p) {
     const offre = ctx.etat.fret.offres.find((o) => o.id === p.offre);
-    if (!offre || offre.expediteur.startsWith('pop:')) throw new Error('Offre introuvable parmi les vôtres.');
+    if (!offre || offre.pnj || offre.expediteur.startsWith('pop:')) throw new Error('Offre introuvable parmi les vôtres.');
     fret.annulerOffre(ctx, entrepriseDe(ctx.etat, joueur.compteId, offre.expediteur), offre);
   },
   accepterFret(ctx, joueur, p) {

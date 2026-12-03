@@ -39,6 +39,13 @@ class VuesEntreprises {
   nomVille(id) { return this.regles.villeParId[id] ? this.regles.villeParId[id].nom : id; }
   nomProduit(id) { return this.regles.ressourceParId[id].nom; }
   sym(id) { return this.regles.ressourceParId[id].symbole; }
+  // Prix indicatif d'un produit dans une ville : dernier échange, sinon meilleure offre, sinon prix de départ.
+  prixMarche(ville, produit) {
+    const m = this.etat.marches[ordres.cleMarche(ville, produit)];
+    if (m && m.dernierPrix) return m.dernierPrix;
+    if (m && m.ventes.length) return m.ventes[0].prix;
+    return this.regles.prixDepart[ville][produit] || 0;
+  }
 
   entrepriseDe(compteId, id) {
     const ent = E.entreprise(this.etat, id);
@@ -164,6 +171,18 @@ class VuesEntreprises {
     return explique(pct(ratio), '%', lignes, lieux.estVehicule(l) ? 'le-transport' : 'l-immobilier', `Remplissage — ${l.nom}`);
   }
 
+  /** Un chantier qui attend ses matériaux : ce qui est là, ce qui manque (infobulle). */
+  chantier(s) {
+    const manque = immobilier.materiauxManquants(this.regles, s);
+    const lignes = Object.entries(manque).map(([p, m]) => ligne(`${this.nomProduit(p)} : ${arrondi(m.presents, 1)} sur ${m.requis} ${this.sym(p)}${m.manque > 1e-9 ? ` — il manque ${arrondi(m.manque, 1)} ${this.sym(p)}` : ' ✓'}`));
+    const reste = Object.values(manque).filter((m) => m.manque > 1e-9).length;
+    lignes.push(ligne(reste ? 'Les travaux commenceront dès que tous les matériaux seront livrés sur le chantier (achat sur le marché de la ville avec ce chantier comme lieu de livraison, ou par camion).' : 'Tout est là : les travaux commencent.'));
+    return {
+      manque: Object.entries(manque).filter(([, m]) => m.manque > 1e-9).map(([p, m]) => ({ produit: p, nom: this.nomProduit(p), symbole: this.sym(p), manque: arrondi(m.manque, 1), requis: m.requis })),
+      etat: explique(reste ? `${reste} matériau(x) manquant(s)` : 'complet', '', lignes, 'construire-un-site', `Chantier — ${s.nom}`),
+    };
+  }
+
   site(s, ent) {
     const R = this.regles;
     const type = R.siteParId[s.type];
@@ -174,6 +193,7 @@ class VuesEntreprises {
       id: s.id, nom: s.nom, type: s.type, nomType: type.nom, categorie: type.categorie, ville: s.ville, nomVille: this.nomVille(s.ville),
       statut: s.statut, etatProd: s.etatProd, texteEtat: production.RAISONS[s.etatProd] || s.etatProd,
       finConstruction: s.statut === 'construction' ? s.finConstruction : null,
+      chantier: s.statut === 'chantier' ? this.chantier(s) : null,
       employes: s.employes, employesMax: type.employesMax,
       stocks: this.stockLieu(s), occupation: this.occupation(s),
       emplacement: emp ? { id: emp.id, mode: emp.mode, loyerJour: euros(emp.loyerJour) } : null,
@@ -197,11 +217,13 @@ class VuesEntreprises {
       ], 'produire', `Capacité — ${s.nom}`);
       const coutTravail = s.employes > 0 ? (s.employes * P.salaireJourEmploye) / cap : 0;
       const externe = production.coutExterne(this.etat, rec);
-      vue.coutUnitaire = explique(euros(coutTravail + type.energieParUnite + externe + rec.taxeParUnite + Object.entries(rec.entrees).reduce((a, [p, q]) => a + q * (lieux.coutMoyen(s, p) || 0), 0)), `€/${this.sym(out)}`, [
+      const prixElec = this.etat.reseau ? this.etat.reseau.prixDetail : 0;
+      const elec = (rec.electriciteKWh || 0) / 1000 * prixElec;
+      vue.coutUnitaire = explique(euros(coutTravail + elec + externe + rec.taxeParUnite + Object.entries(rec.entrees).reduce((a, [p, q]) => a + q * (lieux.coutMoyen(s, p) || 0), 0)), `€/${this.sym(out)}`, [
         ...Object.entries(rec.entrees).map(([p, q]) => ligne(`${this.nomProduit(p)} : ${q} ${this.sym(p)} × ${euros(lieux.coutMoyen(s, p))} € (coût moyen en stock)`, euros(q * lieux.coutMoyen(s, p)), `€/${this.sym(out)}`, '+')),
         ligne('Salaires ÷ production à pleine capacité actuelle', euros(coutTravail), `€/${this.sym(out)}`, '+'),
-        ligne('Énergie', euros(type.energieParUnite), `€/${this.sym(out)}`, '+'),
-        externe ? ligne('Achat hors simulation (cours mondial)', euros(externe), `€/${this.sym(out)}`, '+') : null,
+        rec.electriciteKWh ? ligne(`Électricité : ${rec.electriciteKWh} kWh × ${euros(prixElec / 1000)} €/kWh (prix rendu du réseau en ce moment)`, euros(elec), `€/${this.sym(out)}`, '+', 'l-electricite') : null,
+        externe ? ligne("Achat à l'étranger (cours mondial)", euros(externe), `€/${this.sym(out)}`, '+') : null,
         rec.taxeParUnite ? ligne(rec.nomTaxe || 'Taxe', euros(rec.taxeParUnite), `€/${this.sym(out)}`, '+') : null,
         ligne('Hors loyer et amortissement du site.'),
       ], 'produire', `Coût de production — ${s.nom}`);
@@ -215,7 +237,7 @@ class VuesEntreprises {
     const type = R.vehiculeParId[v.type];
     const vue = {
       id: v.id, nom: v.nom, type: v.type, nomType: type.nom, mode: v.mode, entreprise: ent.id, nomEntreprise: ent.nom,
-      statut: v.statut, ville: v.ville, nomVille: v.ville ? this.nomVille(v.ville) : null, citerne: type.citerne,
+      statut: v.statut, ville: v.ville, nomVille: v.ville ? this.nomVille(v.ville) : null, conditionnements: type.conditionnements,
       stocks: this.stockLieu(v), occupation: this.occupation(v),
       fret: v.fret.map((f) => {
         const o = this.etat.fret.offres.find((x) => x.id === f.offre);
@@ -355,8 +377,15 @@ class VuesEntreprises {
       typesSites: R.sites.map((s) => ({
         id: s.id, nom: s.nom, emplacement: s.emplacement, categorie: s.categorie, possible: siteImplantable(s, v),
         condition: s.implantation && s.implantation.si ? s.implantation.si : null,
-        cout: explique(euros(s.construction.cout), '€', [ligne('Travaux et équipements (payés à des fournisseurs hors du jeu)', euros(s.construction.cout), '€'), ligne(`Durée des travaux : ${s.construction.heures} h`), ligne(`Amorti sur ${s.amortissementAns} ans`)], `sites/${s.id}`, `Aménager : ${s.nom}`),
+        cout: explique(euros(s.construction.cout), '€', [
+          ligne('Travaux et équipements (payés à des fournisseurs hors du jeu)', euros(s.construction.cout), '€'),
+          ...Object.entries(s.construction.materiaux || {}).map(([m, q]) => ligne(`Matériau à livrer sur le chantier : ${this.nomProduit(m).toLowerCase()}, environ ${euros(this.prixMarche(ville, m) * q)} € au prix du marché`, q, this.sym(m))),
+          ligne(`Durée des travaux : ${s.construction.heures} h, comptées à partir de la livraison de tous les matériaux`),
+          ligne(`Amorti sur ${s.amortissementAns} ans`),
+        ], 'construire-un-site', `Aménager : ${s.nom}`),
         heures: s.construction.heures,
+        debutant: Boolean(s.debutant),
+        materiaux: Object.entries(s.construction.materiaux || {}).map(([m, q]) => ({ produit: m, nom: this.nomProduit(m), q, symbole: this.sym(m) })),
       })),
       mainOeuvre: explique(max - pris, 'pers.', [
         ligne(`Main-d'œuvre disponible pour les entreprises des joueurs (${pct(R.parametres.entreprises.partPopulationEmployable)} % des habitants)`, max, 'pers.'),
@@ -380,7 +409,7 @@ class VuesEntreprises {
       }
     }
     const types = this.regles.vehicules.map((v) => ({
-      id: v.id, nom: v.nom, citerne: v.citerne, chargeT: v.chargeT, volumeM3: v.volumeM3,
+      id: v.id, nom: v.nom, conditionnements: v.conditionnements, chargeT: v.chargeT, volumeM3: v.volumeM3,
       prixAchat: euros(v.prixAchat), locationJour: euros(v.locationJour), chauffeurJour: euros(v.chauffeurJour),
     }));
     return { vehicules, sites, types, entreprises: ents.map((e) => ({ id: e.id, nom: e.nom, siege: e.siege })) };
@@ -390,12 +419,24 @@ class VuesEntreprises {
     const R = this.regles;
     const ta = fret.tarif(R, o.t, o.km);
     const d = fret.dureeReference(R, o.km);
-    const exp = o.expediteur.startsWith('pop:') ? `Habitants de ${this.nomVille(o.expediteur.slice(4))}` : this.etat.agents[o.expediteur].nom;
-    const mien = !o.expediteur.startsWith('pop:') && this.etat.agents[o.expediteur].compteId === compteId;
+    const agentExp = this.etat.agents[o.expediteur];
+    const exp = o.expediteur.startsWith('pop:') ? `Habitants de ${this.nomVille(o.expediteur.slice(4))}`
+      : o.pnj ? `${(R.pnjParId[o.expediteur] || { nom: o.expediteur }).nom} (PNJ)` : (agentExp ? agentExp.nom : o.expediteur);
+    const mien = !o.pnj && !o.expediteur.startsWith('pop:') && Boolean(agentExp) && agentExp.compteId === compteId;
+    const cond = o.produit ? R.ressourceParId[o.produit].conditionnement : 'general';
     return {
       id: o.id, nature: o.nature, origine: o.origine, destination: o.destination, nomOrigine: this.nomVille(o.origine), nomDestination: this.nomVille(o.destination),
-      km: o.km, t: o.t, m3: o.m3, liquide: o.produit ? R.ressourceParId[o.produit].liquide : false, expediteur: exp, mien, statut: o.statut,
-      remuneration: explique(euros(o.remuneration), '€', o.expediteur.startsWith('pop:') ? [
+      km: o.km, t: o.t, m3: o.m3, conditionnement: cond, pnj: Boolean(o.pnj), produit: o.produit || null, quantite: o.quantite || null, expediteur: exp, mien, statut: o.statut,
+      limitePnjT: o.pnj ? o.limitePnjT : null,
+      remuneration: explique(euros(o.remuneration), '€', o.pnj ? [
+        ligne('Forfait', euros(ta.fixe), '€'),
+        ligne(`${o.t} t × ${o.km} km × ${arrondi(ta.parTkm / 100, 4)} €/t·km (les petits lots paient plus à la tonne)`, euros(ta.parTkm * o.t * o.km), '€', '+'),
+        ligne('Ajustement selon le négociant', arrondi(o.alea || 1, 2), '', '×'),
+        ligne('Rémunération', euros(o.remuneration), '€', '='),
+        ligne(`Payée à la livraison par ${exp}. En retard : ${pct(R.parametres.fret.partRetard)} % seulement.`),
+        ligne(`Réservé aux joueurs jusqu'à ${this.heure(o.limitePnjT).texte.slice(-5)} ; ensuite, le transporteur PNJ de ${this.nomVille(o.origine)} l'emmène en convoi.`, null, '', '', 'les-transporteurs-pnj'),
+        ligne(`Lot trop gros pour votre camion ? Vous prenez ce qui tient, le reste reste proposé.`),
+      ] : o.expediteur.startsWith('pop:') ? [
         ligne('Forfait', euros(ta.fixe), '€'),
         ligne(`${o.t} t × ${o.km} km × ${arrondi(ta.parTkm / 100, 4)} €/t·km (les petits lots paient plus à la tonne)`, euros(ta.parTkm * o.t * o.km), '€', '+'),
         ligne('Ajustement selon l\'expéditeur', arrondi(o.alea || 1, 2), '', '×'),
@@ -421,7 +462,7 @@ class VuesEntreprises {
       miennes: offres.filter((o) => mesEnts.has(o.expediteur) || mesEnts.has(o.transporteur)).slice(-30).reverse().map((o) => this.offreVue(o, compteId, t)),
       vehiculesGares: E.entreprisesDe(this.etat, compteId).flatMap((ent) => ent.vehicules.map((vid) => this.etat.vehicules[vid])
         .filter((v) => v.statut === 'parque' && !v.navette)
-        .map((v) => ({ id: v.id, nom: v.nom, ville: v.ville, citerne: this.regles.vehiculeParId[v.type].citerne, libre: lieux.placeLibre(this.regles, v) }))),
+        .map((v) => ({ id: v.id, nom: v.nom, ville: v.ville, conditionnements: this.regles.vehiculeParId[v.type].conditionnements, libre: lieux.placeLibre(this.regles, v) }))),
     };
   }
 

@@ -16,6 +16,7 @@ const population = require('./moteur/population');
 const E = require('./moteur/entreprises');
 const lieux = require('./moteur/lieux');
 const effets = require('./moteur/effets');
+const reseauMod = require('./moteur/reseau');
 
 const H24 = 86400000;
 const pct = (x) => Math.round(x * 1000) / 10;
@@ -41,7 +42,8 @@ class Indicateurs {
     const a = this.etat.agents[id];
     if (!a) return id;
     if (a.type === 'population') return `Habitants de ${this.regles.villeParId[a.ville].nom}`;
-    if (a.type === 'pnj') return `${this.regles.producteurParId[id].nom} (PNJ)`;
+    if (a.type === 'pnj') return `${this.regles.pnjParId[id] ? this.regles.pnjParId[id].nom : id} (PNJ)`;
+    if (a.type === 'reseau') return 'Réseau électrique';
     if (a.type === 'joueur') return a.compteId === compteIdLecteur ? 'Vous' : a.pseudo;
     if (a.type === 'entreprise') {
       if (a.concurrent) return `${a.nom} (PNJ)`;
@@ -108,10 +110,17 @@ class Indicateurs {
     lignes.push(ma ? ligne(`Meilleure demande d'achat (${this.nomAgent(ma.agent)})`, euros(ma.prix), u) : ligne("Personne n'achète en ce moment."));
     const m24 = this.moyenne24h(ville, produit, t);
     if (m24.prixMoyen !== null) lignes.push(ligne('Prix moyen des dernières 24 h (pondéré par les quantités)', euros(m24.prixMoyen), u));
-    const def = R.producteursParVille[ville].find((p) => p.produit === produit);
-    if (def) {
+    if (R.ressourceParId[produit].conditionnement === 'reseau') {
+      const res = this.etat.reseau;
+      lignes.push(ligne(`Prix de gros de l'heure (coût de la centrale la plus chère appelée l'heure précédente + ${pct(R.parametres.reseau.marge)} %)`, euros(res.prixGros), u));
+      lignes.push(ligne(`Prix rendu = gros ÷ (1 − ${pct(R.parametres.reseau.pertes)} % de pertes en ligne) + acheminement ${euros(R.parametres.reseau.acheminement)} €`, euros(res.prixDetail), u, '='));
+    }
+    for (const def of this.vendeursPnj(ville, produit)) {
       const a = this.etat.agents[def.id];
-      lignes.push(ligne(`Coût de revient du producteur local (${def.nom})`, euros(a.coutUnitaire), u));
+      if (!a) continue;
+      if (def.genre === 'distributeur') lignes.push(ligne(`Coût rendu du négociant (${def.nom}) : achat + transport`, euros(a.coutRendu), u));
+      else if (def.genre === 'douane') lignes.push(ligne(`Coût d'importation (${def.nom}) : prix mondial + frais`, euros(a.coutRendu[produit] || 0), u));
+      else lignes.push(ligne(`Coût de revient du producteur local (${def.nom})`, euros(a.coutUnitaire), u));
     }
     const conso = R.ressourceParId[produit].consommation;
     if (conso) {
@@ -137,13 +146,15 @@ class Indicateurs {
     };
     if (R.ressourceParId[produit].consommation) ajouter('demande', produit, 'demande des habitants');
     ajouter('production', produit, 'production locale');
-    const def = R.producteursParVille[ville].find((p) => p.produit === produit);
-    if (def) {
+    for (const def of R.producteursParVille[ville].filter((d) => d.produit === produit)) {
       const rec = R.recetteParId[def.recette];
       ajouter('cout', rec.id, `coût de revient (${rec.nom.toLowerCase()})`);
-      if (rec.indiceCours) ajouter('cours', rec.indiceCours, `cours mondial (${rec.indiceCours})`);
-      if (rec.transport) ajouter('transport', null, 'acheminement');
+      ajouter('capacite', rec.id, `capacité (${rec.nom.toLowerCase()})`);
     }
+    const ext = R.ressourceParId[produit].exterieur;
+    if (ext && ext.indiceCours) ajouter('cours', ext.indiceCours, `cours mondial (${ext.indiceCours})`);
+    if (R.douaneParVille[ville]) ajouter('douane', null, 'port ou frontière');
+    if (R.distributeursParVille[ville] && R.distributeursParVille[ville].some((d) => d.produit === produit)) ajouter('transport', null, 'acheminement');
     if (!causes.length) return [];
     return [ligne('En ce moment :'), ...causes];
   }
@@ -160,6 +171,97 @@ class Indicateurs {
       ligne(`Prix il y a 24 h (clôture de ${this.heure(avant.debut).texte.slice(-5)} la veille)`, euros(avant.c), this.uniteProduit(produit)),
       ligne('Variation = (actuel − ancien) ÷ ancien', pct(v), '%', '='),
     ], 'origine-des-prix', 'Variation sur 24 h');
+  }
+
+  // ------------------------------------------------------- PNJ du monde (P4)
+
+  /** Les PNJ qui vendent ce produit dans cette ville : établissements, négociant, douane. */
+  vendeursPnj(ville, produit) {
+    const R = this.regles;
+    const res = (R.producteursParVille[ville] || []).filter((d) => d.produit === produit && d.genre !== 'centrale');
+    for (const d of R.distributeursParVille[ville] || []) if (d.produit === produit) res.push(d);
+    const dou = R.douaneParVille[ville];
+    if (dou && dou.imports[produit]) res.push(dou);
+    return res;
+  }
+
+  /** Les PNJ qui achètent ce produit dans cette ville. */
+  acheteursPnj(ville, produit) {
+    const R = this.regles;
+    const noms = (R.producteursParVille[ville] || []).filter((d) => R.recetteParId[d.recette].entrees[produit]).map((d) => d.nom);
+    for (const d of R.distributeurs) if (d.produit === produit && d.sources.some((x) => x.ville === ville)) noms.push(`${d.nom} (pour ${R.villeParId[d.ville].nom})`);
+    const dou = R.douaneParVille[ville];
+    if (dou && dou.exports[produit]) noms.push(`${dou.nom} (exportation)`);
+    if (produit === 'carburant' && R.transporteurParVille[ville]) noms.push(R.transporteurParVille[ville].nom);
+    return noms;
+  }
+
+  /** Fiche d'un PNJ, quel que soit son genre (mêmes champs pour l'affichage). */
+  pnj(def) {
+    if (def.genre === 'distributeur') return this.negociant(def);
+    if (def.genre === 'douane') return this.douane(def);
+    if (def.genre === 'transporteur') return this.transporteur(def);
+    return this.producteur(def);
+  }
+
+  negociant(def) {
+    const R = this.regles;
+    const a = this.etat.agents[def.id];
+    const D = R.parametres.distribution;
+    const P = R.parametres.producteurs;
+    const u = this.uniteProduit(def.produit);
+    const sym = R.ressourceParId[def.produit].symbole;
+    const src = a.sourceChoisie;
+    return {
+      id: def.id, nom: def.nom, genre: 'negociant', nomRecette: 'Négoce (achat dans une autre ville, transport, revente)', produit: def.produit,
+      cout: explique(euros(a.coutRendu), u, [
+        ligne('Coût rendu moyen de son stock = prix payé à la source + transport payé', euros(a.coutRendu), u),
+        src ? ligne(`Source choisie en ce moment : ${R.villeParId[src.ville].nom} (${euros(src.prix)} € + transport ≈ ${euros(src.fretU)} €)`, euros(src.total), u) : ligne('Pas de réapprovisionnement en cours.'),
+        ligne(`Sources possibles : ${def.sources.map((x) => `${R.villeParId[x.ville].nom} (${x.km} km)`).join(', ')}`),
+      ], 'les-transporteurs-pnj', `Coût rendu — ${def.nom}`),
+      prixVente: explique(euros(a.prixVente), u, [
+        ligne('Coût rendu', euros(a.coutRendu), u),
+        ligne('Marge du négociant', pct(D.marge), '%', '×'),
+        ligne('Correction selon le stock', arrondi(a.facteurStock || 1, 3), '', '×'),
+        ligne('Prix demandé', euros(a.prixVente), u, '='),
+      ], 'origine-des-prix', `Prix demandé — ${def.nom}`),
+      stock: explique(Math.floor(ordres.stock(a, def.ville, def.produit)), sym, [
+        ligne('Stock dans la ville', Math.floor(ordres.stock(a, def.ville, def.produit)), sym),
+        ligne('En route (camions de joueurs ou convois PNJ)', Math.floor(a.enRoute), sym),
+        ligne(`Stock visé : ${D.stockCibleHeures} h de ventes`),
+      ], 'les-transporteurs-pnj', `Stock — ${def.nom}`),
+      utilisation: explique(Math.round(a.venteMoyenne * 24), `${sym}/jour`, [ligne('Ventes moyennes (24 h glissantes)', Math.round(a.venteMoyenne * 24), `${sym}/jour`)], 'les-transporteurs-pnj', `Ventes — ${def.nom}`),
+      tresorerie: explique(euros(a.argent), '€', [ligne('Trésorerie visée', euros(def.tresorerieCible), '€')], 'argent-sources-puits', `Trésorerie — ${def.nom}`),
+    };
+  }
+
+  douane(def) {
+    const R = this.regles;
+    const a = this.etat.agents[def.id];
+    const lignesPrix = Object.keys(def.imports).map((p) => ligne(`${R.ressourceParId[p].nom} importé : vendu`, euros(a.prixVente[p] || 0), this.uniteProduit(p)));
+    const lignesExport = Object.keys(def.exports).map((p) => ligne(`${R.ressourceParId[p].nom} : l'étranger achète à`, euros(a.prixExport[p] || 0), this.uniteProduit(p)));
+    return {
+      id: def.id, nom: def.nom, genre: 'douane', nomRecette: def.port ? 'Port (importations et exportations)' : 'Poste frontière', produit: null,
+      cout: explique(Object.keys(def.imports).length, 'produits importés', lignesPrix.length ? lignesPrix : [ligne('Aucune importation ici.')], 'les-ports-et-l-etranger', `Importations — ${def.nom}`),
+      prixVente: explique(Object.keys(def.exports).length, 'produits exportés', lignesExport.length ? lignesExport : [ligne('Aucune exportation ici.')], 'les-ports-et-l-etranger', `Exportations — ${def.nom}`),
+      stock: explique((a.commandes || []).length, 'commandes en route', (a.commandes || []).slice(0, 8).map((c) => ligne(`${R.ressourceParId[c.produit].nom} : ${Math.round(c.q)} ${R.ressourceParId[c.produit].symbole}, arrivée ${this.heure(c.arriveeT).texte}`)), 'les-ports-et-l-etranger', `Commandes à l'étranger — ${def.nom}`),
+      utilisation: explique(a.bloque ? 'bloqué' : 'ouvert', '', [ligne(a.bloque ? 'Grève des dockers : rien n\'entre ni ne sort.' : `Délai d'arrivée : ${def.delaiH} h.`)], 'les-ports-et-l-etranger', def.nom),
+      tresorerie: explique(euros(a.argent), '€', [ligne('Trésorerie visée', euros(def.tresorerieCible), '€')], 'argent-sources-puits', `Trésorerie — ${def.nom}`),
+    };
+  }
+
+  transporteur(def) {
+    const R = this.regles;
+    const a = this.etat.agents[def.id];
+    const convois = (this.etat.convois || []).filter((c) => c.transporteur === def.id);
+    return {
+      id: def.id, nom: def.nom, genre: 'transporteur', nomRecette: 'Transport routier (convois PNJ)', produit: 'carburant',
+      cout: explique(convois.length, 'convoi(s) en route', convois.slice(0, 8).map((c) => ligne(`${c.vehicules} × ${R.vehiculeParId[c.type].nom} vers ${R.villeParId[c.destination].nom}, arrivée ${this.heure(c.arriveeT).texte}`)), 'les-transporteurs-pnj', `Convois — ${def.nom}`),
+      prixVente: explique(null, '', [ligne(`Il prend les lots que les joueurs n'ont pas pris dans les ${R.parametres.fretPnj.delaiPublicationH} h.`)], 'les-transporteurs-pnj', def.nom),
+      stock: explique(Math.floor(ordres.stock(a, def.ville, 'carburant')), 'hL', [ligne('Carburant en stock (ses camions le brûlent vraiment)', Math.floor(ordres.stock(a, def.ville, 'carburant')), 'hL')], 'les-transporteurs-pnj', `Carburant — ${def.nom}`),
+      utilisation: explique(arrondi(a.consoMoyenne * 24, 0), 'hL/jour', [ligne('Consommation moyenne de carburant', arrondi(a.consoMoyenne * 24, 0), 'hL/jour')], 'les-transporteurs-pnj', def.nom),
+      tresorerie: explique(euros(a.argent), '€', [ligne('Trésorerie visée', euros(def.tresorerieCible), '€')], 'argent-sources-puits', `Trésorerie — ${def.nom}`),
+    };
   }
 
   // ------------------------------------------------------- Producteurs PNJ
@@ -183,6 +285,7 @@ class Indicateurs {
     return {
       id: def.id,
       nom: def.nom,
+      genre: def.genre,
       recette: rec.id,
       nomRecette: rec.nom,
       produit: def.produit,
@@ -196,12 +299,12 @@ class Indicateurs {
       ], 'origine-des-prix', `Prix demandé — ${def.nom}`),
       stock: explique(Math.floor(stock), sym, [
         ligne('Stock actuel', Math.floor(stock), sym),
-        ligne(`Stock visé (${P.stockCibleHeures} h de demande moyenne)`, Math.round(def.cibleStock), sym),
+        ligne(`Stock visé (${P.stockCibleHeures} h de ventes moyennes)`, Math.round(a.cibleStock || def.cibleStock || 0), sym),
         ligne('Sous la cible, le prix monte ; au-dessus, il baisse.'),
       ], 'origine-des-prix', `Stock — ${def.nom}`),
       utilisation: explique(pct(a.utilisation), '%', [
         ligne('Ventes moyennes (24 h glissantes) par pas', arrondi(a.venteMoyenne, 1), sym),
-        ligne(`Capacité par pas (${P.facteurCapacite} × la demande moyenne de la ville)`, arrondi(def.capaciteParPas, 1), sym),
+        ligne(`Capacité par pas (${rec.facteurCapacite || P.facteurCapacite} × la demande moyenne qu'il sert)`, arrondi(def.capaciteParPas, 1), sym),
         ligne(`Production prévue = ventes moyennes + rattrapage du stock en ${P.correctionStockHeures} h`),
         ligne('Production du dernier pas', arrondi(a.productionPas, 1), sym),
       ], 'origine-des-prix', `Utilisation de la capacité — ${def.nom}`),
@@ -209,6 +312,40 @@ class Indicateurs {
         ligne('Trésorerie visée', euros(def.tresorerieCible), '€'),
         ligne("Au-delà, le surplus est reversé aux habitants (dividendes) ; en dessous de 20 %, les habitants renflouent."),
       ], 'argent-sources-puits', `Trésorerie — ${def.nom}`),
+    };
+  }
+
+  // ------------------------------------------------------- Réseau électrique
+
+  reseau(ville) {
+    const R = this.regles;
+    const res = this.etat.reseau;
+    if (!res) return null;
+    const RP = R.parametres.reseau;
+    const u = '€/MWh';
+    const hier = res.hier || {};
+    return {
+      prixGros: explique(euros(res.prixGros), u, [
+        ligne("Coût moyen de la centrale la plus chère appelée pendant l'heure précédente", euros(Math.round(res.prixGros / (1 + RP.marge))), u),
+        ligne('Marge des producteurs', pct(RP.marge), '%', '×'),
+        ligne('Prix de gros', euros(res.prixGros), u, '='),
+      ], 'l-electricite', 'Prix de gros de l\'électricité'),
+      prixRendu: explique(euros(res.prixDetail), u, [
+        ligne('Prix de gros', euros(res.prixGros), u),
+        ligne(`Pertes en ligne : il faut produire 1 ÷ (1 − ${pct(RP.pertes)} %) MWh pour en livrer 1`, arrondi(1 / (1 - RP.pertes), 3), '', '×'),
+        ligne('Acheminement (lignes, versé aux habitants de la ville)', euros(RP.acheminement), u, '+'),
+        ligne('Prix rendu (ce que paient sites, établissements et habitants)', euros(res.prixDetail), u, '='),
+      ], 'l-electricite', 'Prix de l\'électricité rendue'),
+      capacite: explique(arrondi(reseauMod.capaciteVille(R, ville) * R.pasParHeure, 1), 'MWh/h', [
+        ligne(`Raccordement de la ville = ${RP.raccordementFacteur} × sa consommation moyenne`, arrondi(reseauMod.capaciteVille(R, ville) * R.pasParHeure, 1), 'MWh/h'),
+        ligne('Au-delà, ou si les centrales manquent de puissance, le réseau déleste : on reçoit moins.'),
+      ], 'l-electricite', 'Raccordement'),
+      hier: explique(arrondi(hier.produit || 0, 0), 'MWh', [
+        ligne('Produit hier (toutes centrales)', arrondi(hier.produit || 0, 0), 'MWh'),
+        ligne('Pertes en ligne', arrondi(hier.pertes || 0, 0), 'MWh', '−'),
+        ligne('Livré', arrondi(hier.livre || 0, 0), 'MWh', '='),
+        ligne('Délestage (demande non servie)', arrondi(hier.delestage || 0, 1), 'MWh'),
+      ], 'l-electricite', 'Le réseau hier'),
     };
   }
 
@@ -294,7 +431,13 @@ class Indicateurs {
     return {
       id: v.id, nom: v.nom, description: v.description, tags: v.tags,
       population: this.population(villeId, t),
-      producteurs: R.producteursParVille[villeId].map((def) => this.producteur(def)),
+      producteurs: [
+        ...R.producteursParVille[villeId],
+        ...(R.distributeursParVille[villeId] || []),
+        ...(R.douaneParVille[villeId] ? [R.douaneParVille[villeId]] : []),
+        ...(R.transporteurParVille[villeId] ? [R.transporteurParVille[villeId]] : []),
+      ].map((def) => this.pnj(def)),
+      reseau: this.reseau(villeId),
       marches: R.ressources.map((p) => ({ produit: p.id, nom: p.nom, prix: this.prix(villeId, p.id, t), variation: this.variation24h(villeId, p.id, t) })),
       distances: R.villes.filter((x) => x.id !== villeId).map((x) => ({ ville: x.id, nom: x.nom, km: R.distances[villeId][x.id] })).sort((a, b) => a.km - b.km),
     };
@@ -338,11 +481,15 @@ class Indicateurs {
       bougies: bougies.map((b) => ({ t: b.debut, o: euros(b.o), h: euros(b.h), b: euros(b.b), c: euros(b.c), v: b.v })),
       taxe: R.parametres.argent.taxeTransaction,
       producteur: (() => {
-        const def = R.producteursParVille[ville].find((x) => x.produit === produit);
-        return def ? this.producteur(def) : null;
+        const def = this.vendeursPnj(ville, produit)[0];
+        return def ? this.pnj(def) : null;
       })(),
+      vendeursPnj: this.vendeursPnj(ville, produit).map((d) => d.nom),
       demande: R.ressourceParId[produit].consommation ? this.population(ville, t).besoins[produit] : null,
-      acheteursPnj: R.producteursParVille[ville].filter((d) => R.recetteParId[d.recette].entrees[produit]).map((d) => d.nom),
+      acheteursPnj: this.acheteursPnj(ville, produit),
+      categorie: p.categorie,
+      filieres: R.filieresDuProduit[produit] || [],
+      reseau: p.conditionnement === 'reseau' ? this.reseau(ville) : null,
     };
     if (agent) {
       // Pour le formulaire d'ordre : vos entreprises et vos lieux (sites, véhicules garés) dans cette ville.
@@ -417,12 +564,12 @@ class Indicateurs {
       montant: explique(euros(jour[cat] || 0), '€', [ligne(def.description)], 'argent-sources-puits', def.nom),
     }));
     const parType = { population: 0, pnj: 0, joueur: 0, entreprise: 0, concurrent: 0 };
-    for (const a of Object.values(this.etat.agents)) parType[a.concurrent ? 'concurrent' : a.type] += a.argent;
+    for (const a of Object.values(this.etat.agents)) parType[a.concurrent ? 'concurrent' : (a.type === 'reseau' ? 'pnj' : a.type)] += a.argent;
     return {
       masse: explique(euros(masse), '€', lignesTot, 'argent-sources-puits', 'Masse monétaire'),
       repartition: explique(euros(masse), '€', [
         ligne('Habitants', euros(parType.population), '€'),
-        ligne('Entreprises PNJ', euros(parType.pnj), '€'),
+        ligne('PNJ du monde (établissements, négociants, ports, transporteurs, réseau)', euros(parType.pnj), '€'),
         ligne('Joueurs (fortunes personnelles)', euros(parType.joueur), '€'),
         ligne('Entreprises des joueurs (trésoreries, découverts compris)', euros(parType.entreprise), '€'),
         ligne('Entreprises PNJ concurrentes', euros(parType.concurrent), '€'),
@@ -434,7 +581,7 @@ class Indicateurs {
         nom: this.regles.ressourceParId[nom] ? this.regles.ressourceParId[nom].nom : nom,
         valeur: explique(arrondi(valeur, 3), '', [
           ligne('Indice du cours mondial (1 = niveau normal)', arrondi(valeur, 3)),
-          ligne('Il multiplie le prix des achats hors simulation de ce produit.'),
+          ligne("Il multiplie le prix mondial de ce produit (importations et exportations par les ports et les frontières)."),
           ligne('Il varie un peu au hasard chaque jour et revient lentement vers 1.'),
         ], 'origine-des-prix', `Cours mondial — ${nom}`),
       })),

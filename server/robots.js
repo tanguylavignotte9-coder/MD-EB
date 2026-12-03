@@ -22,6 +22,8 @@ const compta = require('./moteur/compta');
 const lieux = require('./moteur/lieux');
 const transport = require('./moteur/transport');
 const argent = require('./moteur/argent');
+const ordres = require('./moteur/ordres');
+const immobilier = require('./moteur/immobilier');
 
 const H = 3600000;
 
@@ -69,6 +71,31 @@ class Robot {
     if (!e || !this.agir('acquerirEmplacement', { entreprise: ent.id, emplacement: e.id, mode })) return null;
     const r = this.agir('construireSite', { entreprise: ent.id, emplacement: e.id, type });
     return r && this.etat.sites[r.site];
+  }
+
+  /**
+   * P4 : un site neuf est un chantier qui attend ses matériaux (béton, acier, planches...).
+   * Comme un joueur, le robot les achète au marché de la ville, livrés directement au chantier
+   * (prix limite : 30 % au-dessus de la meilleure offre). Appelé chaque heure, avant gerer().
+   */
+  fournirChantiers() {
+    for (const id of this.entreprises) {
+      const ent = this.etat.agents[id];
+      if (!ent) continue;
+      for (const sid of ent.sites) {
+        const s = this.etat.sites[sid];
+        if (s.statut !== 'chantier') continue;
+        const ouverts = ordres.ordresDuLieu(this.etat, ent, s.id);
+        for (const [p, m] of Object.entries(immobilier.materiauxManquants(this.R, s))) {
+          const enCommande = ouverts.filter((o) => o.produit === p).reduce((a, o) => a + o.qte, 0);
+          const q = Math.ceil(m.manque - enCommande - 1e-9);
+          if (q < 1) continue;
+          const marche = this.etat.marches[`${s.ville}|${p}`];
+          if (!marche.ventes.length) continue;
+          this.agir('ordre', { entreprise: ent.id, lieu: s.id, ville: s.ville, produit: p, sens: 'achat', quantite: q, prix: Math.ceil(marche.ventes[0].prix * 1.3) / 100 });
+        }
+      }
+    }
   }
 
   meilleurPrix(ville, produit, sens = 'vente') {
@@ -166,7 +193,9 @@ class Transporteur extends Robot {
       const type = this.R.vehiculeParId[v.type];
       const libre = lieux.placeLibre(this.R, v);
       let meilleure = null;
-      for (const o of offres.filter((x) => x.origine === v.ville && Boolean(x.produit && this.R.ressourceParId[x.produit].liquide) === type.citerne && x.t <= libre.t && x.m3 <= libre.m3)) {
+      // P4 : le véhicule doit convenir à la marchandise (citerne, citerne alimentaire, benne...).
+      const convient = (x) => type.conditionnements.includes(x.produit ? this.R.ressourceParId[x.produit].conditionnement : 'general');
+      for (const o of offres.filter((x) => x.origine === v.ville && convient(x) && x.t <= libre.t && x.m3 <= libre.m3)) {
         const e = transport.estimerTrajet(this.etat, this.R, this.ent, v, o.destination);
         if (this.t + e.duree.heures * H > o.echeanceT) continue;
         // Retour à vide compté pour moitié : il y aura peut-être une offre dans l'autre sens.
@@ -350,7 +379,7 @@ function simulerAvecRobots(regles, jours, options = {}) {
     temps.pasMs += sim.mesure.ms - avant;
     temps.pas += sim.mesure.pas - nAvant;
     const d0 = process.hrtime.bigint();
-    for (const rb of Object.values(robots)) rb.gerer(heure);
+    for (const rb of Object.values(robots)) { rb.fournirChantiers(); rb.gerer(heure); }
     temps.robotsMs += Number(process.hrtime.bigint() - d0) / 1e6;
     if (options.stockage && heure % 6 === 0) {
       const s0 = process.hrtime.bigint();

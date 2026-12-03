@@ -162,7 +162,18 @@ test('un ordre passé via l\'API est exécuté, persistant et visible dans le ca
   // Pendant les travaux, on ne peut rien y livrer.
   const tropTot = await c.post('/api/ordres', { entreprise: ent, lieu: site, ville: 'paris', produit: 'pain', sens: 'achat', quantite: 5, prix: 3 });
   assert.equal(tropTot.statut, 400);
-  assert.match(tropTot.donnees.erreur, /pas encore en service/);
+  // (P4 : le site neuf est un chantier qui ne reçoit que ses matériaux ; le message a changé.)
+  assert.match(tropTot.donnees.erreur, /pas encore en service|ne reçoit que ses matériaux/);
+  // P4 : on fait livrer les matériaux du chantier (béton, acier, planches), achetés à Paris.
+  horloge.avancer(10 * 60000);
+  app.tic();
+  for (const [produit, q] of Object.entries(app.simulation.regles.siteParId.reserve.construction.materiaux)) {
+    const m = await c.get(`/api/marche/paris/${produit}`);
+    const prix = m.donnees.carnet.ventes[0].prix.v * 2;
+    const o = await c.post('/api/ordres', { entreprise: ent, lieu: site, ville: 'paris', produit, sens: 'achat', quantite: q, prix });
+    assert.equal(o.statut, 200, JSON.stringify(o.donnees));
+    assert.equal(o.donnees.execute, q, `${produit} livré au chantier`);
+  }
   horloge.avancer(13 * 3600000); // 13 h : travaux (12 h) finis, les boulangeries ont du pain en vente
   app.tic();
   const marche = await c.get('/api/marche/paris/pain');
@@ -188,9 +199,11 @@ test('un ordre passé via l\'API est exécuté, persistant et visible dans le ca
   assert.equal((await c.post(`/api/ordres/${id}/annuler`)).statut, 200);
   assert.equal((await c.post(`/api/ordres/${id}/annuler`)).statut, 400);
   const moi = await c.get('/api/moi');
-  assert.equal(moi.donnees.historique.length, 1);
-  assert.equal(moi.donnees.historique[0].sens, 'achat');
-  assert.equal(moi.donnees.historique[0].entreprise, 'Denis & Fils');
+  // (P4 : l'historique contient aussi les achats de matériaux du chantier ; on regarde le pain.)
+  const pain = moi.donnees.historique.filter((x) => x.produit === 'Pain');
+  assert.equal(pain.length, 1, JSON.stringify(moi.donnees.historique));
+  assert.equal(pain[0].sens, 'achat');
+  assert.equal(pain[0].entreprise, 'Denis & Fils');
 
   // Sécurité : un autre joueur ne peut ni lire ni utiliser l'entreprise de Denis.
   const intrus = client(base);

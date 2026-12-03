@@ -5,10 +5,13 @@
  * une société de transport les accepte avec un de ses véhicules garé dans la ville de départ.
  *
  * Deux sortes d'offres :
- *  - offres PNJ : « marchandises diverses » (palettes, colis, matériaux...) que le jeu ne simule
- *    pas en détail. Elles sont payées à la livraison par les habitants de la ville de destination
- *    (un transfert : aucun argent n'est créé). Elles apparaissent au hasard, plus souvent dans
- *    les grandes villes, et expirent si personne ne les prend à temps.
+ *  - offres PNJ (depuis P4) : les VRAIS lots des négociants PNJ (distribution.js) — une marchandise
+ *    physique achetée dans une ville et attendue dans une autre. Pendant fretPnj.delaiPublicationH
+ *    heures, seuls les transporteurs joueurs peuvent les prendre ; ensuite, le transporteur PNJ de
+ *    la ville de départ peut les emmener en convoi (convois.js). Un joueur peut ne prendre qu'une
+ *    partie d'un lot (ce qui tient dans son véhicule) : le reste reste proposé. Le négociant paie à
+ *    la livraison. (Les anciennes offres « marchandises diverses » payées par les habitants ne sont
+ *    plus créées ; celles d'une partie migrée de P3 vont à leur terme.)
  *  - offres de joueurs : une entreprise fait transporter un de SES produits d'un de ses sites
  *    vers un autre. La rémunération est bloquée sur sa trésorerie à la publication et versée
  *    au transporteur à la livraison. La marchandise reste à l'expéditeur pendant le trajet.
@@ -18,7 +21,11 @@
 const lieux = require('./lieux');
 const compta = require('./compta');
 const E = require('./entreprises');
+const ordres = require('./ordres');
 const aleatoire = require('../aleatoire');
+const { peutTransporter, NOMS_CONDITIONNEMENTS } = require('../regles');
+// distribution.js utilise ce module : on le charge à la demande pour éviter une dépendance circulaire.
+const distribution = () => require('./distribution');
 
 const H = 3600000;
 const OFFRES_MAX_PAR_ENTREPRISE = 10;
@@ -48,40 +55,36 @@ function nouvelId(etat) {
   return `f${etat.seq.fret}`;
 }
 
-/** Une offre PNJ au départ d'une ville. */
-function creerOffrePnj(ctx, origine) {
+// Une offre vient-elle d'un PNJ (négociant, ou anciennes offres des habitants) ?
+const estPnj = (offre) => Boolean(offre.pnj) || offre.expediteur.startsWith('pop:');
+
+/**
+ * Un négociant PNJ publie un lot : `quantite` unités de `produit` qu'il a dans la ville `origine`,
+ * à livrer dans sa ville `destination`. La marchandise et la rémunération sont bloquées.
+ * Retourne l'offre, ou null si le négociant n'a pas de quoi payer le transport.
+ */
+function publierLotPnj(ctx, agent, origine, destination, produit, quantite) {
   const { etat, regles, t } = ctx;
   const F = regles.parametres.fret;
-  // Destination : plus probable si la ville est grande et proche.
-  const candidates = regles.villes.filter((v) => v.id !== origine.id);
-  const poids = candidates.map((v) => v.population / regles.distances[origine.id][v.id]);
-  let x = tirer(etat) * poids.reduce((a, b) => a + b, 0);
-  let dest = candidates[candidates.length - 1];
-  for (let i = 0; i < candidates.length; i++) {
-    x -= poids[i];
-    if (x <= 0) { dest = candidates[i]; break; }
-  }
-  // Tonnage.
-  let y = tirer(etat) * F.poidsTonnages.reduce((a, b) => a + b, 0);
-  let tonnes = F.tonnages[F.tonnages.length - 1];
-  for (let i = 0; i < F.tonnages.length; i++) {
-    y -= F.poidsTonnages[i];
-    if (y <= 0) { tonnes = F.tonnages[i]; break; }
-  }
-  const km = regles.distances[origine.id][dest.id];
-  const duree = dureeReference(regles, km);
-  const delai = duree * (F.delaiMinFacteur + tirer(etat) * (F.delaiMaxFacteur - F.delaiMinFacteur)) + F.delaiMargeH;
+  const FP = regles.parametres.fretPnj;
+  const r = regles.ressourceParId[produit];
+  const km = regles.distances[origine][destination];
+  const tonnes = quantite * r.poidsT;
   const alea = F.aleaMin + tirer(etat) * (F.aleaMax - F.aleaMin);
-  const nature = F.natures[Math.floor(tirer(etat) * F.natures.length)];
-  // Grève des transports au départ : les expéditeurs paient plus cher (effets.js).
-  const facteurMonde = ctx.effets ? ctx.effets.transport(origine.id) : 1;
-  const remuneration = Math.round(tarif(regles, tonnes, km).total * alea * facteurMonde);
+  const facteurMonde = ctx.effets ? ctx.effets.transport(origine) : 1;
+  const remuneration = Math.max(1, Math.round(tarif(regles, tonnes, km).total * alea * facteurMonde));
+  if (ordres.argentDisponible(agent) < remuneration) return null;
+  const duree = dureeReference(regles, km);
+  const echeanceT = t + Math.round((duree * FP.delaiFacteur + FP.delaiMargeH) * H);
   const offre = {
-    id: nouvelId(etat), origine: origine.id, destination: dest.id, nature, produit: null, quantite: null,
-    t: tonnes, m3: Math.round((tonnes / F.densiteTM3) * 10) / 10, km, remuneration, alea, ...(facteurMonde !== 1 ? { facteurMonde } : {}),
-    publieT: t, echeanceT: t + Math.round(delai * H), limitePriseT: t + Math.round((delai - duree) * H),
-    expediteur: `pop:${dest.id}`, statut: 'ouverte', transporteur: null, vehicule: null,
+    id: nouvelId(etat), origine, destination, nature: `${r.nom} (${quantite} ${r.symbole})`, produit, quantite,
+    t: Math.round(tonnes * 1000) / 1000, m3: Math.round(quantite * r.volumeM3 * 100) / 100, km, remuneration, alea,
+    ...(facteurMonde !== 1 ? { facteurMonde } : {}),
+    publieT: t, echeanceT, limitePriseT: echeanceT - Math.round(duree * H), limitePnjT: t + Math.round(FP.delaiPublicationH * H),
+    expediteur: agent.id, pnj: true, statut: 'ouverte', transporteur: null, vehicule: null,
   };
+  ordres.ajouterEngage(agent, origine, produit, quantite);
+  agent.argentEngage += remuneration;
   etat.fret.offres.push(offre);
   return offre;
 }
@@ -117,9 +120,15 @@ function publierOffre(ctx, ent, { depuis, vers, produit, quantite, remuneration,
   return offre;
 }
 
-// Libère ce qu'une offre de joueur bloquait (argent et marchandise).
+// Libère ce qu'une offre bloquait (argent et marchandise).
 function liberer(etat, offre) {
   if (offre.expediteur.startsWith('pop:')) return;
+  if (offre.pnj) {
+    const a = etat.agents[offre.expediteur];
+    a.argentEngage -= offre.remuneration;
+    ordres.ajouterEngage(a, offre.origine, offre.produit, -offre.quantite);
+    return;
+  }
   const ent = etat.agents[offre.expediteur];
   ent.argentEngage -= offre.remuneration;
   const A = etat.sites[offre.lieuOrigine];
@@ -134,6 +143,28 @@ function annulerOffre(ctx, ent, offre) {
   offre.finT = ctx.t;
 }
 
+/*
+ * Lot PNJ trop gros pour le véhicule : on le coupe en deux. La partie qui tient (en unités entières)
+ * est prise ; le reste reste proposé, avec une rémunération au prorata.
+ */
+function couperLot(ctx, offre, quantite) {
+  const { etat, regles } = ctx;
+  const r = regles.ressourceParId[offre.produit];
+  const reste = offre.quantite - quantite;
+  const remReste = Math.round(offre.remuneration * reste / offre.quantite);
+  const autre = {
+    ...offre, id: nouvelId(etat), nature: `${r.nom} (${reste} ${r.symbole})`, quantite: reste,
+    t: Math.round(reste * r.poidsT * 1000) / 1000, m3: Math.round(reste * r.volumeM3 * 100) / 100, remuneration: remReste,
+  };
+  offre.quantite = quantite;
+  offre.nature = `${r.nom} (${quantite} ${r.symbole})`;
+  offre.t = Math.round(quantite * r.poidsT * 1000) / 1000;
+  offre.m3 = Math.round(quantite * r.volumeM3 * 100) / 100;
+  offre.remuneration -= remReste;
+  etat.fret.offres.push(autre);
+  return autre;
+}
+
 /** Un transporteur accepte une offre : la marchandise est chargée dans son véhicule garé à l'origine. */
 function accepterOffre(ctx, ent, offre, veh) {
   const { etat, regles, t } = ctx;
@@ -144,11 +175,21 @@ function accepterOffre(ctx, ent, offre, veh) {
   if (veh.ent !== ent.id) throw new Error('Véhicule introuvable parmi les vôtres.');
   if (veh.statut !== 'parque' || veh.ville !== offre.origine) throw new Error(`Le véhicule doit être garé à ${regles.villeParId[offre.origine].nom}.`);
   const type = regles.vehiculeParId[veh.type];
-  const liquide = offre.produit ? regles.ressourceParId[offre.produit].liquide : false;
-  if (type.citerne !== liquide) throw new Error(liquide ? 'Il faut un camion-citerne pour ce chargement.' : 'Un camion-citerne ne transporte que des liquides.');
+  const ressource = offre.produit ? regles.ressourceParId[offre.produit] : null;
+  if (ressource ? !peutTransporter(type, ressource) : !type.conditionnements.includes('general')) {
+    throw new Error(`Il faut ${NOMS_CONDITIONNEMENTS[ressource ? ressource.conditionnement : 'general']} pour ce chargement.`);
+  }
   const libre = lieux.placeLibre(regles, veh);
+  if (offre.pnj && (offre.t > libre.t + 1e-9 || offre.m3 > libre.m3 + 1e-9)) {
+    // Lot d'un négociant : on prend ce qui tient, le reste reste proposé.
+    const tient = Math.floor(Math.min(libre.t / ressource.poidsT, libre.m3 / ressource.volumeM3) + 1e-9);
+    if (tient < 1) throw new Error(`Plus de place dans ${veh.nom}.`);
+    couperLot(ctx, offre, tient);
+  }
   if (offre.t > libre.t + 1e-9 || offre.m3 > libre.m3 + 1e-9) throw new Error(`Pas assez de place dans ${veh.nom} (${offre.t} t et ${offre.m3} m³ nécessaires).`);
-  if (offre.produit) {
+  if (offre.pnj) {
+    distribution().chargerLot(etat.agents[offre.expediteur], offre);
+  } else if (offre.produit) {
     const A = etat.sites[offre.lieuOrigine];
     lieux.ajouterEngage(A, offre.produit, -offre.quantite);
     offre.valeurMarchandise = lieux.retirer(A, offre.produit, offre.quantite);
@@ -158,10 +199,19 @@ function accepterOffre(ctx, ent, offre, veh) {
   offre.transporteur = ent.id;
   offre.vehicule = veh.id;
   offre.priseT = t;
-  if (!offre.expediteur.startsWith('pop:')) {
+  if (!estPnj(offre)) {
     const exp = etat.agents[offre.expediteur];
     ctx.notifier(exp.compteId, { type: 'fret', entreprise: exp.id, texte: `Votre offre de fret « ${offre.nature} » vers ${regles.villeParId[offre.destination].nom} a été prise par ${ent.nom}.`, lien: '#/logistique/fret' });
   }
+}
+
+/** Livraison d'un lot PNJ : la marchandise entre chez le négociant, qui paie le transporteur. */
+function livrerLotPnj(ctx, offre, du, payer) {
+  const { etat } = ctx;
+  const dist = etat.agents[offre.expediteur];
+  dist.argentEngage -= offre.remuneration;
+  distribution().recevoirLot(ctx, dist, offre, du);
+  payer(dist, du);
 }
 
 /** À l'arrivée d'un véhicule : livre et fait payer les missions destinées à cette ville. */
@@ -177,7 +227,10 @@ function livrerDansVille(ctx, veh) {
     const aLHeure = t <= offre.echeanceT;
     const du = aLHeure ? offre.remuneration : Math.round(offre.remuneration * F.partRetard);
     const libelle = `Fret livré : ${offre.nature} → ${regles.villeParId[offre.destination].nom}${aLHeure ? '' : ' (en retard)'}`;
-    if (offre.expediteur.startsWith('pop:')) {
+    if (offre.pnj) {
+      livrerLotPnj(ctx, offre, du, (dist, montant) => E.encaisser(ctx, ent, dist, montant, { interne: 'fret_pnj', poste: 'fret_recu', objets: [veh.id], libelle, forcer: true }));
+      offre.paye = du;
+    } else if (offre.expediteur.startsWith('pop:')) {
       const pop = etat.agents[offre.expediteur];
       const paye = Math.min(du, Math.max(0, pop.argent - pop.argentEngage));
       E.encaisser(ctx, ent, pop, paye, { interne: 'fret_habitants', poste: 'fret_recu', objets: [veh.id], libelle });
@@ -202,32 +255,25 @@ function livrerDansVille(ctx, veh) {
   return livrees;
 }
 
-/** Un pas : expiration des offres, ménage, nouvelles offres PNJ. */
-function pasFret(ctx, dtH) {
-  const { etat, regles, t } = ctx;
-  const F = regles.parametres.fret;
-  const ouvertesParVille = {};
+/** Un pas : expiration des offres, ménage. */
+function pasFret(ctx) {
+  const { etat, t } = ctx;
   for (const o of etat.fret.offres) {
-    if (o.statut === 'ouverte' && t > o.limitePriseT) {
+    // Un lot PNJ n'expire pas : passé le délai, seul le transporteur PNJ peut encore le prendre.
+    if (o.statut === 'ouverte' && !o.pnj && t > o.limitePriseT) {
       liberer(etat, o);
       o.statut = 'expiree';
       o.finT = t;
-      if (!o.expediteur.startsWith('pop:')) {
+      if (!estPnj(o)) {
         const exp = etat.agents[o.expediteur];
         ctx.notifier(exp.compteId, { type: 'fret', entreprise: exp.id, texte: `Personne n'a pris votre offre de fret « ${o.nature} » à temps : elle est retirée (argent et marchandise débloqués).`, lien: '#/logistique/fret' });
       }
     }
-    if (o.statut === 'ouverte' && o.expediteur.startsWith('pop:')) ouvertesParVille[o.origine] = (ouvertesParVille[o.origine] || 0) + 1;
   }
   // Ménage : on oublie les offres terminées depuis plus de 24 h.
   if (etat.fret.offres.length > 0 && etat.nbPas % 12 === 0) {
     etat.fret.offres = etat.fret.offres.filter((o) => o.statut === 'ouverte' || o.statut === 'en_route' || t - o.finT < 24 * H);
   }
-  for (const v of regles.villes) {
-    if ((ouvertesParVille[v.id] || 0) >= F.offresOuvertesMaxParVille) continue;
-    const lambda = (v.population / 1e6) * F.offresParMillionHabitantsHeure * dtH;
-    if (tirer(etat) < 1 - Math.exp(-lambda)) creerOffrePnj(ctx, v);
-  }
 }
 
-module.exports = { tarif, dureeReference, creerOffrePnj, publierOffre, annulerOffre, accepterOffre, livrerDansVille, pasFret, OFFRES_MAX_PAR_ENTREPRISE };
+module.exports = { tarif, dureeReference, publierLotPnj, publierOffre, annulerOffre, accepterOffre, livrerDansVille, livrerLotPnj, pasFret, estPnj, OFFRES_MAX_PAR_ENTREPRISE };

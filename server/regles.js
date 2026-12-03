@@ -5,16 +5,19 @@
  * Tout ce qui décrit le monde (villes, distances, produits, recettes, paramètres)
  * est dans des fichiers JSON. Ce module :
  *   1. lit et vérifie ces fichiers (message clair en français si une erreur s'y glisse) ;
- *   2. calcule les valeurs dérivées : quels producteurs existent dans chaque ville,
- *      leur capacité (dimensionnée sur la demande de la ville), leurs coûts de transport,
- *      et un « prix de départ » par produit pour amorcer les marchés.
+ *   2. calcule les valeurs dérivées (voir derivation.js) : établissements PNJ de chaque ville et
+ *      leur capacité (dimensionnée sur la demande nationale), négociants, ports, transporteurs,
+ *      réseau électrique, et un « prix de départ » par produit pour amorcer les marchés.
  *
  * Les règles sont en lecture seule pendant la partie.
  */
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { deriverMonde, villesCommerce } = require('./derivation');
+
 const DOSSIER_REGLES = path.join(__dirname, '..', 'regles');
+const CONDITIONNEMENTS = ['general', 'liquide', 'alimentaire', 'vrac', 'reseau'];
 
 function lireJson(dossier, nom) {
   const chemin = path.join(dossier, nom);
@@ -65,8 +68,10 @@ function chargerRegles(options = {}) {
   const saisons = lireJson(dossier, 'saisons.json');
   const actus = lireJson(dossier, 'actus.json');
   const reglages = lireJson(dossier, 'reglages.json').reglages;
+  // P4 : filières (affichage, wiki, rapport).
+  const filieres = lireJson(dossier, 'filieres.json').filieres;
 
-  const r = { parametres, villes, ressources, recettes, sites, vehicules, immobilier, evenements, saisons, actus, reglages };
+  const r = { parametres, villes, ressources, recettes, sites, vehicules, immobilier, evenements, saisons, actus, reglages, filieres };
 
   // --- Index ---------------------------------------------------------------
   r.villeParId = {};
@@ -75,15 +80,20 @@ function chargerRegles(options = {}) {
     if (r.villeParId[v.id]) erreur(`ville en double « ${v.id} »`);
     if (!(v.population > 0)) erreur(`population manquante pour ${v.id}`);
     v.tags = v.tags || [];
+    v.socle = v.socle || {};
     v.revenuRelatif = v.revenuRelatif || 1;
     r.villeParId[v.id] = v;
   }
   r.ressourceParId = {};
   for (const p of ressources) {
     if (!/^[a-z0-9-]+$/.test(p.id)) erreur(`identifiant de produit incorrect « ${p.id} »`);
-    if (!(p.poidsT > 0) || !(p.volumeM3 > 0)) erreur(`poids ou volume manquant pour le produit ${p.id}`);
-    p.liquide = Boolean(p.liquide);
+    p.conditionnement = p.conditionnement || 'general';
+    if (!CONDITIONNEMENTS.includes(p.conditionnement)) erreur(`conditionnement inconnu « ${p.conditionnement} » pour ${p.id}`);
+    if (p.conditionnement !== 'reseau' && (!(p.poidsT > 0) || !(p.volumeM3 > 0))) erreur(`poids ou volume manquant pour le produit ${p.id}`);
+    // Compatibilité P2-P3 : « liquide » = ne voyage qu'en camion-citerne.
+    p.liquide = p.conditionnement === 'liquide';
     p.pertesParJour = p.pertesParJour || 0;
+    if (p.exterieur && !(p.exterieur.prixMondial > 0)) erreur(`prix mondial manquant pour ${p.id}`);
     r.ressourceParId[p.id] = p;
   }
   r.recetteParId = {};
@@ -93,10 +103,14 @@ function chargerRegles(options = {}) {
     for (const e of Object.keys(rec.entrees)) {
       if (!r.ressourceParId[e]) erreur(`la recette ${rec.id} utilise un produit inconnu « ${e} »`);
     }
-    rec.implantation = rec.implantation || {};
+    rec.type = rec.type || 'production';
     rec.salaireParUnite = rec.salaireParUnite || 0;
     rec.taxeParUnite = rec.taxeParUnite || 0;
     rec.coutExterne = rec.coutExterne || 0;
+    rec.electriciteKWh = rec.electriciteKWh || 0;
+    rec.centrale = Boolean(rec.centrale);
+    rec.partout = Boolean(rec.partout);
+    if (rec.centrale && !(rec.part > 0)) erreur(`la centrale ${rec.id} doit avoir une part du mix`);
     r.recetteParId[rec.id] = rec;
   }
 
@@ -140,6 +154,13 @@ function chargerRegles(options = {}) {
     if (!c) continue;
     if (!r.profilsHoraires[c.profilHoraire]) erreur(`profil horaire inconnu pour ${p.id}`);
     if (!r.profilsHebdo[c.profilHebdo]) erreur(`profil hebdomadaire inconnu pour ${p.id}`);
+    // P4 : les tranches viennent du groupe de demande (essentiel, courant, plaisir, btp).
+    if (c.groupe) {
+      const g = parametres.groupesDemande[c.groupe];
+      if (!g) erreur(`groupe de demande inconnu « ${c.groupe} » pour ${p.id}`);
+      c.tranches = c.tranches || g.tranches;
+    }
+    if (!Array.isArray(c.tranches)) erreur(`tranches de demande manquantes pour ${p.id}`);
     const somme = c.tranches.reduce((a, tr) => a + tr.part, 0);
     if (Math.abs(somme - 1) > 1e-6) erreur(`les parts des tranches de demande de ${p.id} doivent faire 1 (actuellement ${somme})`);
     r.produitsConsommes.push(p.id);
@@ -147,23 +168,27 @@ function chargerRegles(options = {}) {
 
   // --- Rang des produits (amont → aval) -----------------------------------
   // Un produit sans intrant a le rang 0 ; sinon 1 + le rang max de ses intrants.
-  // Sert à faire agir les producteurs dans le bon ordre à chaque pas.
+  // Sert à faire agir les producteurs dans le bon ordre à chaque pas. L'électricité compte
+  // comme un intrant pour les recettes qui en consomment (sauf les centrales elles-mêmes).
   r.rang = {};
   const calculerRang = (produit, pile = []) => {
     if (r.rang[produit] !== undefined) return r.rang[produit];
     if (pile.includes(produit)) erreur(`cycle dans les recettes autour de ${produit}`);
     let rang = 0;
     for (const rec of recettes.filter((x) => x.sortie === produit)) {
-      for (const e of Object.keys(rec.entrees)) rang = Math.max(rang, 1 + calculerRang(e, [...pile, produit]));
+      const intrants = Object.keys(rec.entrees);
+      if (rec.electriciteKWh > 0 && produit !== 'electricite' && r.ressourceParId.electricite) intrants.push('electricite');
+      for (const e of intrants) rang = Math.max(rang, 1 + calculerRang(e, [...pile, produit]));
     }
     r.rang[produit] = rang;
     return rang;
   };
   for (const p of ressources) calculerRang(p.id);
 
-  deriverProducteurs(r);
   verifierEntreprises(r);
+  deriverMonde(r);
   verifierMondeVivant(r);
+  verifierFilieres(r);
   return r;
 }
 
@@ -183,7 +208,7 @@ function ecrireChemin(parametres, chemin, valeur) {
  * Règles du monde vivant (P3) : événements, saisons, réglages de l'administrateur.
  */
 function verifierMondeVivant(r) {
-  const EFFETS = ['production', 'cout', 'cours', 'demande', 'transport', 'concurrent'];
+  const EFFETS = ['production', 'cout', 'cours', 'demande', 'transport', 'concurrent', 'capacite', 'douane'];
   r.evenementParId = {};
   for (const ev of r.evenements) {
     if (!/^[a-z0-9-]+$/.test(ev.id)) erreur(`identifiant d'événement incorrect « ${ev.id} »`);
@@ -197,15 +222,16 @@ function verifierMondeVivant(r) {
       if (e.produit && !r.ressourceParId[e.produit]) erreur(`produit inconnu « ${e.produit} » (événement ${ev.id})`);
       if (e.recette && !r.recetteParId[e.recette]) erreur(`recette inconnue « ${e.recette} » (événement ${ev.id})`);
       if (e.type === 'cours' && !(r.parametres.conjoncture[e.cours])) erreur(`cours mondial inconnu « ${e.cours} » (événement ${ev.id})`);
-      if (e.type !== 'concurrent' && !(e.facteur > 0)) erreur(`facteur manquant (événement ${ev.id})`);
+      if (e.type === 'douane' ? !(e.facteur >= 0) : e.type !== 'concurrent' && !(e.facteur > 0)) erreur(`facteur manquant (événement ${ev.id})`);
+      if (e.type === 'capacite' && !(e.recette && r.recetteParId[e.recette].centrale)) erreur(`l'effet « capacite » vise une centrale (événement ${ev.id})`);
     }
     ev.mois = ev.mois || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     r.evenementParId[ev.id] = ev;
   }
-  for (const section of ['cout', 'demande']) {
+  for (const section of ['cout', 'demande', 'capacite']) {
     for (const [cle, valeurs] of Object.entries(r.saisons[section] || {})) {
       if (cle.startsWith('_')) continue;
-      if (section === 'cout' && !r.recetteParId[cle]) erreur(`saisons : recette inconnue « ${cle} »`);
+      if (section !== 'demande' && !r.recetteParId[cle]) erreur(`saisons : recette inconnue « ${cle} »`);
       if (section === 'demande' && !r.ressourceParId[cle]) erreur(`saisons : produit inconnu « ${cle} »`);
       if (!Array.isArray(valeurs) || valeurs.length !== 12 || valeurs.some((x) => !(x > 0))) erreur(`saisons : « ${cle} » doit avoir 12 facteurs positifs`);
     }
@@ -234,8 +260,20 @@ function verifierEntreprises(r) {
     if (!(s.stockageM3 > 0)) erreur(`le site ${s.id} doit avoir un volume de stockage`);
     if (!(s.construction && s.construction.cout >= 0 && s.construction.heures >= 0)) erreur(`construction incorrecte pour le site ${s.id}`);
     s.implantation = s.implantation || {};
-    s.energieParUnite = s.energieParUnite || 0;
-    s.coutStockageM3Jour = s.coutStockageM3Jour || 0;
+    s.construction.materiaux = s.construction.materiaux || {};
+    // Place nécessaire sur le chantier pour recevoir les matériaux (avec une marge de 20 %).
+    let m3 = 0;
+    for (const [p, q] of Object.entries(s.construction.materiaux)) {
+      const res = r.ressourceParId[p];
+      if (!res || res.conditionnement === 'reseau') erreur(`le site ${s.id} demande un matériau inconnu « ${p} »`);
+      if (!(q > 0)) erreur(`quantité de ${p} incorrecte pour le chantier du site ${s.id}`);
+      m3 += q * res.volumeM3;
+    }
+    s.chantierM3 = Math.max(s.stockageM3, Math.ceil(m3 * 1.2));
+    // P4 : l'électricité vient du réseau (kWh par unité produite, ou par m³ stocké et par jour).
+    s.electriciteKWh = s.recette ? r.recetteParId[s.recette].electriciteKWh : 0;
+    s.electriciteKWhM3Jour = s.electriciteKWhM3Jour || 0;
+    s.centrale = Boolean(s.recette && r.recetteParId[s.recette].centrale);
     s.employesMax = s.employesMax || 0;
     r.siteParId[s.id] = s;
   }
@@ -245,7 +283,9 @@ function verifierEntreprises(r) {
     for (const c of ['chargeT', 'volumeM3', 'vitesseKmH', 'consoHL100', 'prixAchat', 'locationJour', 'chauffeurJour', 'kmRevision']) {
       if (!(v[c] > 0)) erreur(`le véhicule ${v.id} doit avoir « ${c} » positif`);
     }
-    v.citerne = Boolean(v.citerne);
+    if (!Array.isArray(v.conditionnements) || !v.conditionnements.length || v.conditionnements.some((c) => !CONDITIONNEMENTS.includes(c) || c === 'reseau')) erreur(`conditionnements incorrects pour le véhicule ${v.id}`);
+    // Compatibilité P2-P3 : un camion-citerne ne prend que des liquides.
+    v.citerne = v.conditionnements.includes('liquide');
     r.vehiculeParId[v.id] = v;
   }
   for (const [nom, e] of Object.entries(r.immobilier.emplacements)) {
@@ -261,106 +301,36 @@ function siteImplantable(typeSite, ville) {
   return true;
 }
 
-// Une recette est-elle implantée dans cette ville ?
-function implantee(recette, ville) {
-  const imp = recette.implantation;
-  if (imp.si && !ville.tags.includes(imp.si)) return false;
-  if (imp.sauf && ville.tags.includes(imp.sauf)) return false;
-  return true;
+// Un véhicule (type) peut-il transporter ce produit ? Selon le conditionnement du produit.
+function peutTransporter(typeVehicule, ressource) {
+  return typeVehicule.conditionnements.includes(ressource.conditionnement);
 }
 
-// Ville la plus proche (y compris elle-même) qui possède un tag.
-function plusProche(r, villeId, tag) {
-  let meilleure = null;
-  for (const v of r.villes) {
-    if (!v.tags.includes(tag)) continue;
-    const km = r.distances[villeId][v.id];
-    if (!meilleure || km < meilleure.km) meilleure = { ville: v.id, km };
-  }
-  return meilleure;
-}
+// Nom du conditionnement, pour les messages (« Il faut un camion-benne »...).
+const NOMS_CONDITIONNEMENTS = {
+  general: 'un camion ordinaire (fourgon, porteur, semi-remorque)',
+  liquide: 'un camion-citerne',
+  alimentaire: 'une citerne alimentaire',
+  vrac: 'un camion-benne',
+  reseau: 'le réseau électrique',
+};
 
 /*
- * Pour chaque ville : liste des producteurs PNJ, demande journalière attendue,
- * capacité, stocks cibles et prix de départ.
+ * Filières (P4) : chaque produit cité doit exister, chaque site débutant aussi.
  */
-function deriverProducteurs(r) {
-  const P = r.parametres.producteurs;
-  r.producteursParVille = {};
-  r.demandeJour = {};
-  r.prixDepart = {};
-
-  const produitsParRang = [...r.ressources].sort((a, b) => r.rang[a.id] - r.rang[b.id]).map((p) => p.id);
-
-  for (const ville of r.villes) {
-    // 1. Quel producteur fabrique chaque produit ici ? (au plus un par produit)
-    const parProduit = {};
-    for (const rec of r.recettes) {
-      if (!implantee(rec, ville)) continue;
-      if (parProduit[rec.sortie]) erreur(`deux recettes produisent ${rec.sortie} à ${ville.id} (${parProduit[rec.sortie].id} et ${rec.id})`);
-      parProduit[rec.sortie] = rec;
+function verifierFilieres(r) {
+  r.filiereParId = {};
+  r.filieresDuProduit = {};
+  for (const p of r.ressources) r.filieresDuProduit[p.id] = [];
+  for (const f of r.filieres) {
+    if (!/^[a-z0-9-]+$/.test(f.id)) erreur(`identifiant de filière incorrect « ${f.id} »`);
+    for (const p of f.produits) {
+      if (!r.ressourceParId[p]) erreur(`filière ${f.id} : produit inconnu « ${p} »`);
+      r.filieresDuProduit[p].push(f.id);
     }
-
-    // 2. Demande journalière : habitants, puis on remonte les filières (aval → amont).
-    const demande = {};
-    for (const p of r.ressources) demande[p.id] = 0;
-    for (const id of r.produitsConsommes) {
-      demande[id] += ville.population * r.ressourceParId[id].consommation.besoinParHabitantJour;
-    }
-    for (const id of [...produitsParRang].reverse()) {
-      const rec = parProduit[id];
-      if (!rec || demande[id] === 0) continue;
-      for (const [e, q] of Object.entries(rec.entrees)) {
-        if (!parProduit[e]) erreur(`${ville.id} a besoin de ${e} (pour ${rec.id}) mais aucune recette ne le fournit`);
-        demande[e] += demande[id] * q;
-      }
-    }
-    r.demandeJour[ville.id] = demande;
-
-    // 3. Prix de départ (coût de revient + marge), de l'amont vers l'aval.
-    const prix = {};
-    const producteurs = [];
-    for (const id of produitsParRang) {
-      const rec = parProduit[id];
-      if (!rec) continue;
-      let transport = null;
-      if (rec.transport) {
-        const source = plusProche(r, ville.id, rec.transport.depuis);
-        if (!source) erreur(`aucune ville n'a le tag « ${rec.transport.depuis} » (recette ${rec.id})`);
-        transport = { ...source, coutParKm: rec.transport.coutParKm, mode: rec.transport.mode, coutUnitaire: Math.round(source.km * rec.transport.coutParKm) };
-      }
-      let cout = rec.salaireParUnite + rec.taxeParUnite + rec.coutExterne + (transport ? transport.coutUnitaire : 0);
-      for (const [e, q] of Object.entries(rec.entrees)) cout += q * prix[e];
-      prix[id] = Math.max(1, Math.round(cout * (1 + P.margeCible)));
-
-      const parJour = demande[id];
-      const capaciteParPas = (parJour / r.pasParJour) * P.facteurCapacite;
-      const cibleStock = (parJour / 24) * P.stockCibleHeures;
-      const ciblesIntrants = {};
-      for (const [e, q] of Object.entries(rec.entrees)) ciblesIntrants[e] = (parJour / 24) * P.intrantsCibleHeures * q;
-      const coutJourPleineCapacite = capaciteParPas * r.pasParJour * cout;
-      producteurs.push({
-        id: `pnj:${ville.id}:${rec.id}`,
-        ville: ville.id,
-        recette: rec.id,
-        produit: id,
-        nom: `${rec.agent} de ${ville.nom}`,
-        transport,
-        demandeJour: parJour,
-        capaciteParPas,
-        cibleStock,
-        ciblesIntrants,
-        tresorerieCible: Math.round(coutJourPleineCapacite * P.tresorerieJours),
-      });
-    }
-    r.prixDepart[ville.id] = prix;
-    // Ordre d'action : de l'amont vers l'aval.
-    producteurs.sort((a, b) => r.rang[a.produit] - r.rang[b.produit]);
-    r.producteursParVille[ville.id] = producteurs;
+    for (const s of f.debutant || []) if (!r.siteParId[s]) erreur(`filière ${f.id} : site inconnu « ${s} »`);
+    r.filiereParId[f.id] = f;
   }
-
-  r.producteurParId = {};
-  for (const liste of Object.values(r.producteursParVille)) for (const p of liste) r.producteurParId[p.id] = p;
 }
 
-module.exports = { chargerRegles, siteImplantable, DOSSIER_REGLES, lireChemin, ecrireChemin };
+module.exports = { chargerRegles, siteImplantable, peutTransporter, NOMS_CONDITIONNEMENTS, villesCommerce, DOSSIER_REGLES, lireChemin, ecrireChemin };

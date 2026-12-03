@@ -58,10 +58,12 @@ function noter(r, message) {
 function appliquerAchat(ctx, ent, r) {
   const { etat, regles } = ctx;
   const l = lieux.lieu(etat, r.lieu);
-  if (!l || (lieux.estVehicule(l) ? l.statut !== 'parque' : l.statut !== 'actif')) return noter(r, 'En attente : lieu indisponible.');
+  // (P4 : un chantier peut acheter ses matériaux de construction.)
+  const chantierOk = l && l.statut === 'chantier' && lieux.accepte(regles, l, r.produit);
+  if (!l || (lieux.estVehicule(l) ? l.statut !== 'parque' : l.statut !== 'actif' && !chantierOk)) return noter(r, 'En attente : lieu indisponible.');
   const manque = r.stockCible - lieux.stock(l, r.produit);
   if (manque < 1) return noter(r, 'Stock suffisant.');
-  const quota = ordres.quotaAchat(etat, regles, ent, l.ville, r.produit);
+  const quota = chantierOk ? { reste: ordres.resteChantier(etat, regles, ent, l, r.produit) } : ordres.quotaAchat(etat, regles, ent, l.ville, r.produit);
   const argentPossible = Math.floor(Math.max(0, ordres.argentDisponible(ent)) / (r.prix * (1 + regles.parametres.argent.taxeTransaction) + 1));
   const q = Math.floor(Math.min(manque, quota.reste, lieux.quantiteQuiTient(regles, l, r.produit), argentPossible));
   if (q < 1) return noter(r, quota.reste < 1 ? 'Plafond anti-accaparement atteint pour aujourd\'hui.' : argentPossible < 1 ? 'Trésorerie insuffisante.' : 'Plus de place dans le lieu.');

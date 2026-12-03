@@ -22,6 +22,7 @@ const argent = require('./argent');
 const compta = require('./compta');
 const E = require('./entreprises');
 const lieux = require('./lieux');
+const matiere = require('./matiere');
 const ordres = require('./ordres');
 
 const J = 86400000;
@@ -102,6 +103,7 @@ function vendreVehiculePnj(ctx, ent, v) {
   verifierVehicule(etat, ent, v);
   const prix = prixPnjVehicule(regles, v);
   if (v.reservoir.valeur > 0) compta.ecrire(ent, 'conso_carburant', -v.reservoir.valeur, [v.id]);
+  if (v.reservoir.q > 0) matiere.perdre(etat, 'carburant', v.reservoir.q);
   if (prix > 0) argent.creer(etat, 'reventes_occasion', ent, prix);
   compta.ceder(ent, prix, vncVehicule(v), `Vente d'occasion : ${v.nom}`, t);
   retirerVehicule(etat, ent, v);
@@ -133,6 +135,7 @@ function liquiderVehicule(ctx, ent, v) {
     if (prix > 0) argent.creer(etat, 'reventes_occasion', ent, prix);
     compta.ceder(ent, prix, vncVehicule(v), `Vente d'occasion : ${v.nom}`, t);
   }
+  if (v.reservoir && v.reservoir.q > 0) matiere.perdre(etat, 'carburant', v.reservoir.q);
   retirerVehicule(etat, ent, v);
   return prix;
 }

@@ -16,12 +16,14 @@ const CATEGORIES = {
   capital_joueurs: { type: 'source', nom: 'Capital de départ des joueurs', description: 'Somme versée à chaque nouveau joueur (paramètre argent.capitalDepartJoueur).' },
   revenus_exterieurs: { type: 'source', nom: 'Revenus extérieurs des habitants', description: "Salaires et revenus des secteurs que le jeu ne simule pas (services, administrations...). Paramètre argent.revenuExterieurParHabitantJour." },
   depenses_hors_filieres: { type: 'puits', nom: 'Dépenses hors filières', description: "Ce que les habitants dépensent pour tout ce que le jeu ne simule pas (logement, loisirs...). Ils dépensent l'épargne qui dépasse leur épargne de référence." },
-  importations: { type: 'puits', nom: 'Importations', description: "Argent payé à l'extérieur du jeu : pétrole brut, achats de gros hors simulation, transport." },
+  importations: { type: 'puits', nom: 'Importations', description: "Argent payé à l'étranger pour les marchandises importées par les ports et les postes frontière (prix mondial + frais d'importation)." },
+  // P4 : l'étranger achète aussi.
+  exportations: { type: 'source', nom: 'Exportations', description: "Argent payé par l'étranger pour les marchandises qui quittent le pays par un port ou un poste frontière (prix mondial − frais d'exportation)." },
   accise: { type: 'puits', nom: 'Accise sur les carburants', description: "Taxe prélevée par l'État sur chaque hectolitre de carburant mis en vente." },
   taxe_transactions: { type: 'puits', nom: 'Taxe sur les transactions', description: "Prélevée sur chaque échange, côté acheteur ET côté vendeur (paramètre argent.taxeTransaction)." },
   equipements: { type: 'puits', nom: 'Équipements et travaux', description: "Construction et aménagement des sites, achat de véhicules : payés à des fournisseurs hors du jeu (bâtiment, constructeurs)." },
   locations_vehicules: { type: 'puits', nom: 'Locations de véhicules', description: "Loyers des véhicules loués, payés à des loueurs hors du jeu." },
-  energie: { type: 'puits', nom: 'Énergie', description: "Électricité et chauffage des sites (production, stockage), payés aux fournisseurs d'énergie hors du jeu." },
+  energie: { type: 'puits', nom: 'Énergie (avant P4)', description: "Avant P4, l'électricité des sites était payée à des fournisseurs hors du jeu. Depuis P4, elle est produite par les centrales du jeu et achetée au réseau (flux interne « électricité »)." },
   entretien: { type: 'puits', nom: 'Entretien des véhicules', description: "Entretien courant (au km) et révisions des véhicules, payés à des garages hors du jeu." },
   interets: { type: 'puits', nom: 'Intérêts bancaires', description: "Intérêts du découvert des entreprises, payés à la banque (hors du jeu)." },
   // P3 : fin de vie des entreprises.
@@ -49,6 +51,10 @@ const INTERNES = {
   cessions_joueurs: 'Biens vendus entre joueurs',
   cautions: "Dettes d'entreprises liquidées payées par la caution du dirigeant",
   liquidations: 'Boni de liquidation rendu aux propriétaires',
+  // P4
+  electricite: "Électricité achetée au réseau (puis payée aux centrales)",
+  acheminement_electricite: "Acheminement de l'électricité (entretien des lignes, versé aux habitants)",
+  fret_pnj: 'Transport des lots des négociants PNJ (joueurs et convois PNJ)',
 };
 
 function creerGrandLivre() {

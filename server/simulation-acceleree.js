@@ -9,6 +9,7 @@
  */
 const { Simulation } = require('./moteur/simulation');
 const argent = require('./moteur/argent');
+const matiere = require('./moteur/matiere');
 
 const JOUR = 86400000;
 
@@ -48,7 +49,27 @@ function relever(sim, regles, jour) {
     cours: { ...etat.cours },
     prix,
     satisfaction,
+    // Événements en cours (pour distinguer un emballement d'un choc voulu : tempête, grève...).
+    evenements: ((etat.evenements && etat.evenements.liste) || []).filter((e) => e.statut === 'actif').map((e) => ({ type: e.type, villes: e.villes, effets: e.effets })),
   };
+}
+
+// Les marchés (« ville|produit ») qu'un événement touche directement.
+function marchesTouches(regles, ev) {
+  const produits = new Set();
+  for (const x of ev.effets) {
+    if (x.produit) produits.add(x.produit);
+    if (x.recette && regles.recetteParId[x.recette]) produits.add(regles.recetteParId[x.recette].sortie);
+    if (x.type === 'cours') {
+      for (const p of regles.ressources) if (p.exterieur && p.exterieur.indiceCours === x.cours) produits.add(p.id);
+      for (const r of regles.recettes) if (r.indiceCours === x.cours) produits.add(r.sortie);
+    }
+    if (x.type === 'transport' || x.type === 'douane') for (const p of regles.ressources) produits.add(p.id);
+  }
+  const villes = ev.villes && ev.villes.length ? ev.villes : regles.villes.map((v) => v.id);
+  const res = new Set();
+  for (const v of villes) for (const p of produits) res.add(`${v}|${p}`);
+  return res;
 }
 
 module.exports = { simulerJours };
@@ -79,11 +100,12 @@ function verifier(regles, res) {
     ajouter('Masse monétaire stable sur les 10 derniers jours (dérive < 5 %)', derive < 0.05, `dérive ${(derive * 100).toFixed(2)} %`);
   }
 
-  // 3. Prix bornés : chaque marché approvisionné par un PNJ reste entre 0,5 et 2 fois son prix de départ.
+  // 3. Prix bornés : chaque marché approvisionné par un PNJ (établissement ou, depuis P4, négociant)
+  //    reste entre 0,5 et 2 fois son prix de départ.
   let horsBornes = [];
   let sansPrix = [];
   for (const ville of regles.villes) {
-    for (const def of regles.producteursParVille[ville.id]) {
+    for (const def of [...regles.producteursParVille[ville.id], ...(regles.distributeursParVille[ville.id] || [])]) {
       const cle = `${ville.id}|${def.produit}`;
       const depart = regles.prixDepart[ville.id][def.produit];
       for (const r of releves.slice(1)) {
@@ -95,17 +117,24 @@ function verifier(regles, res) {
   }
   sansPrix = [...new Set(sansPrix.map((x) => x.split(' ')[0]))];
   ajouter('Tous les marchés approvisionnés ont des échanges', sansPrix.length === 0, sansPrix.length ? sansPrix.join(', ') : 'oui');
-  ajouter('Prix bornés (entre 0,5 et 2 fois le prix de départ, chaque jour)', horsBornes.length === 0, horsBornes.length ? horsBornes.slice(0, 5).join(' ; ') : 'aucun dépassement');
+  ajouter("Prix bornés (entre 0,5 et 2 fois le prix de départ, chaque jour)", horsBornes.length === 0, horsBornes.length ? horsBornes.slice(0, 5).join(' ; ') : 'aucun dépassement');
 
   // 4. Pas d'emballement en fin de période : variation des 10 derniers jours < 30 %.
   if (releves.length > 11) {
     const a = releves.at(-11);
     const b = releves.at(-1);
+    // Depuis P4 (monde vivant + 600 marchés) : un mouvement de plus de 30 % sur un marché qu'un
+    // événement en cours touche directement (tempête, grève, envolée des métaux...) est expliqué,
+    // donc listé à part au lieu de compter comme un emballement.
+    const touches = new Set();
+    for (const ev of [...(a.evenements || []), ...(b.evenements || [])]) for (const m of marchesTouches(regles, ev)) touches.add(m);
     const emballes = [];
+    const expliques = [];
     for (const cle of Object.keys(b.prix)) {
-      if (a.prix[cle] && b.prix[cle] && Math.abs(b.prix[cle] / a.prix[cle] - 1) > 0.3) emballes.push(`${cle} : ${a.prix[cle]} → ${b.prix[cle]}`);
+      if (a.prix[cle] && b.prix[cle] && Math.abs(b.prix[cle] / a.prix[cle] - 1) > 0.3) (touches.has(cle) ? expliques : emballes).push(`${cle} : ${a.prix[cle]} → ${b.prix[cle]}`);
     }
-    ajouter("Pas d'emballement sur les 10 derniers jours (variation < 30 %)", emballes.length === 0, emballes.length ? emballes.join(' ; ') : 'aucun');
+    ajouter("Pas d'emballement sur les 10 derniers jours (variation < 30 %, hors marchés touchés par un événement en cours)", emballes.length === 0,
+      (emballes.length ? emballes.join(' ; ') : 'aucun') + (expliques.length ? ` (expliqués par un événement : ${expliques.join(' ; ')})` : ''));
   }
 
   // 5. L'économie ne s'effondre pas : les habitants trouvent de quoi vivre.
@@ -117,7 +146,13 @@ function verifier(regles, res) {
   }
   ajouter('Habitants approvisionnés en fin de période (pain ≥ 95 %, carburant ≥ 80 %, meubles ≥ 60 %)', insatisfaits.length === 0, insatisfaits.length ? insatisfaits.join(', ') : 'oui');
 
-  // 6. Aucun compte négatif, aucune valeur aberrante.
+  // 6 (P4). Bilan matière exact pour chaque produit : final = initial + production + importations
+  //    − consommation − exportations − pertes.
+  const ecartsMatiere = matiere.ecarts(sim.etat, regles);
+  ajouter('Bilan matière exact pour chaque produit (rien n\'apparaît ni ne disparaît)', ecartsMatiere.length === 0,
+    ecartsMatiere.length ? ecartsMatiere.map((e) => `${e.produit} : écart ${e.ecart.toFixed(3)}`).join(', ') : `${regles.ressources.length} produits exacts`);
+
+  // 7. Aucun compte négatif, aucune valeur aberrante.
   const anomalies = Object.values(sim.etat.agents).filter((a) => !Number.isInteger(a.argent) || a.argent < 0 || a.argentEngage < 0 || a.argentEngage > a.argent);
   ajouter('Aucun solde négatif ni valeur aberrante', anomalies.length === 0, anomalies.length ? anomalies.map((a) => a.id).join(', ') : 'oui');
   return v;

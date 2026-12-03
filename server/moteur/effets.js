@@ -7,7 +7,9 @@
  *   production(ville, produit)  capacité des producteurs            (événements)
  *   cout(ville, recette)        coût de production des PNJ           (saisons + événements)
  *   cours(nom)                  cours mondial (pétrole, céréales...) (événements)
- *   transport(ville)            fret et acheminement des importations (événements)
+ *   transport(ville)            rémunération du fret au départ de la ville (événements)
+ *   capacite(ville, recette)    puissance des centrales électriques (saisons + événements)
+ *   douane(ville)               arrivées et départs au port ou à la frontière (grève des dockers)
  *
  * Un facteur vaut 1 quand rien ne se passe. Chaque facteur peut être EXPLIQUÉ : la fonction
  * `explication` renvoie la liste des causes (saison du mois, événement en cours) pour les infobulles.
@@ -37,8 +39,8 @@ function interpoler(valeurs, date) {
 /** Facteurs saisonniers du jour : { cout: {recette: f}, demande: {produit: f} }. */
 function saison(regles, t) {
   const date = heureLocale(t, regles.parametres.temps.fuseau).date;
-  const res = { date, cout: {}, demande: {} };
-  for (const section of ['cout', 'demande']) {
+  const res = { date, cout: {}, demande: {}, capacite: {} };
+  for (const section of ['cout', 'demande', 'capacite']) {
     for (const [cle, valeurs] of Object.entries(regles.saisons[section] || {})) {
       if (cle.startsWith('_')) continue;
       res[section][cle] = interpoler(valeurs, date);
@@ -54,7 +56,7 @@ function saison(regles, t) {
  * Pour une portée « monde », la clé de ville est '*'.
  */
 function recalculer(etat) {
-  const ef = { production: {}, cout: {}, cours: {}, demande: {}, transport: {} };
+  const ef = { production: {}, cout: {}, cours: {}, demande: {}, transport: {}, capacite: {}, douane: {} };
   const mult = (table, cle, f) => { table[cle] = (table[cle] || 1) * f; };
   for (const ev of etat.evenements.liste) {
     if (ev.statut !== 'actif') continue;
@@ -65,6 +67,8 @@ function recalculer(etat) {
         else if (e.type === 'cout') mult(ef.cout, `${v}|${e.recette}`, e.facteur);
         else if (e.type === 'demande') mult(ef.demande, `${v}|${e.produit}`, e.facteur);
         else if (e.type === 'transport') mult(ef.transport, v, e.facteur);
+        else if (e.type === 'capacite') mult(ef.capacite, `${v}|${e.recette}`, e.facteur);
+        else if (e.type === 'douane') mult(ef.douane, v, e.facteur);
       }
       if (e.type === 'cours') mult(ef.cours, e.cours, e.facteur);
     }
@@ -77,7 +81,8 @@ function recalculer(etat) {
  * Les fonctions renvoient 1 quand rien ne s'applique.
  */
 function facteurs(regles, etat, t) {
-  const ef = etat.effets || { production: {}, cout: {}, cours: {}, demande: {}, transport: {} };
+  const vide = { production: {}, cout: {}, cours: {}, demande: {}, transport: {}, capacite: {}, douane: {} };
+  const ef = { ...vide, ...(etat.effets || {}) };
   const s = saison(regles, t);
   const lire = (table, ville, cle) => (table[`${ville}|${cle}`] || 1) * (table[`*|${cle}`] || 1);
   return {
@@ -87,6 +92,8 @@ function facteurs(regles, etat, t) {
     cout: (ville, recette) => lire(ef.cout, ville, recette) * (s.cout[recette] || 1),
     cours: (nom) => ef.cours[nom] || 1,
     transport: (ville) => (ef.transport[ville] || 1) * (ef.transport['*'] || 1),
+    capacite: (ville, recette) => lire(ef.capacite, ville, recette) * (s.capacite[recette] || 1),
+    douane: (ville) => (ef.douane[ville] ?? 1) * (ef.douane['*'] ?? 1),
   };
 }
 
@@ -104,6 +111,9 @@ function explication(regles, etat, t, genre, ville, cle) {
   if (genre === 'cout' && s.cout[cle] && Math.abs(s.cout[cle] - 1) > 0.005) {
     res.push({ texte: `Saison (${moisNom})`, facteur: s.cout[cle], wiki: 'les-saisons' });
   }
+  if (genre === 'capacite' && s.capacite[cle] && Math.abs(s.capacite[cle] - 1) > 0.005) {
+    res.push({ texte: `Saison (${moisNom})`, facteur: s.capacite[cle], wiki: 'les-saisons' });
+  }
   for (const ev of (etat.evenements && etat.evenements.liste) || []) {
     if (ev.statut !== 'actif') continue;
     if (ev.villes.length && ville && !ev.villes.includes(ville)) continue;
@@ -112,7 +122,9 @@ function explication(regles, etat, t, genre, ville, cle) {
         || (genre === 'production' && e.type === 'production' && e.produit === cle)
         || (genre === 'cout' && e.type === 'cout' && e.recette === cle)
         || (genre === 'cours' && e.type === 'cours' && e.cours === cle)
-        || (genre === 'transport' && e.type === 'transport');
+        || (genre === 'transport' && e.type === 'transport')
+        || (genre === 'capacite' && e.type === 'capacite' && e.recette === cle)
+        || (genre === 'douane' && e.type === 'douane');
       if (ok) res.push({ texte: `${ev.nom}${ev.villes.length ? ` (${ev.villes.map((v) => regles.villeParId[v].nom).join(', ')})` : ''}`, facteur: e.facteur, wiki: `evenements/${ev.type}`, evenement: ev.id });
     }
   }
