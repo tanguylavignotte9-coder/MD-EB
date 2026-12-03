@@ -12,6 +12,18 @@
  *   compta_jours      : comptabilité des entreprises des joueurs, jour par jour, par poste
  *                       (et par objet analytique : site, véhicule, produit)
  *   notifications     : messages de l'app aux joueurs (camion arrivé, site à l'arrêt...)
+ *   actus             : le journal économique (fil d'actus)                         [P3]
+ *   messages          : messagerie entre joueurs (privée et canal général)          [P3]
+ *   palmares          : classements finaux des parties précédentes (gardés aux remises à zéro) [P3]
+ *   reglages_historique : modifications des paramètres par l'administrateur        [P3]
+ *
+ * Compactage (une fois par jour, voir compacter()) : le détail récent est gardé, le reste est
+ * résumé ou effacé selon parametres.historique — la base ne grossit plus sans limite :
+ *   - bougies horaires → bougies journalières après bougiesHorairesJours ;
+ *   - comptabilité analytique (par site, véhicule, produit) effacée après comptaDetailJours
+ *     (les totaux par poste restent) ; totaux quotidiens regroupés par mois après comptaJournaliereJours ;
+ *   - échanges des joueurs, notifications, messages privés effacés après N jours ;
+ *   - actus et canal général : seulement les N derniers.
  *
  * Chaque modification (pas de simulation, ordre d'un joueur, inscription) est enregistrée
  * dans UNE transaction : en cas de coupure brutale, on retrouve soit l'avant, soit l'après,
@@ -64,6 +76,23 @@ CREATE TABLE IF NOT EXISTS notifications (
   texte TEXT NOT NULL, lien TEXT, lue INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS notifications_compte ON notifications (compte_id, id);
+CREATE TABLE IF NOT EXISTS actus (
+  id INTEGER PRIMARY KEY, t INTEGER NOT NULL, type TEXT NOT NULL, titre TEXT NOT NULL, texte TEXT,
+  ville TEXT, produit TEXT, lien TEXT
+);
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL,
+  de INTEGER NOT NULL, vers INTEGER, texte TEXT NOT NULL, lu INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS messages_vers ON messages (vers, id);
+CREATE INDEX IF NOT EXISTS messages_de ON messages (de, id);
+CREATE TABLE IF NOT EXISTS palmares (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, partie INTEGER NOT NULL, debut INTEGER, fin INTEGER NOT NULL, json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reglages_historique (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, compte_id INTEGER, chemin TEXT NOT NULL,
+  avant REAL, apres REAL, motif TEXT
+);
 `;
 
 class Stockage {
@@ -78,6 +107,11 @@ class Stockage {
     // Migration P1 → P2 : les échanges indiquent l'entreprise concernée.
     const colonnes = this.db.prepare('PRAGMA table_info(echanges_joueurs)').all().map((c) => c.name);
     if (!colonnes.includes('entreprise')) this.db.exec('ALTER TABLE echanges_joueurs ADD COLUMN entreprise TEXT');
+    // Migration P2 → P3 : comptes suspendus, bougies horaires ou journalières.
+    const colComptes = this.db.prepare('PRAGMA table_info(comptes)').all().map((c) => c.name);
+    if (!colComptes.includes('suspendu')) this.db.exec('ALTER TABLE comptes ADD COLUMN suspendu INTEGER NOT NULL DEFAULT 0');
+    const colBougies = this.db.prepare('PRAGMA table_info(bougies)').all().map((c) => c.name);
+    if (!colBougies.includes('pas')) this.db.exec('ALTER TABLE bougies ADD COLUMN pas INTEGER NOT NULL DEFAULT 3600000');
     this.req = {};
     // Mesure du coût des sauvegardes (rapport de simulation).
     this.mesure = { ecritures: 0, ms: 0, octets: 0 };
@@ -144,6 +178,8 @@ class Stockage {
       const r = insNotif.run(n.t, n.compteId, n.entreprise, n.type, n.texte, n.lien);
       ecrites.push({ ...n, id: Number(r.lastInsertRowid) });
     }
+    const insActu = this.r('INSERT OR REPLACE INTO actus (id, t, type, titre, texte, ville, produit, lien) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    for (const a of tampons.actus || []) insActu.run(a.id, a.t, a.type, a.titre, a.texte, a.ville, a.produit, a.lien);
     const insFlux = this.r('INSERT INTO flux_journaliers (jour, categorie, montant) VALUES (?, ?, ?) ON CONFLICT(jour, categorie) DO UPDATE SET montant = excluded.montant');
     for (const j of tampons.journees) {
       for (const [cat, m] of Object.entries(j.flux)) insFlux.run(j.jour, cat, m);
@@ -154,6 +190,8 @@ class Stockage {
     tampons.journees.length = 0;
     tampons.comptaJours.length = 0;
     tampons.notifications.length = 0;
+    const actus = tampons.actus ? tampons.actus.splice(0) : [];
+    this.actusEcrites = actus;
     this.mesure.ecritures += 1;
     this.mesure.ms += Number(process.hrtime.bigint() - debut) / 1e6;
     this.mesure.octets = json.length;
@@ -195,7 +233,7 @@ class Stockage {
   }
 
   bougies(ville, produit, depuis) {
-    return this.r('SELECT debut, o, h, b, c, volume AS v, valeur AS val FROM bougies WHERE ville = ? AND produit = ? AND debut >= ? ORDER BY debut')
+    return this.r('SELECT debut, o, h, b, c, volume AS v, valeur AS val, pas FROM bougies WHERE ville = ? AND produit = ? AND debut >= ? ORDER BY debut')
       .all(ville, produit, depuis);
   }
 
@@ -230,7 +268,21 @@ class Stockage {
   }
 
   compteParId(id) {
-    return this.r('SELECT id, pseudo, admin, cree_le FROM comptes WHERE id = ?').get(id) || null;
+    return this.r('SELECT id, pseudo, admin, suspendu, cree_le, derniere_connexion FROM comptes WHERE id = ?').get(id) || null;
+  }
+
+  listeComptes() {
+    return this.r('SELECT id, pseudo, admin, suspendu, cree_le, derniere_connexion FROM comptes ORDER BY id').all();
+  }
+
+  modifierCompte(id, champs) {
+    if ('admin' in champs) this.r('UPDATE comptes SET admin = ? WHERE id = ?').run(champs.admin ? 1 : 0, id);
+    if ('suspendu' in champs) this.r('UPDATE comptes SET suspendu = ? WHERE id = ?').run(champs.suspendu ? 1 : 0, id);
+    if ('hash' in champs) this.r('UPDATE comptes SET hash = ?, sel = ? WHERE id = ?').run(champs.hash, champs.sel, id);
+  }
+
+  supprimerSessionsDe(compteId) {
+    this.r('DELETE FROM sessions WHERE compte_id = ?').run(compteId);
   }
 
   marquerConnexion(id, t) {
@@ -255,6 +307,181 @@ class Stockage {
 
   purgerSessions(t) {
     this.r('DELETE FROM sessions WHERE expire_le < ?').run(t);
+  }
+
+  // ------------------------------------------------------------- Journal économique
+
+  actus(limite = 50, avantId = null) {
+    if (avantId) return this.r('SELECT * FROM actus WHERE id < ? ORDER BY id DESC LIMIT ?').all(avantId, limite);
+    return this.r('SELECT * FROM actus ORDER BY id DESC LIMIT ?').all(limite);
+  }
+
+  // ------------------------------------------------------------------ Messages
+
+  ecrireMessage(t, de, vers, texte) {
+    const r = this.r('INSERT INTO messages (t, de, vers, texte) VALUES (?, ?, ?, ?)').run(t, de, vers, texte);
+    return Number(r.lastInsertRowid);
+  }
+
+  messagesGeneraux(limite = 50) {
+    return this.r(`SELECT m.id, m.t, m.de, c.pseudo AS dePseudo, m.texte FROM messages m JOIN comptes c ON c.id = m.de
+      WHERE m.vers IS NULL ORDER BY m.id DESC LIMIT ?`).all(limite);
+  }
+
+  /** Conversations privées d'un joueur : dernier message et non-lus, par interlocuteur. */
+  conversations(compteId) {
+    return this.r(`SELECT m.autre, c.pseudo, MAX(m.id) AS dernier, MAX(m.t) AS t,
+      SUM(CASE WHEN m.vers = ? AND m.lu = 0 THEN 1 ELSE 0 END) AS nonLus
+      FROM (SELECT id, t, lu, vers, CASE WHEN de = ? THEN vers ELSE de END AS autre FROM messages WHERE vers IS NOT NULL AND (de = ? OR vers = ?)) m
+      JOIN comptes c ON c.id = m.autre GROUP BY m.autre ORDER BY dernier DESC`).all(compteId, compteId, compteId, compteId);
+  }
+
+  messagesPrives(compteId, autre, limite = 100) {
+    return this.r(`SELECT id, t, de, vers, texte FROM messages WHERE (de = ? AND vers = ?) OR (de = ? AND vers = ?) ORDER BY id DESC LIMIT ?`)
+      .all(compteId, autre, autre, compteId, limite);
+  }
+
+  marquerMessagesLus(compteId, autre) {
+    this.r('UPDATE messages SET lu = 1 WHERE vers = ? AND de = ? AND lu = 0').run(compteId, autre);
+  }
+
+  nbMessagesNonLus(compteId) {
+    return this.r('SELECT COUNT(*) AS n FROM messages WHERE vers = ? AND lu = 0').get(compteId).n;
+  }
+
+  // ----------------------------------------------------------------- Palmarès
+
+  archiverPalmares(partie, debut, fin, donnees) {
+    this.r('INSERT INTO palmares (partie, debut, fin, json) VALUES (?, ?, ?, ?)').run(partie, debut, fin, JSON.stringify(donnees));
+  }
+
+  palmares() {
+    return this.r('SELECT partie, debut, fin, json FROM palmares ORDER BY id DESC').all().map((p) => ({ ...p, ...JSON.parse(p.json), json: undefined }));
+  }
+
+  // ------------------------------------------------------------------ Réglages
+
+  noterReglage(t, compteId, chemin, avant, apres, motif) {
+    this.r('INSERT INTO reglages_historique (t, compte_id, chemin, avant, apres, motif) VALUES (?, ?, ?, ?, ?, ?)').run(t, compteId, chemin, avant, apres, motif);
+  }
+
+  historiqueReglages(limite = 100) {
+    return this.r(`SELECT h.id, h.t, h.chemin, h.avant, h.apres, h.motif, c.pseudo FROM reglages_historique h
+      LEFT JOIN comptes c ON c.id = h.compte_id ORDER BY h.id DESC LIMIT ?`).all(limite);
+  }
+
+  // ------------------------------------------------------------- Compactage
+
+  /**
+   * Compactage quotidien (voir l'en-tête). H = parametres.historique, t = maintenant,
+   * jourDe(t) = date 'AAAA-MM-JJ' à Paris, debutJour(t) = minuit (Paris) du jour de t.
+   * Retourne le nombre de lignes supprimées ou regroupées, par table.
+   */
+  compacter(H, t, jourDe, debutJour) {
+    const J = 86400000;
+    const res = {};
+    this.transaction(() => {
+      // 1. Bougies horaires anciennes → une bougie par jour (ouverture, plus haut, plus bas, clôture, volumes).
+      const limite = debutJour(t - H.bougiesHorairesJours * J);
+      const anciennes = this.r('SELECT ville, produit, debut, o, h, b, c, volume, valeur FROM bougies WHERE pas = 3600000 AND debut < ? ORDER BY ville, produit, debut').all(limite);
+      const parJour = new Map();
+      for (const b of anciennes) {
+        const d = debutJour(b.debut);
+        const cle = `${b.ville}|${b.produit}|${d}`;
+        const x = parJour.get(cle);
+        if (!x) parJour.set(cle, { ville: b.ville, produit: b.produit, debut: d, o: b.o, h: b.h, b: b.b, c: b.c, volume: b.volume, valeur: b.valeur });
+        else Object.assign(x, { h: Math.max(x.h, b.h), b: Math.min(x.b, b.b), c: b.c, volume: x.volume + b.volume, valeur: x.valeur + b.valeur });
+      }
+      this.r('DELETE FROM bougies WHERE pas = 3600000 AND debut < ?').run(limite);
+      const ins = this.r(`INSERT INTO bougies (ville, produit, debut, o, h, b, c, volume, valeur, pas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 86400000)
+        ON CONFLICT(ville, produit, debut) DO UPDATE SET h = max(h, excluded.h), b = min(b, excluded.b), c = excluded.c,
+        volume = volume + excluded.volume, valeur = valeur + excluded.valeur, pas = 86400000`);
+      for (const x of parJour.values()) ins.run(x.ville, x.produit, x.debut, x.o, x.h, x.b, x.c, x.volume, x.valeur);
+      res.bougies = anciennes.length;
+      // 2. Comptabilité : détail analytique effacé, totaux quotidiens regroupés par mois au-delà de comptaJournaliereJours.
+      res.comptaDetail = Number(this.r("DELETE FROM compta_jours WHERE objet <> '' AND length(jour) = 10 AND jour < ?").run(jourDe(t - H.comptaDetailJours * J)).changes);
+      const jourMois = jourDe(t - H.comptaJournaliereJours * J);
+      this.r(`INSERT INTO compta_jours (entreprise, jour, objet, poste, montant)
+        SELECT entreprise, substr(jour, 1, 7), '', poste, SUM(montant) FROM compta_jours WHERE objet = '' AND length(jour) = 10 AND jour < ? GROUP BY entreprise, substr(jour, 1, 7), poste
+        ON CONFLICT(entreprise, jour, objet, poste) DO UPDATE SET montant = montant + excluded.montant`).run(jourMois);
+      res.comptaMois = Number(this.r("DELETE FROM compta_jours WHERE objet = '' AND length(jour) = 10 AND jour < ?").run(jourMois).changes);
+      // 3. Ce qui ne sert plus après quelques semaines.
+      res.echanges = Number(this.r('DELETE FROM echanges_joueurs WHERE t < ?').run(t - H.echangesJours * J).changes);
+      res.notifications = Number(this.r('DELETE FROM notifications WHERE t < ?').run(t - H.notificationsJours * J).changes);
+      res.messagesPrives = Number(this.r('DELETE FROM messages WHERE vers IS NOT NULL AND t < ?').run(t - H.messagesPrivesJours * J).changes);
+      res.messagesGeneraux = Number(this.r('DELETE FROM messages WHERE vers IS NULL AND id NOT IN (SELECT id FROM messages WHERE vers IS NULL ORDER BY id DESC LIMIT ?)').run(H.messagesGenerauxGardes).changes);
+      res.actus = Number(this.r('DELETE FROM actus WHERE id NOT IN (SELECT id FROM actus ORDER BY id DESC LIMIT ?)').run(H.actusGardees).changes);
+    });
+    return res;
+  }
+
+  /** Récupère la place libérée par le compactage (hebdomadaire ; quelques secondes au plus). */
+  vacuum() {
+    if (this.chemin !== ':memory:') this.db.exec('VACUUM');
+  }
+
+  /** Nombre de lignes par table et taille du fichier (écran d'administration). */
+  statistiques() {
+    const tables = {};
+    for (const nom of ['bougies', 'echanges_joueurs', 'flux_journaliers', 'compta_jours', 'notifications', 'actus', 'messages', 'comptes', 'sessions', 'palmares']) {
+      tables[nom] = this.r(`SELECT COUNT(*) AS n FROM ${nom}`).get().n;
+    }
+    let octets = 0;
+    if (this.chemin !== ':memory:') {
+      for (const suffixe of ['', '-wal']) {
+        try { octets += fs.statSync(this.chemin + suffixe).size; } catch { /* absent */ }
+      }
+    }
+    return { tables, octets, etatOctets: this.mesure.octets };
+  }
+
+  /** Remise à zéro du monde : on garde les comptes, les sessions, les messages, le palmarès et l'historique des réglages. */
+  viderMonde() {
+    this.transaction(() => {
+      for (const table of ['etat', 'bougies', 'echanges_joueurs', 'flux_journaliers', 'compta_jours', 'notifications', 'actus']) this.db.exec(`DELETE FROM ${table}`);
+    });
+  }
+
+  /**
+   * Restaure une sauvegarde SANS arrêter le serveur : son contenu remplace celui de la base,
+   * table par table, dans une transaction. Les sessions en cours sont gardées (sauf celles de
+   * comptes qui n'existaient pas encore dans la sauvegarde).
+   * La sauvegarde est d'abord ouverte avec ce même code, ce qui met son schéma à jour.
+   */
+  restaurerDepuis(fichier) {
+    const copie = `${fichier}.restauration`;
+    fs.copyFileSync(fichier, copie);
+    try {
+      new Stockage(copie).fermer(); // met à jour le schéma de la copie (anciennes sauvegardes)
+      this.db.prepare('ATTACH DATABASE ? AS src').run(copie);
+      try {
+        this.transaction(() => {
+          this.db.exec('PRAGMA defer_foreign_keys = ON');
+          for (const table of ['etat', 'comptes', 'bougies', 'echanges_joueurs', 'flux_journaliers', 'compta_jours', 'notifications', 'actus', 'messages', 'palmares', 'reglages_historique', 'meta']) {
+            const cols = this.db.prepare(`PRAGMA src.table_info(${table})`).all().map((c) => c.name);
+            if (!cols.length) continue;
+            this.db.exec(`DELETE FROM main.${table}`);
+            const liste = cols.join(', ');
+            this.db.exec(`INSERT INTO main.${table} (${liste}) SELECT ${liste} FROM src.${table}`);
+          }
+          this.db.exec('DELETE FROM main.sessions WHERE compte_id NOT IN (SELECT id FROM main.comptes)');
+        });
+      } finally {
+        this.db.exec('DETACH DATABASE src');
+      }
+    } finally {
+      for (const f of [copie, `${copie}-wal`, `${copie}-shm`]) fs.rmSync(f, { force: true });
+    }
+    this.req = {};
+  }
+
+  lireMeta(cle) {
+    const l = this.r('SELECT valeur FROM meta WHERE cle = ?').get(cle);
+    return l ? l.valeur : null;
+  }
+
+  ecrireMeta(cle, valeur) {
+    this.r('INSERT INTO meta (cle, valeur) VALUES (?, ?) ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur').run(cle, String(valeur));
   }
 
   // ------------------------------------------------------------- Sauvegardes

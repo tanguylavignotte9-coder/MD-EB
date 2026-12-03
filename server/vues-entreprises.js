@@ -17,6 +17,9 @@ const fret = require('./moteur/fret');
 const production = require('./moteur/production');
 const immobilier = require('./moteur/immobilier');
 const { siteImplantable } = require('./regles');
+const valorisation = require('./moteur/valorisation');
+const cessions = require('./moteur/cessions');
+const evenements = require('./moteur/evenements');
 
 const H = 3600000;
 const J = 86400000;
@@ -87,16 +90,23 @@ class VuesEntreprises {
     return ent.argent + stocks + im.net;
   }
 
-  patrimoine(joueur, ents) {
-    const lignes = [ligne('Fortune personnelle', euros(joueur.argent), '€')];
-    let total = joueur.argent;
-    for (const ent of ents) {
-      const cp = this.capitauxPropres(ent);
-      total += cp;
-      lignes.push(ligne(`${ent.nom} : capitaux propres (immobilisations + stocks + trésorerie)`, euros(cp), '€', '+'));
+  /*
+   * Patrimoine (tableau de bord, classement) : les stocks y sont comptés à leur valeur de marché
+   * PRUDENTE (ce qu'on en tirerait en vendant tout de suite), pas à leur coût d'achat comme au bilan.
+   */
+  patrimoine(joueur) {
+    const R = this.regles;
+    const p = valorisation.patrimoine(this.etat, R, joueur);
+    const V = R.parametres.valorisation;
+    const lignes = [ligne('Fortune personnelle', euros(p.fortune), '€')];
+    for (const x of p.parEntreprise) {
+      lignes.push(ligne(`${x.ent.nom} : trésorerie`, euros(x.tresorerie), '€', '+'));
+      if (x.stocks || x.stocksCout) lignes.push(ligne(`${x.ent.nom} : stocks au prix prudent (coût d'achat : ${euros(x.stocksCout).toLocaleString('fr-FR')} €)`, euros(x.stocks), '€', '+'));
+      if (x.immobilisations) lignes.push(ligne(`${x.ent.nom} : terrains, bâtiments, véhicules (valeur nette)`, euros(x.immobilisations), '€', '+'));
     }
-    lignes.push(ligne('Patrimoine', euros(total), '€', '='));
-    return explique(euros(total), '€', lignes, 'la-comptabilite', 'Patrimoine');
+    lignes.push(ligne('Patrimoine', euros(p.total), '€', '='));
+    lignes.push(ligne(`Prix prudent d'un stock = le plus bas entre le dernier cours et la meilleure demande d'achat de la ville, moins la taxe et ${pct(V.decoteLiquidite)} % de décote (${pct(V.decoteSansAcheteur)} % s'il n'y a aucun acheteur).`));
+    return explique(euros(p.total), '€', lignes, 'le-classement', 'Patrimoine');
   }
 
   resume(compteId) {
@@ -105,7 +115,7 @@ class VuesEntreprises {
     const ents = E.entreprisesDe(this.etat, compteId);
     return {
       fortune: this.fortune(joueur),
-      patrimoine: this.patrimoine(joueur, ents),
+      patrimoine: this.patrimoine(joueur),
       capitalDepart: euros(this.regles.parametres.argent.capitalDepartJoueur),
       parametres: {
         nombreMax: this.regles.parametres.entreprises.nombreMaxParJoueur,
@@ -540,6 +550,88 @@ class VuesEntreprises {
 
   notifications(compteId) {
     return this.app.stockage.notifications(compteId, 60).map((n) => ({ id: n.id, heure: this.heure(n.t).texte, type: n.type, texte: n.texte, lien: n.lien, lue: !!n.lue }));
+  }
+
+  // ------------------------------------------------------- Événements (P3)
+
+  /** Événements visibles des joueurs : en cours, rumeurs, derniers terminés. Jamais « vrai ou faux » d'une rumeur. */
+  evenementsPublics() {
+    const R = this.regles;
+    return evenements.publics(this.etat).slice(-20).reverse().map((e) => ({
+      id: e.id, type: e.type, nom: e.nom, statut: e.statut === 'programme' ? 'rumeur' : e.statut,
+      villes: e.villes.map((v) => R.villeParId[v].nom),
+      cause: e.statut === 'rumeur' || e.statut === 'programme' || e.statut === 'dementi' ? null : e.cause,
+      rumeur: e.rumeur, effets: e.statut === 'actif' || e.statut === 'termine' ? evenements.decrireEffets(R, e) : null,
+      debut: this.heure(e.debutT).texte, fin: this.heure(e.finT).texte, wiki: `evenements/${e.type}`,
+    }));
+  }
+
+  // ------------------------------------------------- Marché de l'occasion (P3)
+
+  /**
+   * Pour chaque bien ACHETÉ de vos entreprises : ce qu'en donne un acheteur PNJ (décote expliquée).
+   * Plus les offres des autres joueurs, que vous pouvez accepter avec une de vos entreprises.
+   */
+  occasion(compteId, t) {
+    const R = this.regles;
+    const P = R.parametres.revente;
+    const ents = E.entreprisesDe(this.etat, compteId);
+    const mesBiens = [];
+    for (const ent of ents) {
+      for (const id of ent.vehicules) {
+        const v = this.etat.vehicules[id];
+        if (v.mode !== 'achat') continue;
+        const o = cessions.offrePnj(this.etat, R, 'vehicule', v);
+        mesBiens.push({
+          entreprise: ent.id, nomEntreprise: ent.nom, genre: 'vehicule', id: v.id, nom: v.nom, ville: this.nomVille(v.ville || v.villeAttache),
+          prixPnj: explique(euros(o.prix), '€', [
+            ligne('Prix d\'achat', euros(v.valeurAchat), '€'),
+            ligne('Amortissements', euros(v.amorti), '€', '−'),
+            ligne('Valeur nette comptable', euros(o.vnc), '€', '='),
+            ligne(`Décote du garage (acheteur PNJ)`, pct(P.decoteVehiculePnj), '%', '−'),
+            ligne('Prix proposé', euros(o.prix), '€', '='),
+            ligne('Plus ou moins-value (prix − valeur nette) : entre au compte de résultat.', euros(o.prix - o.vnc), '€'),
+            ligne('Le véhicule doit être garé, vide, sans navette ni ordre ouvert.'),
+          ], 'revendre-ses-biens', `Revente — ${v.nom}`),
+        });
+      }
+      for (const id of ent.emplacements) {
+        const e = this.etat.emplacements[id];
+        if (e.mode !== 'achat') continue;
+        const o = cessions.offrePnj(this.etat, R, 'emplacement', e);
+        const s = e.site ? this.etat.sites[e.site] : null;
+        mesBiens.push({
+          entreprise: ent.id, nomEntreprise: ent.nom, genre: 'emplacement', id: e.id,
+          nom: `${R.immobilier.emplacements[e.taille].nom} n°${e.numero}${s ? ` (${s.nom})` : ''}`, ville: this.nomVille(e.ville),
+          prixPnj: explique(euros(o.prix), '€', [
+            ligne('Prix actuel de l\'emplacement', euros(o.terrain), '€'),
+            ligne('Décote de l\'acheteur PNJ', pct(o.decote), '%', '×'),
+            s ? ligne(`Bâtiment : valeur nette ${euros(o.batiment).toLocaleString('fr-FR')} € × ${pct(o.partBatiment)} % (le repreneur le transformera)`, euros(o.batiment * o.partBatiment), '€', '+') : null,
+            ligne('Prix proposé (payé par les habitants de la ville)', euros(o.prix), '€', '='),
+            ligne('Valeur nette au bilan', euros(o.vnc), '€'),
+            ligne('Plus ou moins-value', euros(o.prix - o.vnc), '€'),
+            s ? ligne('Le site doit être vide (stocks, ordres, navettes).') : null,
+          ], 'revendre-ses-biens', 'Revente d\'un emplacement'),
+        });
+      }
+    }
+    const offres = this.etat.cessions.offres.filter((o) => o.acheteur === null || o.acheteur === compteId || o.compteVendeur === compteId).map((o) => {
+      const vendeur = this.etat.agents[o.vendeur];
+      const bien = o.genre === 'vehicule' ? this.etat.vehicules[o.bien] : this.etat.emplacements[o.bien];
+      if (!vendeur || !bien) return null;
+      const s = o.genre === 'emplacement' && bien.site ? this.etat.sites[bien.site] : null;
+      return {
+        id: o.id, genre: o.genre, prix: euros(o.prix), vendeur: vendeur.nom, mienne: o.compteVendeur === compteId,
+        reservee: o.acheteur !== null, expire: this.heure(o.expireT).texte,
+        nom: o.genre === 'vehicule' ? `${R.vehiculeParId[bien.type].nom} (${bien.nom}, ${Math.round(bien.km).toLocaleString('fr-FR')} km)` : `${R.immobilier.emplacements[bien.taille].nom} n°${bien.numero}${s ? ` avec ${R.siteParId[s.type].nom.toLowerCase()}` : ''}`,
+        ville: this.nomVille(o.genre === 'vehicule' ? bien.ville || bien.villeAttache : bien.ville),
+      };
+    }).filter(Boolean);
+    return {
+      mesBiens, offres,
+      entreprises: ents.map((e) => ({ id: e.id, nom: e.nom, statut: e.statut, tresorerie: this.tresorerie(e) })),
+      regles: { dureeOffreJours: P.dureeOffreJours, offresMax: P.offresMaxParEntreprise },
+    };
   }
 }
 

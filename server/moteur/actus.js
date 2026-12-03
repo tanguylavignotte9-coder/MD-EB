@@ -15,8 +15,7 @@
  * (table actus, compactée) pour l'historique.
  */
 const aleatoire = require('../aleatoire');
-const E = require('./entreprises');
-const { valeurStocksPrudente } = require('./valorisation');
+const { patrimoine } = require('./valorisation');
 
 const euros0 = (c) => `${Math.round(c / 100).toLocaleString('fr-FR')} €`;
 
@@ -37,11 +36,7 @@ function remplir(texte, valeurs) {
 
 /** Patrimoine (prudent) d'un joueur : fortune + pour chaque entreprise trésorerie + stocks prudents + immobilisations nettes. */
 function patrimoineJoueur(etat, regles, joueur) {
-  let total = joueur.argent;
-  for (const ent of E.entreprisesDe(etat, joueur.compteId)) {
-    total += ent.argent + valeurStocksPrudente(etat, regles, ent).total + E.immobilisations(etat, ent).net;
-  }
-  return total;
+  return patrimoine(etat, regles, joueur).total;
 }
 
 /** Chronique quotidienne : mouvements de prix, paliers de patrimoine, fait divers, podium du lundi. */

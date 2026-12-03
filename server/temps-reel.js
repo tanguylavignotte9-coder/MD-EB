@@ -73,6 +73,11 @@ class TempsReel {
     }
   }
 
+  // Ferme les connexions d'un joueur (compte suspendu par l'administrateur).
+  deconnecter(compteId) {
+    for (const [ws, c] of this.clients) if (c.compte.id === compteId) ws.terminate();
+  }
+
   // Pseudos des joueurs connectés (sans doublon).
   connectes() {
     return [...new Set([...this.clients.values()].map((c) => c.compte.pseudo))].sort((a, b) => a.localeCompare(b, 'fr'));

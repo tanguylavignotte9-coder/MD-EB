@@ -70,4 +70,23 @@ function valeurStocksPrudente(etat, regles, ent) {
   return { total: Math.round(total), cout: Math.round(cout), lignes };
 }
 
-module.exports = { prixPrudent, valeurStocksPrudente };
+/**
+ * Patrimoine d'un joueur (classement, journal, tableau de bord) :
+ *   fortune personnelle + pour chaque entreprise (trésorerie + stocks au prix prudent
+ *   + immobilisations nettes). Une trésorerie négative (découvert) compte en moins.
+ */
+function patrimoine(etat, regles, joueur) {
+  const E = require('./entreprises');
+  const parEntreprise = [];
+  let total = joueur.argent;
+  for (const ent of E.entreprisesDe(etat, joueur.compteId)) {
+    const st = valeurStocksPrudente(etat, regles, ent);
+    const im = E.immobilisations(etat, ent).net;
+    const valeur = ent.argent + st.total + im;
+    total += valeur;
+    parEntreprise.push({ ent, tresorerie: ent.argent, stocks: st.total, stocksCout: st.cout, immobilisations: im, valeur });
+  }
+  return { total, fortune: joueur.argent, parEntreprise };
+}
+
+module.exports = { prixPrudent, valeurStocksPrudente, patrimoine };

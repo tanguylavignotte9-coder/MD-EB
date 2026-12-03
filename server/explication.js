@@ -9,6 +9,7 @@
  *     l = lignes de décomposition (texte + valeur facultative) ; une ligne sans v est un commentaire
  *     w = identifiant de la page du wiki qui explique cette valeur
  *     d = (facultatif) titre court de la valeur
+ *   Une ligne peut avoir son propre lien w (par exemple vers la fiche de l'événement en cours).
  *
  * Le composant d'infobulle du client sait afficher n'importe quel objet de ce format.
  */
@@ -21,11 +22,13 @@ function explique(v, u, lignes = [], wiki = null, titre = null) {
 }
 
 // Ligne de décomposition. op : '+', '−', '×', '=' (facultatif, purement visuel).
-function ligne(t, v = null, u = null, op = null) {
+// wiki (facultatif) : page du wiki propre à cette ligne (un événement en cours, la saison...).
+function ligne(t, v = null, u = null, op = null, wiki = null) {
   const l = { t };
   if (v !== null && v !== undefined) l.v = v;
   if (u) l.u = u;
   if (op) l.o = op;
+  if (wiki) l.w = wiki;
   return l;
 }
 

@@ -8,7 +8,8 @@
  *   JavaScript de la page) et SameSite=Strict (jamais envoyé depuis un autre site).
  *   En base, on ne garde que l'empreinte SHA-256 du jeton : une fuite de la base ne permet
  *   pas de se connecter.
- * - Le premier compte créé est administrateur.
+ * - Le premier compte créé est administrateur. Il peut en nommer d'autres (écran d'administration).
+ * - Un compte suspendu par l'administrateur ne peut plus se connecter ; ses sessions sont fermées.
  */
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
@@ -68,7 +69,26 @@ class Comptes {
       await hacher(motDePasse, '00'.repeat(16));
       return null;
     }
-    return (await verifier(motDePasse, c.hash, c.sel)) ? { id: c.id, pseudo: c.pseudo, admin: c.admin } : null;
+    if (!(await verifier(motDePasse, c.hash, c.sel))) return null;
+    if (c.suspendu) {
+      const e = new Error('Ce compte est suspendu. Contactez l\'administrateur de la partie.');
+      e.statut = 403;
+      throw e;
+    }
+    return { id: c.id, pseudo: c.pseudo, admin: c.admin };
+  }
+
+  /**
+   * L'administrateur réinitialise le mot de passe d'un joueur qui l'a oublié : un mot de passe
+   * provisoire est tiré au hasard, affiché UNE fois à l'administrateur (qui le transmet), et les
+   * sessions du joueur sont fermées.
+   */
+  async reinitialiserMotDePasse(compteId) {
+    const provisoire = crypto.randomBytes(9).toString('base64url');
+    const { hash, sel } = await hacher(provisoire);
+    this.stockage.modifierCompte(compteId, { hash, sel });
+    this.stockage.supprimerSessionsDe(compteId);
+    return provisoire;
   }
 
   ouvrirSession(compteId, t) {
@@ -90,7 +110,9 @@ class Comptes {
     }
     // On ne réécrit l'expiration qu'une fois par heure au plus (économie d'écritures).
     if (s.expire_le - t < this.dureeMs - 3600000) this.stockage.prolongerSession(h, t + this.dureeMs);
-    return this.stockage.compteParId(s.compte_id);
+    const compte = this.stockage.compteParId(s.compte_id);
+    if (!compte || compte.suspendu) return null;
+    return compte;
   }
 
   fermerSession(jeton) {

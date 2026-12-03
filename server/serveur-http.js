@@ -163,11 +163,18 @@ function creerServeurHttp(app) {
     return `mdeb_session=${jeton}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
   };
 
+  // Toutes les routes /api/admin/... : le droit est vérifié à chaque requête, en base
+  // (un administrateur destitué perd ses droits immédiatement).
+  const exigerAdmin = (compte) => {
+    if (!compte.admin) throw new ErreurHttp(403, 'Réservé à l\'administrateur.');
+  };
+  const champ = (corps, nom) => (Object.prototype.hasOwnProperty.call(corps, nom) ? corps[nom] : undefined);
+
   // Table des routes : [méthode, motif, connexion requise ?, fonction]
   const routes = [
     ['GET', /^\/api\/etat$/, false, ({ compte, t }) => ({
       horloge: app.indicateurs.horloge(t),
-      compte: compte ? { pseudo: compte.pseudo, admin: !!compte.admin } : null,
+      compte: compte ? { pseudo: compte.pseudo, admin: !!compte.admin, id: compte.id } : null,
       villes: R.villes.map((v) => ({ id: v.id, nom: v.nom })),
       villeDepartDefaut: R.parametres.joueurs.villeDepartDefaut,
       premierCompte: app.stockage.nbComptes() === 0,
@@ -265,6 +272,59 @@ function creerServeurHttp(app) {
     }],
     ['GET', /^\/api\/wiki\/recherche$/, false, ({ url }) => app.wiki.rechercher(String(url.searchParams.get('q') || '').slice(0, 100))],
 
+    // ---------------------------------------------------------------- P3 : social
+    ['GET', /^\/api\/classement$/, true, ({ compte }) => app.social.classement(compte.id)],
+    ['GET', /^\/api\/annuaire$/, true, ({ t }) => app.social.annuaire(t)],
+    ['GET', /^\/api\/profil\/(e:\d{1,9})$/, true, ({ m, t }) => {
+      const p = app.social.profil(m[1], t);
+      if (!p) throw new ErreurHttp(404, 'Entreprise introuvable (fermée ?).');
+      return p;
+    }],
+    ['GET', /^\/api\/actus$/, true, ({ url }) => {
+      const avant = url.searchParams.get('avant');
+      const avantId = avant && /^\d{1,12}$/.test(avant) ? Number(avant) : null;
+      return { actus: app.stockage.actus(30, avantId), evenements: app.vues.evenementsPublics() };
+    }],
+    ['GET', /^\/api\/messages$/, true, ({ compte }) => app.social.messagerie(compte.id)],
+    ['GET', /^\/api\/messages\/([^/]{1,40})$/, true, ({ m, compte }) => {
+      const c = app.social.conversation(compte.id, decodeURIComponent(m[1]));
+      if (!c) throw new ErreurHttp(404, 'Joueur inconnu.');
+      return c;
+    }],
+    ['POST', /^\/api\/messages$/, true, ({ corps, compte, t }) => ({ ok: true, ...app.social.envoyer(compte, champ(corps, 'vers') ?? null, champ(corps, 'texte'), t) })],
+    ['GET', /^\/api\/occasion$/, true, ({ compte, t }) => app.vues.occasion(compte.id, t)],
+
+    // -------------------------------------------------------- P3 : administration
+    ['GET', /^\/api\/admin\/sante$/, true, ({ compte, t }) => { exigerAdmin(compte); return app.administration.sante(t); }],
+    ['GET', /^\/api\/admin\/reglages$/, true, ({ compte }) => { exigerAdmin(compte); return app.administration.reglages(); }],
+    ['POST', /^\/api\/admin\/reglages$/, true, ({ corps, compte, t }) => {
+      exigerAdmin(compte);
+      return { ok: true, ...app.administration.modifierReglage(compte, champ(corps, 'chemin'), champ(corps, 'valeur') ?? null, champ(corps, 'motif'), t) };
+    }],
+    ['GET', /^\/api\/admin\/evenements$/, true, ({ compte }) => { exigerAdmin(compte); return app.administration.evenements(); }],
+    ['POST', /^\/api\/admin\/evenements$/, true, ({ corps, compte, t }) => { exigerAdmin(compte); return { ok: true, ...app.administration.declencherEvenement(compte, corps, t) }; }],
+    ['POST', /^\/api\/admin\/evenements\/annuler$/, true, ({ corps, compte, t }) => { exigerAdmin(compte); return { ok: true, ...app.administration.annulerEvenement(compte, champ(corps, 'id'), t) }; }],
+    ['GET', /^\/api\/admin\/comptes$/, true, ({ compte }) => { exigerAdmin(compte); return app.administration.comptes(); }],
+    ['POST', /^\/api\/admin\/comptes\/(\d{1,9})$/, true, ({ m, corps, compte }) => {
+      exigerAdmin(compte);
+      const champs = {};
+      for (const c of ['suspendu', 'admin']) if (champ(corps, c) !== undefined) champs[c] = corps[c];
+      return { ok: true, ...app.administration.modifierCompte(compte, Number(m[1]), champs) };
+    }],
+    ['POST', /^\/api\/admin\/comptes\/(\d{1,9})\/mot-de-passe$/, true, async ({ m, compte }) => {
+      exigerAdmin(compte);
+      return { ok: true, ...(await app.administration.reinitialiserMotDePasse(compte, Number(m[1]))) };
+    }],
+    ['GET', /^\/api\/admin\/sauvegardes$/, true, ({ compte }) => { exigerAdmin(compte); return app.administration.sauvegardes(); }],
+    ['GET', /^\/api\/admin\/sauvegardes\/fichier$/, true, ({ url, compte }) => {
+      exigerAdmin(compte);
+      const nom = String(url.searchParams.get('nom') || '');
+      return { __fichier: app.administration.fichierSauvegarde(nom), __nom: nom };
+    }],
+    ['POST', /^\/api\/admin\/sauvegardes\/restaurer$/, true, ({ corps, compte }) => { exigerAdmin(compte); return { ok: true, ...app.administration.restaurer(compte, champ(corps, 'nom')) }; }],
+    ['POST', /^\/api\/admin\/reinitialiser$/, true, ({ corps, compte, t }) => { exigerAdmin(compte); return { ok: true, ...app.administration.reinitialiser(compte, champ(corps, 'confirmation'), t) }; }],
+    ['POST', /^\/api\/admin\/annonce$/, true, ({ corps, compte, t }) => { exigerAdmin(compte); return { ok: true, ...app.administration.annonce(compte, champ(corps, 'titre'), champ(corps, 'texte'), t) }; }],
+
     ['POST', /^\/api\/admin\/sauvegarde$/, true, ({ compte }) => {
       if (!compte.admin) throw new ErreurHttp(403, 'Réservé à l\'administrateur.');
       const chemin = app.sauvegarderMaintenant('manuelle');
@@ -320,6 +380,16 @@ function creerServeurHttp(app) {
     const compte = compteDe(req);
     if (connexionRequise && !compte) throw new ErreurHttp(401, 'Connexion requise.');
     const resultat = await fn({ req, res, url, ip, t, corps, compte, m: motif.exec(url.pathname) });
+    if (resultat && resultat.__fichier) {
+      // Téléchargement d'une sauvegarde (le chemin a été vérifié par l'administration).
+      const info = fs.statSync(resultat.__fichier);
+      res.writeHead(200, {
+        ...ENTETES_SECURITE, 'Content-Type': 'application/octet-stream', 'Content-Length': info.size,
+        'Content-Disposition': `attachment; filename="${resultat.__nom}"`, 'Cache-Control': 'no-store',
+      });
+      fs.createReadStream(resultat.__fichier).pipe(res);
+      return;
+    }
     envoyerJson(res, 200, resultat);
   }
 

@@ -15,6 +15,7 @@ const { coutUnitaire } = require('./moteur/producteurs');
 const population = require('./moteur/population');
 const E = require('./moteur/entreprises');
 const lieux = require('./moteur/lieux');
+const effets = require('./moteur/effets');
 
 const H24 = 86400000;
 const pct = (x) => Math.round(x * 1000) / 10;
@@ -42,7 +43,10 @@ class Indicateurs {
     if (a.type === 'population') return `Habitants de ${this.regles.villeParId[a.ville].nom}`;
     if (a.type === 'pnj') return `${this.regles.producteurParId[id].nom} (PNJ)`;
     if (a.type === 'joueur') return a.compteId === compteIdLecteur ? 'Vous' : a.pseudo;
-    if (a.type === 'entreprise') return a.compteId === compteIdLecteur ? `${a.nom} (vous)` : a.nom;
+    if (a.type === 'entreprise') {
+      if (a.concurrent) return `${a.nom} (PNJ)`;
+      return a.compteId === compteIdLecteur ? `${a.nom} (vous)` : a.nom;
+    }
     return id;
   }
 
@@ -114,8 +118,34 @@ class Indicateurs {
       const pop = this.etat.agents[`pop:${ville}`];
       lignes.push(ligne('Prix maximum accepté par les habitants (part essentielle)', euros(conso.valeurPercue * pop.pouvoirAchat * conso.tranches[0].prix), u));
     }
+    lignes.push(...this.conjoncture(ville, produit, t));
     lignes.push(ligne("Le prix affiché est celui du dernier échange : il résulte de la rencontre d'un acheteur et d'un vendeur."));
     return explique(marche.dernierPrix === null ? null : euros(marche.dernierPrix), u, lignes, 'origine-des-prix', titre);
+  }
+
+  /**
+   * Ce qui pèse sur ce marché en ce moment : saison et événements en cours (demande des habitants,
+   * production, coût du producteur local, cours mondial, transport). Une ligne par cause, avec
+   * le lien vers sa fiche du wiki.
+   */
+  conjoncture(ville, produit, t) {
+    const R = this.regles;
+    const etat = this.etat;
+    const causes = [];
+    const ajouter = (genre, cle, quoi) => {
+      for (const c of effets.explication(R, etat, t, genre, ville, cle)) causes.push(ligne(`${c.texte} : ${quoi}`, arrondi(c.facteur, 2), '', '×', c.wiki));
+    };
+    if (R.ressourceParId[produit].consommation) ajouter('demande', produit, 'demande des habitants');
+    ajouter('production', produit, 'production locale');
+    const def = R.producteursParVille[ville].find((p) => p.produit === produit);
+    if (def) {
+      const rec = R.recetteParId[def.recette];
+      ajouter('cout', rec.id, `coût de revient (${rec.nom.toLowerCase()})`);
+      if (rec.indiceCours) ajouter('cours', rec.indiceCours, `cours mondial (${rec.indiceCours})`);
+      if (rec.transport) ajouter('transport', null, 'acheminement');
+    }
+    if (!causes.length) return [];
+    return [ligne('En ce moment :'), ...causes];
   }
 
   variation24h(ville, produit, t) {
@@ -140,7 +170,7 @@ class Indicateurs {
     const rec = R.recetteParId[def.recette];
     const u = this.uniteProduit(def.produit);
     const sym = R.ressourceParId[def.produit].symbole;
-    const c = coutUnitaire(R, a, def, this.etat);
+    const c = coutUnitaire(R, a, def, this.etat, this.app.simulation.effets);
     const P = R.parametres.producteurs;
     const lignesCout = c.postes.map((p) => {
       if (p.intrant) {
@@ -386,8 +416,8 @@ class Indicateurs {
       categorie: cat, nom: def.nom, type: def.type,
       montant: explique(euros(jour[cat] || 0), '€', [ligne(def.description)], 'argent-sources-puits', def.nom),
     }));
-    const parType = { population: 0, pnj: 0, joueur: 0, entreprise: 0 };
-    for (const a of Object.values(this.etat.agents)) parType[a.type] += a.argent;
+    const parType = { population: 0, pnj: 0, joueur: 0, entreprise: 0, concurrent: 0 };
+    for (const a of Object.values(this.etat.agents)) parType[a.concurrent ? 'concurrent' : a.type] += a.argent;
     return {
       masse: explique(euros(masse), '€', lignesTot, 'argent-sources-puits', 'Masse monétaire'),
       repartition: explique(euros(masse), '€', [
@@ -395,6 +425,7 @@ class Indicateurs {
         ligne('Entreprises PNJ', euros(parType.pnj), '€'),
         ligne('Joueurs (fortunes personnelles)', euros(parType.joueur), '€'),
         ligne('Entreprises des joueurs (trésoreries, découverts compris)', euros(parType.entreprise), '€'),
+        ligne('Entreprises PNJ concurrentes', euros(parType.concurrent), '€'),
       ], 'argent-sources-puits', 'Qui détient l\'argent ?'),
       aujourdhui: detail(f.duJour),
       hier: detail(f.hier),
