@@ -6,7 +6,8 @@
  *   - les pages rédigées à la main : fichiers Markdown de docs/wiki/ (le nom du fichier
  *     donne l'identifiant de la page, le premier titre « # » donne son titre) ;
  *   - les pages générées automatiquement depuis les fichiers de règles : une fiche par ville,
- *     par produit, par recette, par type de site et par véhicule, plus la liste des paramètres. Elles sont donc toujours à jour.
+ *     par produit, par recette, par type de site, par véhicule et par type d'événement, les
+ *     saisons, plus la liste des paramètres. Elles sont donc toujours à jour.
  *
  * Toutes les pages sont chargées une fois au démarrage, en mémoire. Aucune requête ne peut
  * lire un fichier du disque : on ne sert que ce qui est dans cette liste.
@@ -16,6 +17,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { versHtml } = require('./markdown');
+const { decrireEffets, villesPossibles } = require('./moteur/evenements');
 
 const DOSSIER_WIKI = path.join(__dirname, '..', 'docs', 'wiki');
 
@@ -201,7 +203,7 @@ function pagesVehicules(r) {
 
 function pageParametres(r) {
   const P = r.parametres;
-  const md = ['# Les paramètres de l\'économie', '', 'Ces valeurs viennent du fichier `regles/parametres.json`. L\'administrateur du serveur peut les modifier (serveur arrêté).', '',
+  const md = ['# Les paramètres de l\'économie', '', 'Ces valeurs viennent du fichier `regles/parametres.json`. L\'administrateur peut en modifier certaines en direct (écran Administration, voir [Administrer le monde](wiki:administrer-le-monde)) ; les autres se changent serveur arrêté.', '',
     '## Le temps', '', `- Fuseau : ${P.temps.fuseau}`, `- Pas de simulation : ${P.temps.pasMinutes} minutes`, `- Rattrapage maximal après une coupure : ${P.temps.rattrapageMaxJours} jours`, '',
     '## L\'argent', '',
     `- Capital de départ d'un joueur : ${eur(P.argent.capitalDepartJoueur)}`,
@@ -233,8 +235,114 @@ function pageParametres(r) {
     `- Pause de ${nb(P.transport.pauseH * 60)} min toutes les ${nb(P.transport.conduiteAvantPauseH, 1)} h de conduite`,
     `- Au plus ${P.transport.conduiteMaxJourH} h de conduite par jour, puis ${P.transport.reposH} h de repos`,
     `- Surconsommation d'un véhicule usé : jusqu'à ${nb(P.transport.penaliteUsureConso * 100)} %`, '',
-    'Voir aussi : [L\'argent : sources et puits](wiki:argent-sources-puits).'];
+    'Voir aussi : [L\'argent : sources et puits](wiki:argent-sources-puits).', '',
+    // Référence complète, générée : TOUTES les valeurs de regles/parametres.json, section par
+    // section, avec leur commentaire. Aucune limite du jeu ne peut donc rester invisible.
+    '## Toutes les valeurs (référence)', '',
+    'Les montants sont en centimes, les parts en fraction (0,3 = 30 %), les durées dans l\'unité indiquée par le nom (H = heures, Jours = jours).'];
+  for (const [section, valeurs] of Object.entries(P)) {
+    if (!valeurs || typeof valeurs !== 'object') continue;
+    md.push('', `### ${section}`, '');
+    if (valeurs._commentaire) md.push(valeurs._commentaire, '');
+    md.push('| Paramètre | Valeur |', '|---|---|');
+    for (const [cle, v] of Object.entries(valeurs)) {
+      if (cle.startsWith('_')) continue;
+      const texte = Array.isArray(v) ? v.join(' ; ') : typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v);
+      md.push(`| ${cle} | ${texte.replace(/\|/g, '/')} |`);
+    }
+  }
   return { id: 'parametres', titre: 'Les paramètres de l\'économie', categorie: 'Index', md: md.join('\n') };
+}
+
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const pc = (f) => `${f >= 1 ? '+' : '−'}${nb(Math.abs(f - 1) * 100)} %`;
+
+// Une fiche par type d'événement (regles/evenements.json) + l'index.
+function pagesEvenements(r) {
+  const P = r.parametres.evenements;
+  const pages = [];
+  const index = ['# Le catalogue des événements', '', `Tous les événements qui peuvent survenir dans le monde (voir [Les événements](wiki:les-evenements)). Probabilités multipliées par la fréquence réglée par l'administrateur (actuellement × ${nb(P.frequence, 2)}).`, '',
+    '| Événement | Où | Durée | Probabilité par jour | Effets |', '|---|---|---|---|---|'];
+  for (const e of r.evenements) {
+    const villes = villesPossibles(r, e);
+    const ou = e.portee === 'monde' ? 'toute la France' : 'une ville';
+    const effets = decrireEffets(r, e).replace(/^Effets : /, '').replace(/\.$/, '');
+    index.push(`| [${e.nom}](wiki:evenements/${e.id}) | ${ou} | ${e.dureeH[0]} à ${e.dureeH[1]} h | ${nb(e.probaJour * P.frequence * 100, 1)} % | ${effets} |`);
+    const md = [`# ${e.nom}`, '', '## Les causes possibles', '', ...e.causes.map((c) => `- ${c.replace(/\{ville\}/g, 'la ville')}`), '',
+      '## Où et quand', '',
+      `- **Portée** : ${e.portee === 'monde' ? 'toute la France' : `une seule ville, tirée au sort parmi : ${villes.map((v) => `[${v.nom}](wiki:villes/${v.id})`).join(', ')}`}`,
+      `- **Durée** : de ${e.dureeH[0]} à ${e.dureeH[1]} heures`,
+      `- **Saison** : ${e.mois ? e.mois.map((m) => MOIS[m - 1]).join(', ') : 'toute l\'année'}`,
+      `- **Probabilité** : ${nb(e.probaJour * 100, 1)} % par jour (× ${nb(P.frequence, 2)}, la fréquence réglée par l'administrateur au démarrage du serveur), jamais pendant les ${P.joursCalmeDebut} premiers jours d'un monde neuf, au plus ${P.maxSimultanes} événements à la fois`,
+      '', '## Les effets chiffrés', ''];
+    for (const x of e.effets) {
+      if (x.type === 'production') md.push(`- **Production** de [${r.ressourceParId[x.produit].nom.toLowerCase()}](wiki:ressources/${x.produit}) ${pc(x.facteur)} : les producteurs (PNJ et joueurs) de la zone produisent moins (ou plus) par heure.`);
+      else if (x.type === 'cout') md.push(`- **Coût de revient** (recette [${r.recetteParId[x.recette].nom.toLowerCase()}](wiki:recettes/${x.recette})) ${pc(x.facteur)} pour les producteurs PNJ (salaires et achats hors simulation) : leurs prix suivent.`);
+      else if (x.type === 'cours') md.push(`- **Cours mondial** « ${x.cours} » ${pc(x.facteur)} : tout ce qui en dépend (importations, raffinage) devient plus cher (ou moins cher).`);
+      else if (x.type === 'demande') md.push(`- **Demande des habitants** en [${r.ressourceParId[x.produit].nom.toLowerCase()}](wiki:ressources/${x.produit}) ${pc(x.facteur)}.`);
+      else if (x.type === 'transport') md.push(`- **Tarifs du transport** ${pc(x.facteur)} : offres de fret mieux payées, acheminements des PNJ plus chers.`);
+      else if (x.type === 'concurrent') md.push('- **Un concurrent PNJ s\'installe** dans la ville, si un emplacement et un marché lui conviennent (voir [Les concurrents](wiki:les-concurrents)).');
+    }
+    md.push('', 'Les effets s\'appliquent dès le début de l\'événement et cessent à sa fin ; les prix, eux, réagissent avec un peu de retard (les stocks amortissent le choc). Toute infobulle de prix touchée par un événement le mentionne.');
+    if (e.rumeur) {
+      md.push('', '## La rumeur', '',
+        `- **${nb(e.rumeur.probabilite * 100)} %** des fois, l'événement est précédé d'une rumeur dans le journal, **${e.rumeur.avanceH[0]} à ${e.rumeur.avanceH[1]} heures** à l'avance : « ${e.rumeur.texte.replace(/\{ville\}/g, 'la ville')} »`,
+        e.rumeur.fiabilite >= 1 ? '- **Fiabilité : 100 %** : cette rumeur dit toujours vrai.'
+          : `- **Fiabilité : ${nb(e.rumeur.fiabilite * 100)} %**. Une fois sur ${nb(1 / (1 - e.rumeur.fiabilite), 1)} environ, la rumeur est démentie et rien ne se passe.`,
+        '', 'C\'est le terrain de jeu du spéculateur : acheter sur la rumeur, avant que les prix ne bougent, et revendre pendant la crise. Voir [La spéculation](wiki:la-speculation).');
+    } else {
+      md.push('', '## La rumeur', '', 'Aucune : cet événement arrive sans prévenir.');
+    }
+    pages.push({ id: `evenements/${e.id}`, titre: e.nom, categorie: 'Événements', md: md.join('\n') });
+  }
+  pages.push({ id: 'evenements', titre: 'Le catalogue des événements', categorie: 'Index', md: index.join('\n') });
+  return pages;
+}
+
+// Les saisons (regles/saisons.json).
+function pageSaisons(r) {
+  const S = r.saisons;
+  const ligneMois = (nom, f) => `| ${nom} | ${f.map((x) => (x === 1 ? '·' : pc(x))).join(' | ')} |`;
+  const entete = `| | ${MOIS.map((m) => m.slice(0, 4)).join(' | ')} |`;
+  const sep = `|---|${MOIS.map(() => '---').join('|')}|`;
+  const md = ['# Les saisons', '',
+    'Le monde suit le calendrier réel (heure de Paris). Certaines choses changent avec les mois, toujours de la même façon d\'une année à l\'autre : c\'est prévisible, donc exploitable. Les valeurs sont interpolées jour par jour (pas de saut brutal au 1er du mois). « · » = pas d\'effet.', '',
+    '## Coût de production des producteurs PNJ', '',
+    'Il multiplie le coût de revient des producteurs PNJ (salaires et achats hors simulation) ; leurs prix suivent. Les céréales coûtent moins cher juste après la moisson (juillet-août) et de plus en plus cher jusqu\'au printemps, quand les silos se vident ; le bois est plus difficile à exploiter l\'hiver.', '',
+    entete, sep, ...Object.entries(S.cout).map(([rec, f]) => ligneMois(`[${r.recetteParId[rec].nom}](wiki:recettes/${rec})`, f)), '',
+    '## Demande des habitants', '',
+    'Elle multiplie la consommation : plus de carburant l\'hiver (chauffage au fioul) et pendant les vacances d\'été, soldes de meubles en janvier, un peu moins de pain en août.', '',
+    entete, sep, ...Object.entries(S.demande).map(([p, f]) => ligneMois(`[${r.ressourceParId[p].nom}](wiki:ressources/${p})`, f)), '',
+    '## Comment en profiter ?', '',
+    '- Le **spéculateur** patient achète les céréales après la moisson et les revend au printemps (en payant le stockage entre les deux).',
+    '- Le **producteur** ajuste ses effectifs et ses stocks à la saison qui vient.',
+    '- Les infobulles de prix indiquent la part de la saison dans le prix du moment.', '',
+    'Voir aussi : [Les événements](wiki:les-evenements), [La spéculation](wiki:la-speculation).'];
+  return { id: 'les-saisons', titre: 'Les saisons', categorie: 'Le monde vivant', md: md.join('\n') };
+}
+
+// Pages rédigées rangées ailleurs que dans « Guide ».
+const CATEGORIES_GUIDE = {
+  'les-evenements': 'Le monde vivant', 'les-concurrents': 'Le monde vivant', 'la-speculation': 'Le monde vivant',
+  'la-faillite': 'Le monde vivant', 'revendre-ses-biens': 'Le monde vivant', 'le-classement': 'Le monde vivant',
+  'la-messagerie': 'Le monde vivant', nouveautes: 'Le monde vivant', 'administrer-le-monde': 'Administration',
+};
+
+/*
+ * Dans les pages rédigées, {{chemin}} est remplacé par la valeur du paramètre (regles/parametres.json,
+ * réglages de l'administrateur compris) : les chiffres du wiki ne peuvent pas être faux.
+ *   {{faillite.heuresAvantLiquidation}} → 120   {{pct:revente.decoteVehiculePnj}} → 30 %
+ *   {{eur:entreprises.capitalMinimum}} → 1 000,00 €
+ * Un chemin inconnu arrête le démarrage (et fait échouer les tests) : pas de faute silencieuse.
+ */
+function remplacerParametres(md, parametres, fichier) {
+  return md.replace(/\{\{(?:(pct|eur):)?([a-zA-Z0-9_.]+)\}\}/g, (tout, format, chemin) => {
+    const v = chemin.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), parametres);
+    if (typeof v !== 'number') throw new Error(`Wiki ${fichier} : paramètre inconnu {{${chemin}}}`);
+    if (format === 'pct') return `${nb(v * 100, 1)} %`;
+    if (format === 'eur') return eur(v);
+    return nb(v, 2);
+  });
 }
 
 class Wiki {
@@ -243,11 +351,12 @@ class Wiki {
     for (const nom of fs.readdirSync(dossier).filter((f) => f.endsWith('.md')).sort()) {
       const id = nom.slice(0, -3);
       if (!/^[a-z0-9-]+$/.test(id)) continue;
-      const md = fs.readFileSync(path.join(dossier, nom), 'utf8');
+      const md = remplacerParametres(fs.readFileSync(path.join(dossier, nom), 'utf8'), regles.parametres, nom);
       const titre = (/^#\s+(.+)$/m.exec(md) || [null, id])[1].trim();
-      this.ajouter({ id, titre, categorie: 'Guide', md });
+      this.ajouter({ id, titre, categorie: CATEGORIES_GUIDE[id] || 'Guide', md });
     }
-    for (const p of [...pagesVilles(regles), ...pagesRessources(regles), ...pagesRecettes(regles), ...pagesSites(regles), ...pagesVehicules(regles), pageParametres(regles)]) this.ajouter(p);
+    for (const p of [...pagesVilles(regles), ...pagesRessources(regles), ...pagesRecettes(regles), ...pagesSites(regles), ...pagesVehicules(regles),
+      ...pagesEvenements(regles), pageSaisons(regles), pageParametres(regles)]) this.ajouter(p);
   }
 
   ajouter(p) {
@@ -257,7 +366,8 @@ class Wiki {
   }
 
   index() {
-    const ordreGuide = ['bienvenue', 'ma-premiere-semaine', 'lire-une-infobulle', 'le-temps', 'marches-et-carnet', 'origine-des-prix', 'la-population', 'argent-sources-puits', 'patrimoine-et-compte',
+    const ordreGuide = ['nouveautes', 'bienvenue', 'ma-premiere-semaine', 'lire-une-infobulle', 'le-temps', 'marches-et-carnet', 'origine-des-prix', 'la-population', 'argent-sources-puits', 'patrimoine-et-compte',
+      'les-evenements', 'les-saisons', 'les-concurrents', 'la-speculation', 'revendre-ses-biens', 'la-faillite', 'le-classement', 'la-messagerie',
       'fonder-une-entreprise', 'l-immobilier', 'produire', 'les-employes', 'le-transport', 'la-bourse-de-fret', 'la-comptabilite', 'automatiser'];
     const liste = [...this.pages.values()].map((p) => ({ id: p.id, titre: p.titre, categorie: p.categorie }));
     const rang = (p) => (ordreGuide.includes(p.id) ? ordreGuide.indexOf(p.id) : 100);

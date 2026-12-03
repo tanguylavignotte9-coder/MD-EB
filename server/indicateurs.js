@@ -351,7 +351,7 @@ class Indicateurs {
         entreprises: ents.map((ent) => ({
           id: ent.id, nom: ent.nom, statut: ent.statut,
           tresorerie: this.app.vues.tresorerie(ent),
-          quota: (() => { const q = ordres.quotaAchat(this.etat, R, ent, ville, produit); return { reste: Math.max(0, Math.floor(q.reste)), quota: Math.floor(q.quota) }; })(),
+          quota: (() => { const q = ordres.quotaAchat(this.etat, R, ent, ville, produit); return { reste: Math.max(0, Math.floor(q.reste)), quota: Math.floor(q.quota), part: Math.round(R.parametres.entreprises.antiAccaparementPartDemande * 100), plancher: R.parametres.entreprises.antiAccaparementPlancher }; })(),
           lieux: [...ent.sites.map((sid) => this.etat.sites[sid]), ...ent.vehicules.map((vid) => this.etat.vehicules[vid])]
             .filter((l) => l.ville === ville && (lieux.estVehicule(l) ? l.statut === 'parque' : l.statut === 'actif') && lieux.accepte(R, l, produit))
             .map((l) => ({ id: l.id, nom: l.nom, vehicule: lieux.estVehicule(l), disponible: Math.floor(lieux.disponible(l, produit) + 1e-9), placeLibre: Math.floor(lieux.quantiteQuiTient(R, l, produit)) })),

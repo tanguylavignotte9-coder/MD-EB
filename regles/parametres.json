@@ -151,7 +151,7 @@
   },
 
   "valorisation": {
-    "_commentaire": "Valeur prudente des stocks dans le patrimoine et le classement (le bilan comptable, lui, reste au coût d'achat) : quantité × le plus bas entre le dernier cours et la meilleure demande d'achat de la ville, moins la taxe sur les transactions et une décote de liquidité. Sans aucun acheteur sur le marché : dernier cours moins decoteSansAcheteur.",
+    "_commentaire": "Valeur prudente des stocks dans le patrimoine et le classement (le bilan comptable, lui, reste au coût d'achat) : quantité × le plus bas entre le dernier cours et la meilleure demande d'achat de la ville, moins la taxe sur les transactions et une décote de liquidité. Pour un produit que consomment les habitants (pain, carburant, meubles), sans offre d'achat affichée : les habitants sont des acheteurs permanents, donc dernier cours moins la taxe et la décote de liquidité. Sans aucun acheteur sur le marché : dernier cours moins decoteSansAcheteur.",
     "decoteLiquidite": 0.05,
     "decoteSansAcheteur": 0.2
   },

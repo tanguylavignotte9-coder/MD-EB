@@ -158,7 +158,7 @@ export async function vueMarches(conteneur, params, { contexte }) {
         : !choixLieux().length ? h('p', { class: 'vide-texte' }, `Aucun de vos sites ou véhicules à ${d.nomVille} ne peut recevoir ce produit. `, h('a', { href: `#/entreprises` }, 'Immobilier →')) : null,
       moi.entreprises.map((ent) => h('div', { class: 'chiffres' },
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, `Trésorerie — ${ent.nom}`), val(ent.tresorerie)),
-        h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, "Encore achetable aujourd'hui"), val({ v: ent.quota.reste, u: d.symbole, d: 'Règle anti-accaparement', w: 'automatiser', l: [{ t: `Vos entreprises achètent ensemble au plus ${formater(ent.quota.quota)} ${d.symbole} par jour sur ce marché (30 % de la demande des habitants).`, v: ent.quota.quota, u: d.symbole }, { t: "Reste pour aujourd'hui", v: ent.quota.reste, u: d.symbole, o: '=' }] })))),
+        h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, "Encore achetable aujourd'hui"), val({ v: ent.quota.reste, u: d.symbole, d: 'Règle anti-accaparement', w: 'la-speculation', l: [{ t: `Vos entreprises achètent ensemble au plus ${formater(ent.quota.quota)} ${d.symbole} par jour sur ce marché (${ent.quota.part} % de la demande quotidienne des habitants, au moins ${ent.quota.plancher} ${d.symbole}).`, v: ent.quota.quota, u: d.symbole }, { t: "Reste pour aujourd'hui", v: ent.quota.reste, u: d.symbole, o: '=' }] })))),
     ] : null);
 
     vider(zoneMesOrdres, h('h2', {}, 'Mes ordres sur ce marché'), tableauOrdres(moi ? moi.ordres : [], rafraichir, false, true));
