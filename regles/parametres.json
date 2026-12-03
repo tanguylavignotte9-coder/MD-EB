@@ -116,9 +116,10 @@
   },
 
   "concurrents": {
-    "_commentaire": "Entreprises PNJ concurrentes. Une fois par jour (heureExamen), des investisseurs locaux regardent où la marge est bonne : marge estimée = (prix du produit − intrants au prix du marché − salaires, énergie et loyer d'un site du même type) ÷ prix. Si elle dépasse margeMin, ils fondent une entreprise (capital apporté par les habitants de la ville, au plus partEpargneMax de leur épargne), louent un emplacement (seulement s'il en reste au moins emplacementsLibresMin autres pour les joueurs), aménagent un site et le font tourner avec au plus partEffectifMax de l'effectif maximum. Ils suivent exactement les règles des joueurs (achats sur le marché, plafond anti-accaparement, salaires, loyers, comptabilité, cessation). Après joursAvantBilan jours, ils se retirent si leurs pertes des 14 derniers jours dépassent seuilRetrait × capital. Au plus max entreprises PNJ dans le monde, maxParVille par ville, et une nouvelle au plus tous les joursEntreCreations jours.",
+    "_commentaire": "Entreprises PNJ concurrentes. Une fois par jour (heureExamen), des investisseurs locaux regardent où la marge est bonne : marge estimée = (prix du produit − intrants au prix du marché − salaires, énergie et loyer d'un site du même type) ÷ prix. Si elle dépasse margeMin, ils fondent une entreprise (capital apporté par les habitants de la ville, au plus partEpargneMax de leur épargne), louent un emplacement (seulement s'il en reste au moins emplacementsLibresMin autres pour les joueurs), aménagent un site et le font tourner avec au plus partEffectifMax de l'effectif maximum. Ils suivent exactement les règles des joueurs (achats sur le marché, plafond anti-accaparement, salaires, loyers, comptabilité, cessation). Après joursAvantBilan jours, ils se retirent si leurs pertes des 14 derniers jours dépassent seuilRetrait × capital. Au plus max entreprises PNJ dans le monde, maxParVille par ville, maxParType du même type de site, et une nouvelle au plus tous les joursEntreCreations jours.",
     "max": 6,
     "maxParVille": 1,
+    "maxParType": 2,
     "heureExamen": 10,
     "typesSites": ["boulangerie", "moulin", "menuiserie", "scierie"],
     "margeMin": 0.15,

@@ -108,13 +108,19 @@ function meilleurProjet(ctx, villeImposee = null) {
   const { etat, regles } = ctx;
   const C = regles.parametres.concurrents;
   const parVille = {};
-  for (const c of liste(etat)) parVille[c.siege] = (parVille[c.siege] || 0) + 1;
+  const parType = {};
+  for (const c of liste(etat)) {
+    parVille[c.siege] = (parVille[c.siege] || 0) + 1;
+    const s = etat.sites[c.sites[0]];
+    if (s) parType[s.type] = (parType[s.type] || 0) + 1;
+  }
   let meilleur = null;
   const villes = villeImposee ? [regles.villeParId[villeImposee]] : regles.villes;
   for (const v of villes) {
     if (!v || (parVille[v.id] || 0) >= C.maxParVille) continue;
     const pop = etat.agents[`pop:${v.id}`];
     for (const typeId of C.typesSites) {
+      if ((parType[typeId] || 0) >= (C.maxParType || Infinity)) continue;
       const est = estimer(ctx, v.id, typeId);
       if (!est || est.libres < C.emplacementsLibresMin + 1) continue;
       if (est.besoinCapital > C.partEpargneMax * Math.max(0, pop.argent - pop.argentEngage)) continue;
