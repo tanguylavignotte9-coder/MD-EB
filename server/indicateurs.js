@@ -470,6 +470,21 @@ class Indicateurs {
       connectes: explique(connectes.length, 'joueur(s)', connectes.length ? connectes.map((p) => ligne(p)) : [ligne('Personne pour le moment.')], 'bienvenue', 'Joueurs connectés'),
       mouvements: this.mouvementsNotables(t),
       economie: this.economie(),
+      parcours: this.parcours(compteId),
+    };
+  }
+
+  /**
+   * Parcours guidé du débutant (trois étapes), déduit de ce que le joueur a VRAIMENT fait :
+   * fonder une entreprise, acheter une première marchandise, faire un premier trajet.
+   */
+  parcours(compteId) {
+    const etat = this.app.simulation.etat;
+    const ents = etat.idsEntreprises.map((id) => etat.agents[id]).filter((e) => e.compteId === compteId);
+    return {
+      entreprise: ents.length > 0,
+      achat: ents.some((e) => (e.compta.totaux.achats || 0) < 0),
+      trajet: ents.some((e) => e.vehicules.some((v) => etat.vehicules[v] && etat.vehicules[v].km > 0)),
     };
   }
 }

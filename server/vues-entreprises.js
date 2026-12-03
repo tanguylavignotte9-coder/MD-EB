@@ -622,6 +622,7 @@ class VuesEntreprises {
       const s = o.genre === 'emplacement' && bien.site ? this.etat.sites[bien.site] : null;
       return {
         id: o.id, genre: o.genre, prix: euros(o.prix), vendeur: vendeur.nom, mienne: o.compteVendeur === compteId,
+        entrepriseVendeur: o.compteVendeur === compteId ? o.vendeur : null,
         reservee: o.acheteur !== null, expire: this.heure(o.expireT).texte,
         nom: o.genre === 'vehicule' ? `${R.vehiculeParId[bien.type].nom} (${bien.nom}, ${Math.round(bien.km).toLocaleString('fr-FR')} km)` : `${R.immobilier.emplacements[bien.taille].nom} n°${bien.numero}${s ? ` avec ${R.siteParId[s.type].nom.toLowerCase()}` : ''}`,
         ville: this.nomVille(o.genre === 'vehicule' ? bien.ville || bien.villeAttache : bien.ville),

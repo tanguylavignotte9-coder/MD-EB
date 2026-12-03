@@ -16,7 +16,8 @@ function contenu(expl) {
     const total = l.o === '=';
     return h('tr', { class: total ? 'total' : null },
       h('td', { class: 'op' }, l.o && l.o !== '=' ? l.o : ''),
-      h('td', { colspan: l.v === undefined ? 2 : null }, l.t),
+      // Une ligne peut avoir sa propre page du wiki (ex. l'événement qui fait monter un prix).
+      h('td', { colspan: l.v === undefined ? 2 : null }, l.w ? h('a', { href: `#/wiki/${l.w}`, onclick: () => fermer() }, l.t) : l.t),
       l.v === undefined ? null : h('td', { class: 'n' }, formater(l.v, l.u || '')));
   });
   return [

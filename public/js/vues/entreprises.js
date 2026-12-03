@@ -93,6 +93,7 @@ async function vueDetail(conteneur, id, siteEnValeur, contexte) {
         h('a', { class: 'bouton mini', href: `#/entreprises/${d.id}/immobilier/${d.siege}` }, '🏗 Immobilier'),
         h('a', { class: 'bouton secondaire mini', href: '#/logistique' }, '🚚 Logistique'),
         h('a', { class: 'bouton secondaire mini', href: `#/finances/${d.id}` }, '📊 Finances'),
+        h('a', { class: 'bouton secondaire mini', href: '#/occasion' }, '♻ Revendre / fermer'),
         formulaireArgent(d, rafraichir)),
       d.statut !== 'active' ? h('p', { class: 'alerte' }, "⚠ L'entreprise est en cessation d'activité : sites arrêtés, règles suspendues, achats impossibles. Remettez la trésorerie au-dessus de zéro (apport ou ventes) pour repartir. ", h('a', { href: '#/wiki/fonder-une-entreprise' }, 'Comprendre')) : null,
       h('div', { class: 'grille' },

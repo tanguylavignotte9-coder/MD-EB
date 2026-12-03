@@ -12,6 +12,7 @@ export async function vueTableau(conteneur) {
       h('div', { class: 'titre-page' },
         h('h1', {}, `Bonjour ${j.pseudo}`),
         h('span', { class: 'doux' }, 'Heure de Paris : ', val(d.horloge.texte))),
+      parcoursGuide(d.parcours, dessiner),
       h('div', { class: 'grille' },
         h('section', { class: 'bloc s8' },
           h('h2', {}, 'Mon compte', h('small', {}, `inscrit à ${j.nomVilleDepart}`)),
@@ -64,4 +65,29 @@ export async function vueTableau(conteneur) {
   return surMessage((m) => {
     if (m.type === 'pas' || m.type === 'marche' || m.type === 'connectes' || m.type === 'notification') recharger();
   });
+}
+
+// ---------------------------------------------------------------- Parcours guidé (P3)
+// Trois étapes, cochées d'après ce que le joueur a vraiment fait (calculé par le serveur).
+// « Passer » le masque sur cet appareil ; il disparaît de lui-même une fois tout fait.
+const CLE_MASQUE = 'mdeb-parcours-masque';
+const ETAPES = [
+  { id: 'entreprise', titre: 'Fonder votre entreprise', texte: 'Choisissez un nom, une ville et le capital que vous y apportez.', lien: '#/entreprises', bouton: 'Fonder' },
+  { id: 'achat', titre: 'Faire un premier achat', texte: 'Louez un local, aménagez une réserve ou un site, puis achetez une marchandise sur le marché de la ville.', lien: '#/marches', bouton: 'Aller aux marchés' },
+  { id: 'trajet', titre: 'Faire un premier trajet', texte: 'Louez un véhicule et acceptez une mission de la bourse de fret (ou transportez votre propre marchandise).', lien: '#/logistique', bouton: 'Logistique' },
+];
+
+function parcoursGuide(p, redessiner) {
+  if (!p || (p.entreprise && p.achat && p.trajet)) return null;
+  try { if (localStorage.getItem(CLE_MASQUE)) return null; } catch { /* navigation privée */ }
+  const prochaine = ETAPES.find((e) => !p[e.id]);
+  return h('section', { class: 'bloc parcours' },
+    h('h2', {}, 'Premiers pas', h('small', {}, h('button', { class: 'bouton-discret sombre', onclick: () => {
+      try { localStorage.setItem(CLE_MASQUE, '1'); } catch { /* rien */ }
+      redessiner();
+    } }, 'Passer'))),
+    h('ol', { class: 'etapes' }, ETAPES.map((e) => h('li', { class: p[e.id] ? 'faite' : e === prochaine ? 'en-cours' : null },
+      h('strong', {}, `${p[e.id] ? '✔ ' : ''}${e.titre}`),
+      e === prochaine ? h('div', {}, h('span', { class: 'petit' }, e.texte), ' ', h('a', { class: 'bouton mini', href: e.lien }, e.bouton)) : null))),
+    h('p', { class: 'petit doux' }, 'Besoin d\'aide ? ', h('a', { href: '#/wiki/ma-premiere-semaine' }, 'Guide : ma première semaine')));
 }

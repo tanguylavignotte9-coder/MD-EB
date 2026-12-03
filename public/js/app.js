@@ -7,11 +7,15 @@ import { vueTableau } from './vues/tableau.js';
 import { vueCarte } from './vues/carte.js';
 import { vueMarches } from './vues/marches.js';
 import { vueWiki } from './vues/wiki.js';
-import { vueBientot } from './vues/bientot.js';
+import { vueClassement } from './vues/classement.js';
+import { vueJournal } from './vues/journal.js';
+import { vueMessages } from './vues/messages.js';
+import { vueOccasion } from './vues/occasion.js';
+import { vueAdmin } from './vues/admin.js';
 import { vueEntreprises } from './vues/entreprises.js';
 import { vueLogistique } from './vues/logistique.js';
 import { vueFinances } from './vues/finances.js';
-import { majCloche } from './vues/commun.js';
+import { majCloche, majBadgeMessages } from './vues/commun.js';
 import { notifier } from './dom.js';
 
 const contenu = document.getElementById('contenu');
@@ -58,7 +62,11 @@ const ECRANS = {
   entreprises: vueEntreprises,
   logistique: vueLogistique,
   finances: vueFinances,
-  messages: vueBientot,
+  occasion: vueOccasion,
+  journal: vueJournal,
+  classement: vueClassement,
+  messages: vueMessages,
+  admin: vueAdmin,
 };
 
 async function router() {
@@ -71,6 +79,7 @@ async function router() {
   if (connecte && !ECRANS[ecran]) ecran = 'tableau';
   for (const a of nav.querySelectorAll('a')) a.classList.toggle('actif', a.dataset.route === ecran);
   nav.hidden = !connecte;
+  document.getElementById('nav-admin').hidden = !(connecte && contexte.etat.compte.admin);
   boutonDeconnexion.hidden = !connecte;
   const vue = ecran === 'connexion' ? vueConnexion : ECRANS[ecran];
   vider(contenu, h('p', { class: 'chargement' }, 'Chargement…'));
@@ -86,6 +95,7 @@ async function demarrerSession() {
   if (contexte.etat.compte) {
     connecterTempsReel();
     api.get('/api/notifications').then((n) => majCloche(n.nonLues)).catch(() => {});
+    api.get('/api/messages').then((m) => majBadgeMessages(m.nonLus)).catch(() => {});
   } else {
     deconnecterTempsReel();
     document.getElementById('cloche').hidden = true;
@@ -113,6 +123,15 @@ surMessage((m) => {
     const el = document.getElementById('cloche');
     majCloche((Number(el.dataset.n) || 0) + 1);
   }
+  // Message privé reçu ailleurs que dans sa conversation : pastille sur « Messages ».
+  if (m.type === 'message' && m.vers !== null && contexte.etat && contexte.etat.compte && m.de !== contexte.etat.compte.pseudo && !location.hash.startsWith(`#/messages/${encodeURIComponent(m.de)}`)) {
+    majBadgeMessages(null, 1);
+    notifier(`Message de ${m.de} : ${m.texte.slice(0, 80)}`);
+  }
+  // Annonce de l'administrateur : bandeau pour tout le monde.
+  if (m.type === 'actu' && m.actu && m.actu.type === 'annonce') notifier(`📣 ${m.actu.titre}`);
+  // Monde restauré ou remis à zéro : on recharge tout.
+  if (m.type === 'recharger') { notifier('Le monde a été rechargé par l\'administrateur.'); demarrerSession().catch(() => {}); }
 });
 
 window.addEventListener('hashchange', router);

@@ -164,11 +164,13 @@ class Social {
 
   messagerie(compteId) {
     const st = this.app.stockage;
+    const moi = st.compteParId(compteId);
     return {
+      moi: moi ? moi.pseudo : null,
       general: st.messagesGeneraux(60).reverse().map((m) => ({ id: m.id, t: m.t, de: m.dePseudo, moi: m.de === compteId, texte: m.texte })),
       conversations: st.conversations(compteId).map((c) => ({ pseudo: c.pseudo, t: c.t, nonLus: c.nonLus })),
       nonLus: st.nbMessagesNonLus(compteId),
-      limites: this.regles.parametres.messages,
+      limites: { parMinute: this.regles.parametres.messages.parMinute, parJour: this.regles.parametres.messages.parJour, longueurMax: this.regles.parametres.messages.longueurMax },
     };
   }
 

@@ -101,3 +101,13 @@ export function majCloche(n) {
 }
 
 export const ETATS_SITE = (etat) => (etat.startsWith('arret') || etat === 'cessation' ? 'ko' : etat.startsWith('ralenti') || etat === 'construction' ? 'moyen' : 'ok');
+
+// Pastille du nombre de messages privés non lus sur l'onglet « Messages ».
+// majBadgeMessages(n) fixe le nombre ; majBadgeMessages(null, 1) en ajoute un.
+export function majBadgeMessages(n, ajout = 0) {
+  const el = document.querySelector('#nav a[data-route="messages"]');
+  if (!el) return;
+  const valeur = n === null ? (Number(el.dataset.n) || 0) + ajout : n;
+  el.dataset.n = valeur > 0 ? String(valeur) : '';
+  el.classList.toggle('a-lire', valeur > 0);
+}

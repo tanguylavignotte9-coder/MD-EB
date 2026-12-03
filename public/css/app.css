@@ -74,7 +74,7 @@ button, input, select { font: inherit; color: inherit; }
 .nav { display: flex; gap: 2px; overflow-x: auto; flex: 1; scrollbar-width: none; }
 .nav::-webkit-scrollbar { display: none; }
 .nav a {
-  color: var(--entete-texte); opacity: 0.8; padding: 14px 10px; white-space: nowrap;
+  color: var(--entete-texte); opacity: 0.8; padding: 14px 8px; white-space: nowrap;
   border-bottom: 3px solid transparent;
 }
 .nav a:hover { opacity: 1; text-decoration: none; }
@@ -308,4 +308,36 @@ tr.mien { font-weight: 650; }
 @media (max-width: 720px) {
   .bouton.mini, .bouton.secondaire.mini { padding: 7px 12px; }
   .titre-page { gap: 6px 10px; }
+}
+
+/* ---------------------------------------------------------------- P3 : social, journal, admin */
+tr.mien td { background: var(--survol); font-weight: 600; }
+.nav a.a-lire::after { content: attr(data-n); background: var(--accent); color: #14213d; border-radius: 9px; padding: 0 6px; margin-left: 4px; font-size: 0.75rem; font-weight: 700; }
+.badge { background: var(--accent); color: #14213d; border-radius: 9px; padding: 0 6px; margin-left: 6px; font-size: 0.75rem; font-weight: 700; }
+.liste-conv { list-style: none; margin: 0 0 10px; padding: 0; }
+.liste-conv li a { display: block; padding: 8px 10px; border-radius: 6px; }
+.liste-conv li.actif a { background: var(--survol); font-weight: 600; }
+.fil-messages { max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 2px 8px; }
+.message { max-width: 85%; background: var(--survol); border-radius: 10px; padding: 6px 10px; align-self: flex-start; }
+.message.moi { align-self: flex-end; background: var(--achat-fond); }
+.message-texte { white-space: pre-wrap; overflow-wrap: anywhere; }
+.composer { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.composer textarea, .formulaire textarea { width: 100%; font: inherit; color: inherit; background: var(--carte); border: 1px solid var(--bord); border-radius: 6px; padding: 8px; resize: vertical; }
+.ul-journal, .notifs.journal li { padding: 8px 0; }
+.parcours { margin-bottom: 12px; border-left: 4px solid var(--accent); }
+.etapes { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; }
+.etapes li.faite { color: var(--texte-doux); }
+.etapes li.en-cours strong { color: var(--lien); }
+.bouton-discret.sombre { color: var(--texte-doux); border-color: var(--bord); padding: 2px 8px; }
+.admin { display: grid; gap: 12px; }
+.admin details.bloc > summary { cursor: pointer; padding: 4px 0; font-size: 1.02rem; }
+.admin .danger { border-color: var(--baisse); }
+.admin input.motif { min-width: 0; flex: 1 1 140px; }
+.admin .bouton { min-height: 40px; }
+@media (max-width: 720px) {
+  .fil-messages { max-height: 50vh; }
+  .message { max-width: 95%; }
+  .admin .actions { flex-wrap: wrap; }
+  .admin .table-defile td .actions .bouton { margin-bottom: 4px; }
+  .bouton.mini { min-height: 34px; }
 }
