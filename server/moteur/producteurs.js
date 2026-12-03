@@ -126,24 +126,53 @@ function appliquerPertesPnj(etat, regles, agent, ville, dtJ) {
 }
 
 // Trésorerie : dividendes aux habitants quand la caisse déborde, recapitalisation quand elle est presque vide.
+/*
+ * Les propriétaires d'un PNJ : les habitants de sa ville. Mais un très gros établissement (une
+ * raffinerie, une aciérie, un port...) dont la trésorerie pèse plus de
+ * producteurs.partEpargneLocaleMax de l'épargne de sa ville appartient à des actionnaires de
+ * toute la France : ses dividendes et ses recapitalisations sont partagés entre les habitants de
+ * toutes les villes, au prorata de leur richesse (population × revenu). Sans cela, ses besoins
+ * d'argent ruineraient périodiquement les habitants d'une ville moyenne (Nantes et sa raffinerie).
+ */
+function actionnaires(ctx, agent, tresorerieCible) {
+  const { etat, regles } = ctx;
+  const P = regles.parametres.producteurs;
+  const ville = regles.villeParId[agent.ville];
+  const poids = (v) => v.population * v.revenuRelatif;
+  const epargneLocale = poids(ville) * regles.parametres.argent.epargneReferenceParHabitant;
+  if (!ville || tresorerieCible <= (P.partEpargneLocaleMax || Infinity) * epargneLocale) return [[etat.agents[`pop:${agent.ville}`], 1]];
+  const total = regles.villes.reduce((s, v) => s + poids(v), 0);
+  return regles.villes.map((v) => [etat.agents[`pop:${v.id}`], poids(v) / total]);
+}
+
 function gererTresorerie(ctx, agent, tresorerieCible, dtH) {
   const { etat, regles } = ctx;
   const P = regles.parametres.producteurs;
-  const population = etat.agents[`pop:${agent.ville}`];
+  const proprietaires = actionnaires(ctx, agent, tresorerieCible);
   const libre = ordres.argentDisponible(agent);
   if (libre > tresorerieCible) {
     const dividende = Math.floor((libre - tresorerieCible) * (1 - Math.exp(-P.partDividendeParJour * dtH / 24)));
     if (dividende > 0) {
-      argent.transferer(etat, agent, population, dividende, 'dividendes');
+      // Partage au prorata ; les centimes d'arrondi vont aux habitants de la ville de l'établissement.
+      let reste = dividende;
+      for (const [pop, part] of proprietaires) {
+        const m = Math.floor(dividende * part);
+        if (m > 0 && pop.id !== `pop:${agent.ville}`) { argent.transferer(etat, agent, pop, m, 'dividendes'); reste -= m; }
+      }
+      if (reste > 0) argent.transferer(etat, agent, etat.agents[`pop:${agent.ville}`], reste, 'dividendes');
       compter(agent, 'dividendes', dividende);
     }
   } else if (agent.argent < tresorerieCible * P.seuilRecapitalisation) {
     const besoin = Math.floor(tresorerieCible * 0.5 - agent.argent);
-    const apport = Math.min(besoin, Math.floor(ordres.argentDisponible(population) * 0.05));
-    if (apport > 0) {
-      argent.transferer(etat, population, agent, apport, 'recapitalisations');
-      compter(agent, 'recapitalisations', apport);
+    let apportTotal = 0;
+    for (const [pop, part] of proprietaires) {
+      const apport = Math.min(Math.floor(besoin * part), Math.floor(ordres.argentDisponible(pop) * 0.05));
+      if (apport > 0) {
+        argent.transferer(etat, pop, agent, apport, 'recapitalisations');
+        apportTotal += apport;
+      }
     }
+    if (apportTotal > 0) compter(agent, 'recapitalisations', apportTotal);
   }
 }
 

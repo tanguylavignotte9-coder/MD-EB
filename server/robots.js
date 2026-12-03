@@ -211,7 +211,7 @@ class Transporteur extends Robot {
       this.attente[v.id] = (this.attente[v.id] || 0) + 1;
       if (this.attente[v.id] >= 6) {
         const parVille = {};
-        for (const o of offres) if (this.R.distances[v.ville][o.origine] <= 500 && o.origine !== v.ville) parVille[o.origine] = (parVille[o.origine] || 0) + o.remuneration;
+        for (const o of offres) if (convient(o) && this.R.distances[v.ville][o.origine] <= 500 && o.origine !== v.ville) parVille[o.origine] = (parVille[o.origine] || 0) + o.remuneration;
         const cible = Object.entries(parVille).sort((a, b) => b[1] - a[1])[0];
         if (cible && this.agir('partir', { vehicule: v.id, vers: cible[0] })) this.attente[v.id] = 0;
       }

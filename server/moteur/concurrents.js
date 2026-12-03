@@ -65,10 +65,17 @@ function estimer(ctx, ville, typeId) {
   const v = regles.villeParId[ville];
   if (type.implantation && type.implantation.si && !v.tags.includes(type.implantation.si)) return null;
   const rec = regles.recetteParId[type.recette];
-  const prixSortie = prixRef(etat, ville, rec.sortie, 'vente');
+  // Une centrale (P4) ne vend pas au carnet : le réseau lui paie le prix de gros, et elle ne
+  // produit qu'avec le soleil (ou l'eau) : sa production moyenne suit son profil horaire.
+  const centrale = regles.ressourceParId[rec.sortie].conditionnement === 'reseau';
+  const prixSortie = centrale ? (etat.reseau ? etat.reseau.prixGros : null) : prixRef(etat, ville, rec.sortie, 'vente');
   if (!prixSortie) return null;
   const employes = Math.max(1, Math.floor(type.employesMax * C.partEffectifMax));
-  const parJour = type.capaciteJour * (employes / type.employesMax);
+  let parJour = type.capaciteJour * (employes / type.employesMax);
+  if (centrale && rec.profilCapacite) {
+    const profil = regles.profilsHoraires[rec.profilCapacite];
+    parJour *= profil.reduce((a, b) => a + b, 0) / profil.length;
+  }
   let intrants = 0;
   for (const [e, qe] of Object.entries(rec.entrees || {})) {
     const p = prixRef(etat, ville, e, 'achat');
@@ -90,7 +97,7 @@ function estimer(ctx, ville, typeId) {
   }
   const variable = intrants + electricite + (rec.taxeParUnite || 0);
   const coutUnitaire = variable + fixesJour / parJour;
-  const recette = prixSortie * (1 - P.argent.taxeTransaction);
+  const recette = prixSortie * (centrale ? 1 : 1 - P.argent.taxeTransaction);
   return {
     ville, type: typeId, rec, employes, parJour, prixSortie, coutUnitaire, intrants,
     marge: (recette - coutUnitaire) / recette,

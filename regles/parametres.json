@@ -67,7 +67,7 @@
   "fret": {
     "_commentaire": "Bourse de fret. Depuis P4, les missions PNJ sont les expéditions RÉELLES des négociants PNJ (marchandise physique, voir distribution et fretPnj) ; les anciennes missions « marchandises diverses » payées par les habitants ne sont plus créées (celles d'une partie migrée vont à leur terme). Rémunération = (fixe + tarif × tonnes × km) × aléa, avec tarif (centimes par tonne-km) = tarifTkmBase + tarifTkmPetitsLots ÷ (tonnes + 1) : les petits lots paient plus cher à la tonne. Livré en retard : seule la part partRetard est payée.",
     "fixe": 6500,
-    "tarifTkmBase": 7,
+    "tarifTkmBase": 7.5,
     "tarifTkmPetitsLots": 50,
     "aleaMin": 0.85,
     "aleaMax": 1.2,
@@ -133,9 +133,10 @@
   },
 
   "producteurs": {
-    "_commentaire": "Comportement des producteurs PNJ. Les durées sont en heures de jeu. stockCibleHeures : stock de produits finis visé, en heures de ventes (stockCibleHeuresPerissables pour ce qui se perd vite : pain, lait, raisin...). lissagePrixHeures : le prix réagit au stock moyen des dernières heures (et non au stock de l'instant), comme un commerçant qui ne change pas ses étiquettes toutes les cinq minutes.",
+    "_commentaire": "Comportement des producteurs PNJ. Les durées sont en heures de jeu. stockCibleHeures : stock de produits finis visé, en heures de ventes (stockCibleHeuresPerissables pour ce qui se perd vite : pain, lait, raisin...). partEpargneLocaleMax : au-delà de cette part de l'épargne de sa ville (trésorerie visée), un établissement PNJ appartient à des actionnaires de toute la France (dividendes et recapitalisations partagés entre toutes les villes). lissagePrixHeures : le prix réagit au stock moyen des dernières heures (et non au stock de l'instant), comme un commerçant qui ne change pas ses étiquettes toutes les cinq minutes.",
     "margeCible": 0.10,
     "facteurCapacite": 1.6,
+    "partEpargneLocaleMax": 0.1,
     "stockCibleHeures": 36,
     "stockCibleHeuresPerissables": 12,
     "intrantsCibleHeures": 24,
