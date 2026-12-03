@@ -2,7 +2,7 @@
 
 MD$EB est un jeu de gestion économique **multijoueur**, **persistant** et en **temps réel**. Le monde tourne 24 h sur 24, même quand personne n'est connecté : les habitants mangent, font le plein, achètent des meubles ; les fermes, moulins, boulangeries, scieries et raffineries produisent et vendent.
 
-Vous êtes un entrepreneur. Pour l'instant (version P1), vous pouvez **acheter et vendre** sur les marchés de douze grandes villes françaises. Les entreprises, le transport et la finance arriveront ensuite.
+Vous êtes un entrepreneur. Vous fondez des **entreprises**, louez ou achetez des emplacements, aménagez des sites (boulangeries, moulins, scieries, entrepôts...), embauchez, faites rouler des camions et vendez sur les marchés de douze grandes villes françaises. Pour démarrer : [Ma première semaine](wiki:ma-premiere-semaine).
 
 ## Les cinq idées du jeu
 
@@ -14,14 +14,14 @@ Vous êtes un entrepreneur. Pour l'instant (version P1), vous pouvez **acheter e
 
 ## Par où commencer ?
 
-1. Ouvrez le **Tableau de bord** : votre patrimoine, vos stocks et les prix qui bougent.
+1. Ouvrez le **Tableau de bord** : votre fortune, vos entreprises, vos notifications et les prix qui bougent.
 2. Parcourez la **Carte** : chaque ville a ses atouts (blé, forêts, port, raffinerie) et donc ses prix.
-3. Allez sur un **Marché**, regardez le carnet d'ordres, et passez votre premier ordre.
-4. Lisez [D'où viennent les prix](wiki:origine-des-prix) pour repérer les bonnes affaires.
+3. Lisez [D'où viennent les prix](wiki:origine-des-prix) pour repérer les bonnes affaires.
+4. [Fondez une entreprise](wiki:fonder-une-entreprise), trouvez un emplacement ([L'immobilier](wiki:l-immobilier)), et suivez le guide [Ma première semaine](wiki:ma-premiere-semaine).
 
 ## Votre compte
 
-À l'inscription, vous recevez un **capital de départ** et un petit **stock** dans la ville choisie. Les marchandises restent dans la ville où vous les avez achetées : il n'est pas encore possible de les transporter. Détails : [Votre compte et votre patrimoine](wiki:patrimoine-et-compte).
+À l'inscription, vous recevez un **capital de départ**, le même pour tout le monde. Pas de stock : une marchandise est toujours dans un lieu physique (un site, un véhicule), et pour la vendre ailleurs il faut la [transporter](wiki:le-transport). Détails : [Votre compte et votre patrimoine](wiki:patrimoine-et-compte).
 
 ## Les joueurs connectés
 
@@ -29,6 +29,7 @@ Le tableau de bord indique qui est en ligne en ce moment. Les autres joueurs pas
 
 ## Pour aller plus loin
 
-- [Les villes](wiki:villes), [Les produits](wiki:ressources), [Les recettes](wiki:recettes)
+- [Les villes](wiki:villes), [Les produits](wiki:ressources), [Les recettes](wiki:recettes), [Les sites](wiki:sites), [Les véhicules](wiki:vehicules)
+- [Produire](wiki:produire), [Les employés et les salaires](wiki:les-employes), [La bourse de fret](wiki:la-bourse-de-fret), [La comptabilité](wiki:la-comptabilite), [Automatiser son entreprise](wiki:automatiser)
 - [La population](wiki:la-population)
 - [Les paramètres de l'économie](wiki:parametres)

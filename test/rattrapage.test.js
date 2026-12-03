@@ -10,7 +10,7 @@ const { Simulation } = require('../server/moteur/simulation');
 const { Stockage } = require('../server/stockage');
 const { Application } = require('../server/application');
 const argent = require('../server/moteur/argent');
-const { regles: chargerRegles, horlogeFactice, T0, JOUR, HEURE } = require('./aide');
+const { regles: chargerRegles, horlogeFactice, T0, JOUR, HEURE, entrepriseTest } = require('./aide');
 
 const R = chargerRegles();
 
@@ -69,15 +69,17 @@ test('les actions des joueurs survivent à un redémarrage (aucune perte)', asyn
     const fichier = path.join(dossier, 'mdeb.sqlite');
     const horloge = horlogeFactice(T0 + 10 * HEURE);
     let app = appSur(fichier, horloge);
-    app.simulation.creerJoueur(1, 'alice', 'paris', horloge.t);
-    app.simulation.passerOrdreJoueur(1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 9900, qte: 7 }, horloge.t);
+    const { ent, site } = entrepriseTest(app.simulation, 1, { ville: 'paris', stocks: { cereales: [10, 2000] }, t: horloge.t });
+    app.simulation.passerOrdreJoueur(1, { entreprise: ent.id, lieu: site.id, ville: 'paris', produit: 'cereales', sens: 'vente', prix: 9900, qte: 7 }, horloge.t);
     app.sauver();
     // Arrêt brutal : on ferme seulement la base, sans passer par arreter().
     app.stockage.fermer();
     app = appSur(fichier, horloge);
-    const alice = app.simulation.agentJoueur(1);
-    assert.equal(Object.keys(alice.ordres).length, 1);
-    assert.equal(app.simulation.etat.marches['paris|cereales'].ventes.some((o) => o.agent === 'j:1' && o.qte === 7), true);
+    const ent2 = app.simulation.etat.agents[ent.id];
+    assert.equal(ent2.nom, ent.nom, "l'entreprise a survécu");
+    assert.equal(Object.keys(ent2.ordres).length, 1);
+    assert.equal(app.simulation.etat.marches['paris|cereales'].ventes.some((o) => o.agent === ent.id && o.qte === 7 && o.lieu === site.id), true);
+    assert.equal(app.simulation.etat.sites[site.id].stocks.cereales, 10, 'la marchandise est toujours dans la réserve');
     await app.arreter();
   } finally {
     fs.rmSync(dossier, { recursive: true, force: true });

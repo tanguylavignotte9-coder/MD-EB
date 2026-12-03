@@ -41,10 +41,12 @@ test('inscription : le premier compte est admin, pseudo unique, mot de passe hac
   assert.equal(r3.statut, 409, 'pseudo déjà pris (sans tenir compte des majuscules)');
   const ligne = app.stockage.compteParPseudo('Alice');
   assert.ok(!JSON.stringify(ligne).includes('correct horse'));
-  // Le joueur a reçu son capital et son stock de départ dans la ville choisie.
+  // Le joueur a reçu son capital de départ (fortune personnelle), sans stock : depuis P2,
+  // toute marchandise est dans un lieu physique.
   const moi = await a.get('/api/moi');
-  assert.equal(moi.donnees.argent.v, 10000);
-  assert.equal(moi.donnees.stocks[0].ville, 'lyon');
+  assert.equal(moi.donnees.argent.v, app.regles.parametres.argent.capitalDepartJoueur / 100);
+  assert.equal(moi.donnees.villeDepart, 'lyon');
+  assert.deepEqual(moi.donnees.entreprises, []);
 }));
 
 test('validation des entrées côté serveur', () => avecApp(async ({ base }) => {
@@ -69,7 +71,22 @@ test('validation des entrées côté serveur', () => avecApp(async ({ base }) =>
     { ville: 'paris', produit: 'pain', sens: 'voler', quantite: 5, prix: 3 },
     { ville: 'paris', produit: 'pain', sens: 'achat', quantite: 5, prix: 1e12 },
   ]) {
-    const r = await c.post('/api/ordres', corps);
+    const r = await c.post('/api/ordres', { entreprise: 'e:1', lieu: 's1', ...corps });
+    assert.equal(r.statut, 400, JSON.stringify(corps));
+  }
+  // Actions sur les entreprises : action inconnue, champs manquants, identifiants mal formés, textes piégés.
+  for (const corps of [
+    { action: 'voler' },
+    { action: '__proto__' },
+    { action: 'fonderEntreprise', nom: 'Ma boîte', ville: 'paris' },
+    { action: 'fonderEntreprise', nom: '<script>', ville: 'paris', capital: 2000 },
+    { action: 'fonderEntreprise', nom: 'Ma boîte', ville: 'paris', capital: -5 },
+    { action: 'employes', site: '../s1', nombre: 3 },
+    { action: 'employes', site: 's1', nombre: 2.5 },
+    { action: 'ajouterRegle', entreprise: 'e:1', type: 'achat', produit: 'pain', lieu: 's1' },
+    { action: 'navette', vehicule: 'v1', de: 's1', vers: 's2', aller: 'tout', retour: [], remplissageMin: 50 },
+  ]) {
+    const r = await c.post('/api/action', corps);
     assert.equal(r.statut, 400, JSON.stringify(corps));
   }
   const r = await fetch(`${base}/api/ordres`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-mdeb': '1', cookie: c.cookie }, body: '{pas du json' });
@@ -130,31 +147,74 @@ test("aucun accès aux fichiers du PC en dehors de l'application", () => avecApp
 }));
 
 test('un ordre passé via l\'API est exécuté, persistant et visible dans le carnet', () => avecApp(async ({ app, base, horloge }) => {
-  horloge.avancer(JOUR / 3); // 8 h du matin : les boulangeries ont du pain en vente
-  app.tic();
   const c = client(base);
   await c.post('/api/inscription', { pseudo: 'Denis', motDePasse: 'motdepasse', ville: 'paris' });
+  // Une entreprise, un local loué à Paris, une réserve (12 h de travaux).
+  const f = await c.post('/api/action', { action: 'fonderEntreprise', nom: 'Denis & Fils', ville: 'paris', capital: 50000 });
+  assert.equal(f.statut, 200, JSON.stringify(f.donnees));
+  const ent = f.donnees.entreprise;
+  const immo = await c.get('/api/immobilier/paris');
+  const local = immo.donnees.emplacements.find((e) => e.taille === 'local' && e.libre);
+  assert.equal((await c.post('/api/action', { action: 'acquerirEmplacement', entreprise: ent, emplacement: local.id, mode: 'location' })).statut, 200);
+  const cs = await c.post('/api/action', { action: 'construireSite', entreprise: ent, emplacement: local.id, type: 'reserve' });
+  assert.equal(cs.statut, 200, JSON.stringify(cs.donnees));
+  const site = cs.donnees.site;
+  // Pendant les travaux, on ne peut rien y livrer.
+  const tropTot = await c.post('/api/ordres', { entreprise: ent, lieu: site, ville: 'paris', produit: 'pain', sens: 'achat', quantite: 5, prix: 3 });
+  assert.equal(tropTot.statut, 400);
+  assert.match(tropTot.donnees.erreur, /pas encore en service/);
+  horloge.avancer(13 * 3600000); // 13 h : travaux (12 h) finis, les boulangeries ont du pain en vente
+  app.tic();
   const marche = await c.get('/api/marche/paris/pain');
   const meilleur = marche.donnees.carnet.ventes[0].prix.v;
-  const r = await c.post('/api/ordres', { ville: 'paris', produit: 'pain', sens: 'achat', quantite: 50, prix: meilleur + 0.5 });
-  assert.equal(r.statut, 200);
+  assert.deepEqual(marche.donnees.moi.entreprises[0].lieux.map((l) => l.id), [site]);
+  const r = await c.post('/api/ordres', { entreprise: ent, lieu: site, ville: 'paris', produit: 'pain', sens: 'achat', quantite: 50, prix: meilleur + 0.5 });
+  assert.equal(r.statut, 200, JSON.stringify(r.donnees));
   assert.equal(r.donnees.execute, 50);
   assert.equal(r.donnees.echanges[0].prix, meilleur, 'exécuté au prix du vendeur');
-  const r2 = await c.post('/api/ordres', { ville: 'paris', produit: 'cereales', sens: 'vente', quantite: 3, prix: 99.99 });
+  assert.equal(app.simulation.etat.sites[site].stocks.pain, 50, 'le pain est physiquement dans la réserve');
+  const r2 = await c.post('/api/ordres', { entreprise: ent, lieu: site, ville: 'paris', produit: 'pain', sens: 'vente', quantite: 3, prix: 99.99 });
   assert.equal(r2.donnees.reste, 3);
-  const apres = await c.get('/api/marche/paris/cereales');
+  const apres = await c.get('/api/marche/paris/pain');
   assert.equal(apres.donnees.moi.ordres.length, 1);
   assert.ok(apres.donnees.carnet.ventes.some((n) => n.moi));
   // Toutes les valeurs affichées sont des valeurs expliquées (valeur, unité, lignes, lien wiki).
-  for (const e of [apres.donnees.prix, apres.donnees.moi.stock, apres.donnees.moi.argent, apres.donnees.producteur.cout]) {
+  const fin = await c.get(`/api/finances/${ent}?periode=jour`);
+  for (const e of [apres.donnees.prix, apres.donnees.moi.entreprises[0].tresorerie, apres.donnees.producteur.cout, fin.donnees.tresorerie, fin.donnees.compteDeResultat.resultat, fin.donnees.bilan.totalActif]) {
     assert.ok('v' in e && 'u' in e && Array.isArray(e.l) && e.l.length > 0 && typeof e.w === 'string', JSON.stringify(e).slice(0, 80));
   }
+  assert.equal(fin.donnees.bilan.equilibre, true, 'actif = passif');
   const id = apres.donnees.moi.ordres[0].id;
   assert.equal((await c.post(`/api/ordres/${id}/annuler`)).statut, 200);
   assert.equal((await c.post(`/api/ordres/${id}/annuler`)).statut, 400);
   const moi = await c.get('/api/moi');
   assert.equal(moi.donnees.historique.length, 1);
   assert.equal(moi.donnees.historique[0].sens, 'achat');
+  assert.equal(moi.donnees.historique[0].entreprise, 'Denis & Fils');
+
+  // Sécurité : un autre joueur ne peut ni lire ni utiliser l'entreprise de Denis.
+  const intrus = client(base);
+  await intrus.post('/api/inscription', { pseudo: 'Intrus', motDePasse: 'motdepasse', ville: 'paris' });
+  assert.equal((await intrus.get(`/api/entreprise/${ent}`)).statut, 404);
+  assert.equal((await intrus.get(`/api/finances/${ent}`)).statut, 404);
+  for (const corps of [
+    { action: 'dividende', entreprise: ent, montant: 100 },
+    { action: 'employes', site, nombre: 1 },
+    { action: 'ordre', entreprise: ent, lieu: site, ville: 'paris', produit: 'pain', sens: 'vente', quantite: 1, prix: 0.01 },
+    { action: 'transferer', depuis: site, vers: site, produit: 'pain', quantite: 1 },
+  ]) {
+    const x = await intrus.post('/api/action', corps);
+    assert.equal(x.statut, 400, JSON.stringify(corps));
+    assert.match(x.donnees.erreur, /introuvable|Lieu inconnu/i);
+  }
+  // Même avec sa propre entreprise, il ne peut pas vendre depuis le lieu de Denis.
+  const e2 = (await intrus.post('/api/action', { action: 'fonderEntreprise', nom: 'Intrus SA', ville: 'paris', capital: 2000 })).donnees.entreprise;
+  const vol = await intrus.post('/api/ordres', { entreprise: e2, lieu: site, ville: 'paris', produit: 'pain', sens: 'vente', quantite: 1, prix: 0.01 });
+  assert.equal(vol.statut, 400);
+  assert.equal(app.simulation.etat.sites[site].stocks.pain, 50);
+  // Notifications : l'ordre manuel exécuté a été notifié à Denis, pas à l'intrus.
+  assert.ok((await c.get('/api/notifications')).donnees.notifications.length >= 1);
+  assert.equal((await intrus.get('/api/notifications')).donnees.notifications.length, 0);
 }));
 
 test('temps réel : connexion refusée sans session, acceptée avec, nouvelles diffusées', () => avecApp(async ({ app, base, horloge }) => {

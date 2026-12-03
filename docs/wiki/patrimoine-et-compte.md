@@ -2,29 +2,27 @@
 
 ## À l'inscription
 
-- un **capital de départ** (10 000 € par défaut) ;
-- un petit **stock de départ** (céréales et farine) dans la ville choisie à l'inscription.
+Vous recevez un **capital de départ** (100 000 € par défaut), exactement le même que tous les autres joueurs, quel que soit le moment où vous arrivez. Il n'y a **pas de stock de départ**.
 
-Le premier compte créé sur le serveur est **administrateur**.
+Le premier compte créé sur le serveur est **administrateur** : il peut ajuster le capital de départ (tous les joueurs sont alors mis à égalité) et lancer une sauvegarde.
 
-## L'argent
+## Fortune personnelle et entreprises
 
-- **Argent sur le compte** : tout votre argent.
-- **Argent bloqué** : la part réservée par vos ordres d'achat ouverts (prix limite × quantité + taxe).
-- **Argent disponible** = argent sur le compte − argent bloqué. C'est ce que vous pouvez engager dans un nouvel ordre.
+- Votre **fortune personnelle** est l'argent qui vous appartient en propre. Elle sert à fonder des entreprises (capital) et à les renflouer (apports). Les dividendes y reviennent.
+- Vos **entreprises** ont chacune leur trésorerie, leurs sites, leurs véhicules et leur comptabilité. Voir [Fonder une entreprise](wiki:fonder-une-entreprise).
 
-## Les stocks « en compte »
+## Les marchandises
 
-Vos marchandises sont **stockées dans la ville où vous les avez achetées** (comme un compte-titres chez un courtier local). Vous pouvez les revendre sur le marché de cette ville, pas ailleurs : le **transport** arrivera dans une prochaine version.
+Depuis la version P2, il n'y a plus de stock « en compte » : chaque marchandise est **physiquement quelque part**, dans un site (entrepôt, boulangerie...) ou dans un véhicule. On l'achète en choisissant le lieu de livraison, on la vend depuis le lieu où elle se trouve. Pour la vendre dans une autre ville, il faut la [transporter](wiki:le-transport).
 
-Une marchandise mise en vente est **bloquée** jusqu'à ce que l'ordre soit exécuté ou annulé.
+Une marchandise mise en vente est **réservée** jusqu'à ce que l'ordre soit exécuté ou annulé ; un ordre d'achat réserve l'argent (prix × quantité + taxe) et la place dans le lieu.
 
 ## Le patrimoine
 
-> patrimoine = argent sur le compte + valeur des stocks
+> patrimoine = fortune personnelle + capitaux propres de chaque entreprise
 
-Chaque stock est estimé au **dernier prix échangé** dans sa ville. C'est une estimation : si vous vendiez tout d'un coup, le prix baisserait probablement. Survolez votre patrimoine pour voir le détail.
+Les **capitaux propres** d'une entreprise = immobilisations (terrains, bâtiments et véhicules, amortis) + stocks (à leur coût) + trésorerie (négative en cas de découvert). Survolez votre patrimoine pour voir le détail.
 
 ## Historique
 
-Le tableau de bord liste vos dernières transactions (quand, quoi, combien, à quel prix, la taxe payée et avec qui).
+Le tableau de bord liste vos dernières transactions (quand, quelle entreprise, quoi, combien, à quel prix, la taxe payée et avec qui).

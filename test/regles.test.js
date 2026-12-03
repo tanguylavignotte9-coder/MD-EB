@@ -57,6 +57,11 @@ test('les habitants peuvent se payer les produits au prix de départ (sinon le m
 test('le wiki contient les pages rédigées demandées et une fiche par ville, produit et recette', () => {
   const w = new Wiki(R);
   for (const id of ['bienvenue', 'lire-une-infobulle', 'le-temps', 'marches-et-carnet', 'origine-des-prix', 'la-population']) assert.ok(w.page(id), id);
+  // Pages rédigées du jalon P2.
+  for (const id of ['fonder-une-entreprise', 'l-immobilier', 'produire', 'les-employes', 'le-transport', 'la-bourse-de-fret', 'la-comptabilite', 'automatiser', 'ma-premiere-semaine']) assert.ok(w.page(id), id);
+  // Fiches générées : une par type de site et par véhicule.
+  for (const s of R.sites) assert.ok(w.page(`sites/${s.id}`), s.id);
+  for (const v of R.vehicules) assert.ok(w.page(`vehicules/${v.id}`), v.id);
   for (const v of R.villes) assert.ok(w.page(`villes/${v.id}`));
   for (const p of R.ressources) assert.ok(w.page(`ressources/${p.id}`));
   for (const r of R.recettes) assert.ok(w.page(`recettes/${r.id}`));

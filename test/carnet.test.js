@@ -7,7 +7,9 @@ const carnet = require('../server/moteur/carnet');
 const ordres = require('../server/moteur/ordres');
 const argent = require('../server/moteur/argent');
 const { Simulation } = require('../server/moteur/simulation');
-const { regles: chargerRegles, T0 } = require('./aide');
+const lieux = require('../server/moteur/lieux');
+const compta = require('../server/moteur/compta');
+const { regles: chargerRegles, T0, entrepriseTest } = require('./aide');
 
 let id = 0;
 const o = (agent, sens, prix, qte) => ({ id: ++id, agent, sens, prix, qte, t: 0 });
@@ -72,66 +74,80 @@ function monde() {
   const sim = new Simulation(regles, null, { t0: T0 });
   // On vide les carnets pour travailler sur un marché calme.
   for (const a of Object.values(sim.etat.agents)) ordres.annulerTousLesOrdres(sim.etat, a);
-  const a1 = sim.creerJoueur(1, 'alice', 'paris', T0);
-  const a2 = sim.creerJoueur(2, 'bob', 'paris', T0);
-  return { regles, sim, a1, a2 };
+  // Deux joueurs, chacun avec une entreprise et une réserve à Paris (20 q de céréales pour Alice et Bob).
+  const A = entrepriseTest(sim, 1, { ville: 'paris', stocks: { cereales: [20, 2000] } });
+  const B = entrepriseTest(sim, 2, { ville: 'paris', stocks: { cereales: [20, 2000] } });
+  return { regles, sim, a1: A.ent, s1: A.site, a2: B.ent, s2: B.site };
 }
 
+const ordre = (sim, compte, ent, site, o) => sim.passerOrdreJoueur(compte, { entreprise: ent.id, lieu: site.id, ...o }, T0);
+
 test("un ordre d'achat bloque l'argent, un ordre de vente bloque la marchandise", () => {
-  const { sim, a1 } = monde();
+  const { sim, a1, s1 } = monde();
   const avant = a1.argent;
-  sim.passerOrdreJoueur(1, { ville: 'lyon', produit: 'pain', sens: 'achat', prix: 300, qte: 100 }, T0);
+  ordre(sim, 1, a1, s1, { ville: 'paris', produit: 'pain', sens: 'achat', prix: 300, qte: 100 });
   // 100 × 3,00 € + taxe 0,3 % arrondie au centime supérieur
   assert.equal(a1.argentEngage, 30000 + 90);
   assert.equal(a1.argent, avant, "l'argent n'est pas encore dépensé");
-  assert.equal(ordres.argentDisponible(a1), avant - 30090);
-  sim.passerOrdreJoueur(1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 5000, qte: 15 }, T0);
-  assert.equal(ordres.stockDisponible(a1, 'paris', 'cereales'), 5);
-  assert.throws(() => sim.passerOrdreJoueur(1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 5000, qte: 6 }, T0), /Stock disponible insuffisant/);
-  assert.throws(() => sim.passerOrdreJoueur(1, { ville: 'lyon', produit: 'meubles', sens: 'achat', prix: 10_000_000, qte: 10 }, T0), /Argent disponible insuffisant/);
+  assert.equal(ordres.argentDisponible(a1), avant - 30090 + a1.decouvertMax);
+  ordre(sim, 1, a1, s1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 5000, qte: 15 });
+  assert.equal(lieux.disponible(s1, 'cereales'), 5);
+  assert.throws(() => ordre(sim, 1, a1, s1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 5000, qte: 6 }), /Stock disponible insuffisant/);
+  assert.throws(() => ordre(sim, 1, a1, s1, { ville: 'paris', produit: 'meubles', sens: 'achat', prix: 10_000_000, qte: 10 }), /Argent disponible insuffisant/);
+  // Un ordre doit partir d'un lieu de la même ville.
+  assert.throws(() => ordre(sim, 1, a1, s1, { ville: 'lyon', produit: 'pain', sens: 'achat', prix: 300, qte: 1 }), /pas à Lyon/);
+  // ... et d'un lieu qui appartient à l'entreprise.
+  assert.throws(() => ordre(sim, 1, a1, { id: 's2' }, { ville: 'paris', produit: 'pain', sens: 'achat', prix: 300, qte: 1 }), /Lieu inconnu/);
 });
 
 test("l'annulation libère tout ce qui était bloqué", () => {
-  const { sim, a1 } = monde();
-  const { ordre } = sim.passerOrdreJoueur(1, { ville: 'lyon', produit: 'pain', sens: 'achat', prix: 300, qte: 100 }, T0);
-  const { ordre: v } = sim.passerOrdreJoueur(1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 5000, qte: 15 }, T0);
-  sim.annulerOrdreJoueur(1, ordre.id);
-  sim.annulerOrdreJoueur(1, v.id);
+  const { sim, a1, s1 } = monde();
+  const r1 = ordre(sim, 1, a1, s1, { ville: 'paris', produit: 'pain', sens: 'achat', prix: 300, qte: 100 });
+  const r2 = ordre(sim, 1, a1, s1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 5000, qte: 15 });
+  const placeAvant = s1.reserve.m3;
+  assert.ok(placeAvant > 0, "l'achat réserve de la place dans le lieu");
+  sim.annulerOrdreJoueur(1, r1.ordre);
+  sim.annulerOrdreJoueur(1, r2.ordre);
   assert.equal(a1.argentEngage, 0);
-  assert.equal(ordres.stockDisponible(a1, 'paris', 'cereales'), 20);
+  assert.ok(Math.abs(s1.reserve.m3) < 1e-9, 'la place réservée est libérée');
+  assert.equal(lieux.disponible(s1, 'cereales'), 20);
   assert.deepEqual(Object.keys(a1.ordres), []);
-  assert.throws(() => sim.annulerOrdreJoueur(1, ordre.id), /introuvable/);
+  assert.throws(() => sim.annulerOrdreJoueur(1, r1.ordre), /introuvable/);
 });
 
 test('un échange entre joueurs : prix du premier arrivé, taxe des deux côtés, argent conservé', () => {
-  const { sim, a1, a2 } = monde();
+  const { sim, a1, s1, a2, s2 } = monde();
   const masseAvant = argent.masseMonetaire(sim.etat);
   const taxesAvant = sim.etat.flux.totaux.taxe_transactions;
   // Alice vend 10 q de céréales à 20 € ; Bob achète à 25 € max → échange à 20 €.
-  sim.passerOrdreJoueur(1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 2000, qte: 10 }, T0);
+  ordre(sim, 1, a1, s1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 2000, qte: 10 });
   const argentA = a1.argent;
   const argentB = a2.argent;
-  const r = sim.passerOrdreJoueur(2, { ville: 'paris', produit: 'cereales', sens: 'achat', prix: 2500, qte: 10 }, T0);
+  const r = ordre(sim, 2, a2, s2, { ville: 'paris', produit: 'cereales', sens: 'achat', prix: 2500, qte: 10 });
   assert.equal(r.echanges.length, 1);
-  assert.equal(r.echanges[0].prix, 2000);
+  assert.equal(r.echanges[0].prix, 20);
   const taxe = Math.round(20000 * 0.003); // 60 centimes
   assert.equal(a2.argent, argentB - 20000 - taxe);
   assert.equal(a1.argent, argentA + 20000 - taxe);
   assert.equal(a2.argentEngage, 0, 'la réservation est entièrement libérée');
-  assert.equal(ordres.stock(a2, 'paris', 'cereales'), 30);
-  assert.equal(ordres.stock(a1, 'paris', 'cereales'), 10);
+  // La marchandise a physiquement changé de lieu : de la réserve d'Alice à celle de Bob.
+  assert.equal(lieux.stock(s2, 'cereales'), 30);
+  assert.equal(lieux.stock(s1, 'cereales'), 10);
   assert.equal(sim.etat.flux.totaux.taxe_transactions - taxesAvant, 2 * taxe);
   // Seules les taxes ont détruit de l'argent, et le grand livre le sait.
   assert.equal(argent.masseMonetaire(sim.etat), masseAvant - 2 * taxe);
   assert.equal(argent.masseMonetaire(sim.etat), argent.soldeTheorique(sim.etat));
+  // Chaque entreprise a sa comptabilité, qui retombe sur sa trésorerie au centime près.
+  assert.equal(compta.tresorerieTheorique(a1), a1.argent);
+  assert.equal(compta.tresorerieTheorique(a2), a2.argent);
   // L'échange est mémorisé pour l'historique des joueurs.
   assert.equal(sim.aEcrire.echangesJoueurs.length, 2);
 });
 
 test("on ne peut pas croiser ses propres ordres", () => {
-  const { sim } = monde();
-  sim.passerOrdreJoueur(1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 2000, qte: 5 }, T0);
-  assert.throws(() => sim.passerOrdreJoueur(1, { ville: 'paris', produit: 'cereales', sens: 'achat', prix: 2100, qte: 5 }, T0), /propres ordres/);
+  const { sim, a1, s1 } = monde();
+  ordre(sim, 1, a1, s1, { ville: 'paris', produit: 'cereales', sens: 'vente', prix: 2000, qte: 5 });
+  assert.throws(() => ordre(sim, 1, a1, s1, { ville: 'paris', produit: 'cereales', sens: 'achat', prix: 2100, qte: 5 }), /propres ordres/);
 });
 
 test('un joueur peut vendre directement aux habitants entre deux pas', () => {
@@ -143,11 +159,16 @@ test('un joueur peut vendre directement aux habitants entre deux pas', () => {
   boulangerie.stocks.paris.farine = 0;
   boulangerie.argent = 0;
   sim.executerPas();
-  const j = sim.creerJoueur(1, 'alice', 'paris', T0);
-  require('../server/moteur/ordres').ajouterStock(j, 'paris', 'pain', 50);
+  const { ent, site } = entrepriseTest(sim, 1, { ville: 'paris', stocks: { pain: [50, 150] }, t: sim.etat.dernierPas });
   const meilleur = sim.etat.marches['paris|pain'].achats[0];
   assert.ok(meilleur, 'les habitants ont des ordres d\'achat ouverts');
-  const r = sim.passerOrdreJoueur(1, { ville: 'paris', produit: 'pain', sens: 'vente', prix: 1, qte: 5 }, T0);
+  const r = sim.passerOrdreJoueur(1, { entreprise: ent.id, lieu: site.id, ville: 'paris', produit: 'pain', sens: 'vente', prix: 1, qte: 5 }, sim.etat.dernierPas);
   assert.ok(r.echanges.length >= 1);
-  assert.equal(r.echanges[0].prix, meilleur.prix, "le prix est celui de l'acheteur qui attendait");
+  assert.equal(r.echanges[0].prix, meilleur.prix / 100, "le prix est celui de l'acheteur qui attendait");
+});
+
+test("depuis P2, un joueur ne passe plus d'ordre en son nom propre", () => {
+  const { sim } = monde();
+  const j = sim.agentJoueur(1);
+  assert.throws(() => ordres.placerOrdre(sim.contexte(T0), j, { ville: 'paris', produit: 'pain', sens: 'achat', prix: 300, qte: 1 }), /au nom d'une entreprise/);
 });

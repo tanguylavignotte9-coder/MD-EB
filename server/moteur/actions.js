@@ -144,6 +144,7 @@ const ACTIONS = {
     }
     const r = ordres.placerOrdre(ctx, ent, { ville: p.ville, produit: p.produit, sens: p.sens, prix: p.prix, qte: p.qte, lieu: p.lieu });
     return {
+      ordre: r.ordre.qte > 0 ? r.ordre.id : null,
       execute: r.echanges.reduce((s, e) => s + e.quantite, 0),
       reste: r.ordre.qte,
       echanges: r.echanges.map((e) => ({ quantite: e.quantite, prix: e.prix / 100 })),

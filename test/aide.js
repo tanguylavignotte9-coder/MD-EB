@@ -18,6 +18,31 @@ function regles(parametres) {
   return chargerRegles({ parametres });
 }
 
+/*
+ * Monte rapidement une entreprise de test : fondée, avec un site en service (travaux terminés
+ * d'office) dans une ville. Les marchandises de départ éventuelles sont posées dans le site
+ * au coût indiqué (en centimes par unité).
+ */
+function entrepriseTest(sim, compteId, { ville = 'paris', type = 'reserve', capital = 5000000, t = T0, nom = null, stocks = {} } = {}) {
+  const lieux = require('../server/moteur/lieux');
+  if (!sim.agentJoueur(compteId)) sim.creerJoueur(compteId, `joueur${compteId}`, ville, t);
+  const { entreprise } = sim.action(compteId, 'fonderEntreprise', { nom: nom || `Test ${compteId}-${sim.etat.seq.entreprise + 1}`, ville, capital }, t);
+  const taille = sim.regles.siteParId[type].emplacement;
+  const emp = Object.values(sim.etat.emplacements).find((e) => e.ville === ville && e.taille === taille && !e.ent);
+  sim.action(compteId, 'acquerirEmplacement', { entreprise, emplacement: emp.id, mode: 'location' }, t);
+  const { site } = sim.action(compteId, 'construireSite', { entreprise, emplacement: emp.id, type }, t);
+  const s = sim.etat.sites[site];
+  s.statut = 'actif';
+  s.etatProd = 'actif';
+  s.valeurAmortissable = s.valeurConstruction;
+  for (const [p, [q, cout]] of Object.entries(stocks)) {
+    lieux.ajouter(s, p, q, q * cout);
+    // Marchandise posée par le test : on l'inscrit au stock de début de jour (pas un « produit » comptable).
+    sim.etat.agents[entreprise].compta.stocksDebutJour += q * cout;
+  }
+  return { ent: sim.etat.agents[entreprise], site: s };
+}
+
 // Application complète, base en mémoire, serveur HTTP sur un port libre.
 async function demarrerApp(options = {}) {
   const horloge = options.horloge || horlogeFactice();
@@ -59,4 +84,5 @@ function client(base) {
   };
 }
 
-module.exports = { T0, JOUR, HEURE, horlogeFactice, regles, demarrerApp, client };
+module.exports = {
+  entrepriseTest, T0, JOUR, HEURE, horlogeFactice, regles, demarrerApp, client };
