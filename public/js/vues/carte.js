@@ -2,7 +2,8 @@
 import { api, surMessage } from '../api.js';
 import { h, s, vider } from '../dom.js';
 import { val } from '../infobulle.js';
-import { tableau, td, limiter } from './commun.js';
+import { tableau, td, limiter, ETATS_SITE } from './commun.js';
+import { maintenant } from '../app.js';
 import { CONTOUR, CORSE, projeter } from '../carte-france.js';
 
 const NOMS_TAGS = { cereales: 'Terres à blé', bois: 'Forêts', port: 'Port pétrolier', raffinerie: 'Raffinerie' };
@@ -18,6 +19,9 @@ export async function vueCarte(conteneur, params) {
   let villeChoisie = params[0] || null;
   let produit = sessionStorage.getItem('mdeb-carte-produit') || 'pain';
   let monde = await api.get('/api/monde');
+  // Mes sites et mes camions (positions estimées entre deux villes, heure d'arrivée).
+  let moi = await api.get('/api/carte-entreprises').catch(() => ({ sites: [], vehicules: [], occupation: {} }));
+  let calqueCamions = null;
   if (!monde.ressources.some((p) => p.id === produit)) produit = monde.ressources[0].id;
 
   const zoneCarte = h('div', { class: 'bloc s7' });
@@ -45,6 +49,19 @@ export async function vueCarte(conteneur, params) {
       s('text', { class: 'prix', x: gauche ? x - r - 3 : x + r + 3, y: y + 12, 'text-anchor': gauche ? 'end' : 'start' }, prix && prix.v !== null ? `${prix.v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${prix.u}` : ''));
       svg.append(groupe);
     }
+    // Mes sites : petits carrés autour de la ville (couleur = état).
+    const parVille = {};
+    for (const site of moi.sites) (parVille[site.ville] = parVille[site.ville] || []).push(site);
+    for (const [ville, liste] of Object.entries(parVille)) {
+      const [x, y] = positions[ville];
+      liste.forEach((site, i) => {
+        svg.append(s('rect', { class: `site-carte ${ETATS_SITE(site.etatProd)}`, x: x - 14 + (i % 5) * 7, y: y + 8 + Math.floor(i / 5) * 7, width: 5, height: 5,
+          onclick: () => { location.hash = `#/entreprises/${site.entreprise}/site/${site.id}`; } }, s('title', {}, `${site.nom} (${site.type})`)));
+      });
+    }
+    calqueCamions = s('g', { class: 'camions' });
+    svg.append(calqueCamions);
+    placerCamions(positions);
     const choix = h('select', { 'aria-label': 'Produit affiché', onchange: (e) => { produit = e.target.value; sessionStorage.setItem('mdeb-carte-produit', produit); dessinerCarte(); } },
       monde.ressources.map((p) => h('option', { value: p.id, selected: p.id === produit }, p.nom)));
     vider(zoneCarte,
@@ -52,6 +69,35 @@ export async function vueCarte(conteneur, params) {
       h('div', { class: 'selecteurs' }, h('label', { class: 'doux petit' }, 'Prix affichés : ', choix)),
       svg);
   };
+
+  // Position estimée d'un camion : interpolation linéaire entre les deux villes selon l'heure.
+  function placerCamions(positions) {
+    if (!calqueCamions) return;
+    const t = maintenant();
+    vider(calqueCamions);
+    for (const v of moi.vehicules) {
+      let x;
+      let y;
+      let titre;
+      if (v.trajet) {
+        const a = positions[v.trajet.de];
+        const b = positions[v.trajet.vers];
+        const f = Math.min(1, Math.max(0, (t - v.trajet.departT) / (v.trajet.arriveeT - v.trajet.departT)));
+        x = a[0] + (b[0] - a[0]) * f;
+        y = a[1] + (b[1] - a[1]) * f;
+        titre = `${v.nom} → ${monde.villes.find((c) => c.id === v.trajet.vers).nom}, arrivée ${v.trajet.arrivee}`;
+        calqueCamions.append(s('line', { class: 'route', x1: a[0], y1: a[1], x2: b[0], y2: b[1] }));
+      } else {
+        if (!v.ville) continue;
+        [x, y] = positions[v.ville];
+        x += 10;
+        y -= 12;
+        titre = `${v.nom} (garé)`;
+      }
+      calqueCamions.append(s('text', { class: `camion${v.trajet ? ' en-route' : ''}`, x, y, 'text-anchor': 'middle',
+        onclick: () => { location.hash = `#/logistique/${v.id}`; } }, '🚚', s('title', {}, titre)));
+    }
+  }
 
   const dessinerVille = async () => {
     if (!villeChoisie) {
@@ -71,6 +117,10 @@ export async function vueCarte(conteneur, params) {
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Habitants'), val(p.habitants)),
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, "Pouvoir d'achat"), val(p.pouvoirAchat)),
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Épargne des habitants'), val(p.epargne))),
+      moi.occupation[v.id] ? h('p', {}, `Emplacements libres : ${moi.occupation[v.id].libres} / ${moi.occupation[v.id].total} · `,
+        h('a', { href: '#/entreprises' }, 'immobilier →')) : null,
+      moi.sites.filter((x) => x.ville === v.id).length ? h('p', {}, 'Mes sites ici : ',
+        moi.sites.filter((x) => x.ville === v.id).map((x) => h('a', { class: `pastille ${ETATS_SITE(x.etatProd)}`, href: `#/entreprises/${x.entreprise}/site/${x.id}` }, x.nom))) : null,
       h('h3', {}, 'Marchés'),
       tableau(['Produit', { texte: 'Prix', classe: 'n' }, { texte: '24 h', classe: 'n' }],
         v.marches.map((m) => h('tr', { class: 'cliquable', onclick: () => { location.hash = `#/marches/${v.id}/${m.produit}`; } },
@@ -93,9 +143,13 @@ export async function vueCarte(conteneur, params) {
   const recharger = limiter(async () => {
     try {
       monde = await api.get('/api/monde');
+      moi = await api.get('/api/carte-entreprises').catch(() => moi);
       dessinerCarte();
       await dessinerVille();
     } catch { /* on réessaiera au prochain pas */ }
   }, 2000);
-  return surMessage((m) => { if (m.type === 'pas') recharger(); });
+  // Les camions avancent sur la carte toutes les 20 secondes (calcul local, sans requête).
+  const minuterie = setInterval(() => placerCamions(Object.fromEntries(monde.villes.map((v) => [v.id, projeter(v.lat, v.lon)]))), 20000);
+  const desabonner = surMessage((m) => { if (m.type === 'pas' || m.type === 'notification') recharger(); });
+  return () => { clearInterval(minuterie); desabonner(); };
 }

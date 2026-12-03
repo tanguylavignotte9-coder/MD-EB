@@ -8,6 +8,11 @@ import { vueCarte } from './vues/carte.js';
 import { vueMarches } from './vues/marches.js';
 import { vueWiki } from './vues/wiki.js';
 import { vueBientot } from './vues/bientot.js';
+import { vueEntreprises } from './vues/entreprises.js';
+import { vueLogistique } from './vues/logistique.js';
+import { vueFinances } from './vues/finances.js';
+import { majCloche } from './vues/commun.js';
+import { notifier } from './dom.js';
 
 const contenu = document.getElementById('contenu');
 const nav = document.getElementById('nav');
@@ -50,9 +55,9 @@ const ECRANS = {
   carte: vueCarte,
   marches: vueMarches,
   wiki: vueWiki,
-  entreprises: vueBientot,
-  logistique: vueBientot,
-  finances: vueBientot,
+  entreprises: vueEntreprises,
+  logistique: vueLogistique,
+  finances: vueFinances,
   messages: vueBientot,
 };
 
@@ -78,8 +83,13 @@ async function router() {
 
 async function demarrerSession() {
   await chargerEtat();
-  if (contexte.etat.compte) connecterTempsReel();
-  else deconnecterTempsReel();
+  if (contexte.etat.compte) {
+    connecterTempsReel();
+    api.get('/api/notifications').then((n) => majCloche(n.nonLues)).catch(() => {});
+  } else {
+    deconnecterTempsReel();
+    document.getElementById('cloche').hidden = true;
+  }
   contexte.monde = null;
   await router();
 }
@@ -97,6 +107,12 @@ window.addEventListener('mdeb:deconnecte', () => {
 // À chaque pas de simulation, on remet l'horloge à l'heure (et son infobulle à jour).
 surMessage((m) => {
   if (m.type === 'pas') chargerEtat().catch(() => {});
+  // Notification personnelle (camion arrivé, site arrêté, ordre exécuté...) : bandeau + cloche.
+  if (m.type === 'notification') {
+    notifier(m.texte);
+    const el = document.getElementById('cloche');
+    majCloche((Number(el.dataset.n) || 0) + 1);
+  }
 });
 
 window.addEventListener('hashchange', router);

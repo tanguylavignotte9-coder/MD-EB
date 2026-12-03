@@ -33,7 +33,21 @@ export async function vueMarches(conteneur, params, { contexte }) {
   const zoneActeurs = h('section', { class: 'bloc s6' });
 
   // --- Formulaire d'ordre (jamais redessiné : on ne perd pas la saisie) ----------
+  // Depuis P2 : on agit au nom d'une entreprise, depuis un de ses lieux (site ou véhicule garé) DANS cette ville.
   let sens = 'achat';
+  const selLieu = h('select', { 'aria-label': 'Lieu de livraison ou de départ', onchange: () => majApercu() });
+  const choixLieux = () => (d.moi ? d.moi.entreprises.flatMap((ent) => ent.lieux.map((l) => ({ ent, l }))) : []);
+  function remplirLieux() {
+    const avant = selLieu.value;
+    const liste = choixLieux();
+    vider(selLieu, liste.map(({ ent, l }) => h('option', { value: `${ent.id}|${l.id}`, selected: `${ent.id}|${l.id}` === avant },
+      `${ent.nom} — ${l.vehicule ? '🚚 ' : ''}${l.nom} (dispo : ${formater(l.disponible)} ${d.symbole}, place : ${formater(l.placeLibre)})`)));
+    selLieu.disabled = liste.length === 0;
+  }
+  const lieuChoisi = () => {
+    const [ent, lieu] = String(selLieu.value || '').split('|');
+    return lieu ? { entreprise: ent, lieu } : null;
+  };
   const quantite = h('input', { type: 'number', min: '1', step: '1', inputmode: 'numeric', value: '10', 'aria-label': 'Quantité' });
   const prix = h('input', { type: 'number', min: '0.01', step: '0.01', inputmode: 'decimal', 'aria-label': 'Prix unitaire en euros' });
   const apercu = h('div', { class: 'apercu' });
@@ -83,9 +97,14 @@ export async function vueMarches(conteneur, params, { contexte }) {
   const formulaire = h('form', { class: 'formulaire', onsubmit: async (e) => {
     e.preventDefault();
     erreur.textContent = '';
+    const choix = lieuChoisi();
+    if (!choix) {
+      erreur.textContent = `Il vous faut un site en service ou un véhicule garé à ${d.nomVille} pour acheter ou vendre ici.`;
+      return;
+    }
     bouton.disabled = true;
     try {
-      const r = await api.post('/api/ordres', { ville, produit, sens, quantite: Number(quantite.value), prix: Number(prix.value) });
+      const r = await api.post('/api/ordres', { ...choix, ville, produit, sens, quantite: Number(quantite.value), prix: Number(prix.value) });
       if (r.execute > 0 && r.reste === 0) notifier(`Ordre exécuté : ${formater(r.execute)} ${d.symbole}.`);
       else if (r.execute > 0) notifier(`Exécuté en partie (${formater(r.execute)} ${d.symbole}) ; le reste attend dans le carnet.`);
       else notifier("Ordre placé dans le carnet : il attend qu'une contrepartie l'accepte.");
@@ -97,6 +116,7 @@ export async function vueMarches(conteneur, params, { contexte }) {
     }
   } },
   h('div', { class: 'onglets' }, ongletAchat, ongletVente),
+  h('label', {}, 'Pour (entreprise et lieu)', selLieu),
   h('label', {}, `Quantité (${d.unite})`, quantite),
   h('label', {}, `Prix limite (€ par ${d.symbole})`, prix),
   h('div', { class: 'actions' },
@@ -132,11 +152,16 @@ export async function vueMarches(conteneur, params, { contexte }) {
       h('p', { class: 'petit doux' }, 'En haut (rouge) : les vendeurs. En bas (vert) : les acheteurs. Touchez une quantité pour voir qui est derrière.'));
 
     const moi = d.moi;
-    vider(zonePosition, moi ? h('div', { class: 'chiffres' },
-      h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, `Mon stock à ${d.nomVille}`), val(moi.stock)),
-      h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Mon argent disponible'), val(moi.argent))) : null);
+    remplirLieux();
+    vider(zonePosition, moi ? [
+      !moi.entreprises.length ? h('p', { class: 'vide-texte' }, 'Fondez une entreprise pour acheter et vendre. ', h('a', { href: '#/entreprises' }, 'Entreprises →'))
+        : !choixLieux().length ? h('p', { class: 'vide-texte' }, `Aucun de vos sites ou véhicules à ${d.nomVille} ne peut recevoir ce produit. `, h('a', { href: `#/entreprises` }, 'Immobilier →')) : null,
+      moi.entreprises.map((ent) => h('div', { class: 'chiffres' },
+        h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, `Trésorerie — ${ent.nom}`), val(ent.tresorerie)),
+        h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, "Encore achetable aujourd'hui"), val({ v: ent.quota.reste, u: d.symbole, d: 'Règle anti-accaparement', w: 'automatiser', l: [{ t: `Une entreprise achète au plus ${formater(ent.quota.quota)} ${d.symbole} par jour sur ce marché (30 % de la demande des habitants).`, v: ent.quota.quota, u: d.symbole }, { t: "Reste pour aujourd'hui", v: ent.quota.reste, u: d.symbole, o: '=' }] })))),
+    ] : null);
 
-    vider(zoneMesOrdres, h('h2', {}, 'Mes ordres sur ce marché'), tableauOrdres(moi ? moi.ordres : [], rafraichir, false));
+    vider(zoneMesOrdres, h('h2', {}, 'Mes ordres sur ce marché'), tableauOrdres(moi ? moi.ordres : [], rafraichir, false, true));
 
     vider(zoneEchanges, h('h2', {}, 'Derniers échanges'),
       tableau(['Heure', { texte: 'Quantité', classe: 'n' }, { texte: 'Prix', classe: 'n' }, 'Acheteur', 'Vendeur'],

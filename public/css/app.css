@@ -253,3 +253,59 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .centre { text-align: center; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .vide-texte { color: var(--texte-doux); font-style: italic; }
+
+/* ---------------------------------------------------------------- P2 : entreprises, logistique, finances */
+.pastille { display: inline-block; font-size: 0.78rem; padding: 1px 8px; border-radius: 10px; margin: 2px 4px 2px 0; border: 1px solid var(--bord); white-space: nowrap; }
+.pastille.ok { background: var(--achat-fond); color: var(--achat); border-color: var(--achat); }
+.pastille.ko { background: var(--vente-fond); color: var(--vente); border-color: var(--vente); }
+.pastille.moyen { background: rgba(252, 163, 17, 0.12); color: #b36b00; border-color: var(--accent); }
+.alerte { background: var(--vente-fond); border: 1px solid var(--vente); border-radius: var(--rayon); padding: 8px 12px; }
+.barre { margin: 0 0 12px; }
+.ligne-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 6px; }
+.cartes { display: grid; gap: 10px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .cartes { grid-template-columns: repeat(2, 1fr); } }
+.carte-site, .carte-entreprise { display: block; border: 1px solid var(--bord); border-radius: var(--rayon); padding: 10px 12px; background: var(--carte); color: inherit; text-decoration: none; }
+.carte-entreprise { margin-bottom: 10px; }
+.carte-entreprise:hover { background: var(--survol); }
+.carte-site.en-valeur { outline: 2px solid var(--accent); }
+.carte-site > * + * { margin-top: 6px; }
+.formulaire.en-ligne { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.formulaire.en-ligne select, .formulaire.en-ligne input { width: auto; max-width: 100%; }
+.en-ligne { display: inline-flex; gap: 4px; margin-right: 8px; }
+input.court, .court { width: 6.5em !important; }
+.replie { margin-top: 6px; }
+.replie > summary { cursor: pointer; color: var(--lien); padding: 4px 0; }
+.replie-corps { padding: 6px 0 2px; }
+.regles { list-style: none; padding: 0; margin: 0; }
+.regles li { border-bottom: 1px solid var(--bord); padding: 6px 0; }
+.regles li.inactive { opacity: 0.55; }
+.notifs { list-style: none; padding: 0; margin: 0; }
+.notifs li { padding: 4px 0; border-bottom: 1px solid var(--bord); }
+.notifs li.lue { opacity: 0.65; }
+.onglets-page { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.onglets-page a { padding: 4px 10px; border: 1px solid var(--bord); border-radius: 14px; text-decoration: none; }
+.onglets-page a.actif { background: var(--entete); color: var(--entete-texte); border-color: var(--entete); }
+.progression { height: 6px; background: var(--survol); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.progression > div { height: 100%; background: var(--accent); }
+.navette { border-left: 3px solid var(--accent); padding-left: 8px; }
+.bilan { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 600px) { .bilan { grid-template-columns: 1fr 1fr; } }
+.bilan td { white-space: normal; }
+.grille-marges { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .grille-marges { grid-template-columns: repeat(3, 1fr); } }
+tr.total td { font-weight: 650; border-top: 2px solid var(--bord); }
+tr.mien { font-weight: 650; }
+.cloche { position: relative; text-decoration: none; font-size: 1.05rem; opacity: 0.6; }
+.cloche.active { opacity: 1; }
+.cloche.active::after { content: attr(data-n); position: absolute; top: -6px; right: -10px; background: var(--baisse); color: #fff; font-size: 0.65rem; font-weight: 700; border-radius: 8px; padding: 0 4px; }
+.carte-france .site-carte { stroke: var(--carte); stroke-width: 0.8; cursor: pointer; }
+.carte-france .site-carte.ok { fill: var(--achat); }
+.carte-france .site-carte.ko { fill: var(--vente); }
+.carte-france .site-carte.moyen { fill: var(--accent); }
+.carte-france .camion { font-size: 13px; cursor: pointer; }
+.carte-france .route { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.8; }
+/* Sur téléphone : boutons assez gros pour le pouce. */
+@media (max-width: 720px) {
+  .bouton.mini, .bouton.secondaire.mini { padding: 7px 12px; }
+  .titre-page { gap: 6px 10px; }
+}

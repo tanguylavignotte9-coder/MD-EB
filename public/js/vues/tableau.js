@@ -2,11 +2,11 @@
 import { api, surMessage } from '../api.js';
 import { h, vider, formater } from '../dom.js';
 import { val } from '../infobulle.js';
-import { tableau, td, tableauOrdres, limiter } from './commun.js';
+import { tableau, td, tableauOrdres, limiter, majCloche } from './commun.js';
 
 export async function vueTableau(conteneur) {
   const dessiner = async () => {
-    const d = await api.get('/api/tableau');
+    const [d, n] = await Promise.all([api.get('/api/tableau'), api.get('/api/notifications')]);
     const j = d.joueur;
     vider(conteneur,
       h('div', { class: 'titre-page' },
@@ -14,23 +14,29 @@ export async function vueTableau(conteneur) {
         h('span', { class: 'doux' }, 'Heure de Paris : ', val(d.horloge.texte))),
       h('div', { class: 'grille' },
         h('section', { class: 'bloc s8' },
-          h('h2', {}, 'Mon compte', h('small', {}, `compte ouvert à ${j.nomVilleDepart}`)),
+          h('h2', {}, 'Mon compte', h('small', {}, `inscrit à ${j.nomVilleDepart}`)),
           h('div', { class: 'chiffres' },
             h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Patrimoine'), h('span', { class: 'grand' }, val(j.patrimoine))),
-            h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Argent disponible'), h('span', { class: 'grand' }, val(j.argent))),
+            h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Fortune personnelle'), h('span', { class: 'grand' }, val(j.argent))),
             h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Ordres ouverts'), h('span', { class: 'grand' }, String(j.ordres.length)))),
-          h('h3', {}, 'Mes stocks'),
-          tableau(['Ville', 'Produit', { texte: 'Disponible', classe: 'n' }, { texte: 'Dernier prix', classe: 'n' }, ''],
-            j.stocks.map((s) => h('tr', {},
-              td(s.nomVille), td(s.nomProduit), td(val(s.stock), 'n'), td(val(s.prix), 'n'),
-              td(h('a', { href: `#/marches/${s.ville}/${s.produit}` }, 'Marché →')))),
-            'Aucun stock. Achetez sur un marché pour commencer.'),
+          h('h3', {}, 'Mes entreprises'),
+          j.entreprises.length ? tableau(['Entreprise', 'État', { texte: 'Trésorerie', classe: 'n' }, { texte: "Résultat aujourd'hui", classe: 'n' }, 'Sites'],
+            j.entreprises.map((e) => h('tr', { class: 'cliquable', onclick: () => { location.hash = `#/entreprises/${e.id}`; } },
+              td(h('a', { href: `#/entreprises/${e.id}` }, e.nom)),
+              td(e.statut === 'active' ? 'Active' : '⚠ Cessation', e.statut === 'active' ? null : 'erreur'),
+              td(val(e.tresorerie), 'n'), td(val(e.resultatJour, { signe: true }), 'n'),
+              td(e.sites.length ? e.sites.map((x) => h('span', { class: `pastille ${x.etatProd.startsWith('arret') || x.etatProd === 'cessation' ? 'ko' : x.etatProd.startsWith('ralenti') ? 'moyen' : 'ok'}`, title: `${x.nom} : ${x.texte}` }, x.nom)) : h('span', { class: 'doux' }, 'aucun')))))
+            : h('p', {}, "Vous n'avez pas encore d'entreprise. ", h('a', { class: 'bouton mini', href: '#/entreprises' }, 'Fonder une entreprise'), ' ', h('a', { href: '#/wiki/ma-premiere-semaine' }, 'Guide : ma première semaine')),
+          h('h3', {}, 'Notifications', n.nonLues ? h('small', {}, ` ${n.nonLues} non lue(s) · `, h('button', { class: 'bouton-discret', onclick: async () => { await api.post('/api/notifications/lues'); majCloche(0); dessiner(); } }, 'tout marquer comme lu')) : null),
+          n.notifications.length ? h('ul', { class: 'notifs' }, n.notifications.slice(0, 12).map((x) => h('li', { class: x.lue ? 'lue' : null },
+            h('span', { class: 'doux petit' }, x.heure), ' ', x.lien ? h('a', { href: x.lien }, x.texte) : x.texte)))
+            : h('p', { class: 'vide-texte' }, 'Aucune notification.'),
           h('h3', {}, 'Mes ordres ouverts'),
           tableauOrdres(j.ordres, dessiner),
           h('h3', {}, 'Mes dernières transactions'),
-          tableau(['Quand', 'Marché', 'Sens', { texte: 'Quantité', classe: 'n' }, { texte: 'Prix', classe: 'n' }, { texte: 'Taxe', classe: 'n' }, 'Avec'],
+          tableau(['Quand', 'Entreprise', 'Marché', 'Sens', { texte: 'Quantité', classe: 'n' }, { texte: 'Prix', classe: 'n' }, { texte: 'Taxe', classe: 'n' }, 'Avec'],
             j.historique.map((e) => h('tr', {},
-              td(e.heure, 'doux petit'), td(`${e.produit} · ${e.ville}`), td(e.sens === 'achat' ? 'Achat' : 'Vente', e.sens),
+              td(e.heure, 'doux petit'), td(e.entreprise || '—'), td(`${e.produit} · ${e.ville}`), td(e.sens === 'achat' ? 'Achat' : 'Vente', e.sens),
               td(`${formater(e.quantite)} ${e.symbole}`, 'n'), td(formater(e.prix, '€'), 'n'), td(formater(e.taxe, '€'), 'n'), td(e.contrepartie))),
             'Aucune transaction pour le moment.')),
         h('section', { class: 'bloc s4' },
@@ -56,6 +62,6 @@ export async function vueTableau(conteneur) {
   await dessiner();
   const recharger = limiter(() => dessiner().catch(() => {}), 2000);
   return surMessage((m) => {
-    if (m.type === 'pas' || m.type === 'marche' || m.type === 'connectes') recharger();
+    if (m.type === 'pas' || m.type === 'marche' || m.type === 'connectes' || m.type === 'notification') recharger();
   });
 }

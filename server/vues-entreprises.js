@@ -369,7 +369,11 @@ class VuesEntreprises {
         sites.push({ id: s.id, nom: s.nom, ville: s.ville, nomVille: this.nomVille(s.ville), entreprise: ent.id, statut: s.statut, stocks: this.stockLieu(s).map((x) => ({ produit: x.produit, nom: x.nom, disponible: x.disponible, symbole: x.symbole })) });
       }
     }
-    return { vehicules, sites, entreprises: ents.map((e) => ({ id: e.id, nom: e.nom })) };
+    const types = this.regles.vehicules.map((v) => ({
+      id: v.id, nom: v.nom, citerne: v.citerne, chargeT: v.chargeT, volumeM3: v.volumeM3,
+      prixAchat: euros(v.prixAchat), locationJour: euros(v.locationJour), chauffeurJour: euros(v.chauffeurJour),
+    }));
+    return { vehicules, sites, types, entreprises: ents.map((e) => ({ id: e.id, nom: e.nom, siege: e.siege })) };
   }
 
   offreVue(o, compteId, t) {
