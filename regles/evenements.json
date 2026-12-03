@@ -1,0 +1,53 @@
+{
+  "_commentaire": "Catalogue des événements du monde. Chaque type a une cause (texte du journal), une portée ('ville' = une ville tirée au sort parmi celles qui ont l'atout 'si', 'monde' = toute la France), une durée en heures [min, max], des mois possibles (1 = janvier), une probabilité par jour (multipliée par parametres.evenements.frequence), une rumeur facultative (probabilité qu'une rumeur précède l'événement, avance en heures [min, max], fiabilité = probabilité que la rumeur soit vraie) et des effets chiffrés. Effets : 'production' multiplie la capacité des producteurs (PNJ et joueurs) d'un produit dans les villes touchées ; 'cout' multiplie le coût de production des producteurs PNJ d'une recette (salaires et achats hors simulation) ; 'cours' multiplie un cours mondial (tout le pays) ; 'demande' multiplie la consommation des habitants ; 'transport' multiplie la rémunération du fret au départ des villes touchées et le coût d'acheminement des importateurs PNJ ; 'concurrent' fait ouvrir une entreprise PNJ dans la ville touchée.",
+  "types": [
+    { "id": "mauvaise-recolte", "nom": "Mauvaise récolte", "portee": "ville", "si": "cereales", "dureeH": [96, 192], "mois": [4, 5, 6, 7, 8, 9], "probaJour": 0.05,
+      "causes": ["Un gel tardif a brûlé les jeunes blés autour de {ville}.", "Une sécheresse sévère réduit les rendements céréaliers autour de {ville}.", "Des orages de grêle ont couché les blés de la plaine de {ville}."],
+      "rumeur": { "probabilite": 0.7, "avanceH": [24, 60], "fiabilite": 0.8, "texte": "Les agronomes s'inquiètent de l'état des cultures autour de {ville}." },
+      "effets": [ { "type": "production", "produit": "cereales", "facteur": 0.5 }, { "type": "cout", "recette": "culture-cereales", "facteur": 1.3 }, { "type": "cours", "cours": "cereales", "facteur": 1.15 } ] },
+
+    { "id": "envolee-petrole", "nom": "Envolée du pétrole", "portee": "monde", "dureeH": [96, 240], "probaJour": 0.035,
+      "causes": ["Tensions géopolitiques au Moyen-Orient : le baril s'envole.", "Les pays producteurs annoncent une baisse surprise de leur production.", "Un accident sur un grand oléoduc international fait flamber le brut."],
+      "rumeur": { "probabilite": 0.6, "avanceH": [24, 72], "fiabilite": 0.7, "texte": "Les courtiers parlent d'une réunion de crise des pays producteurs de pétrole." },
+      "effets": [ { "type": "cours", "cours": "petrole", "facteur": 1.35 } ] },
+
+    { "id": "penurie-carburant", "nom": "Pénurie de carburant", "portee": "ville", "si": "raffinerie", "dureeH": [48, 120], "probaJour": 0.035,
+      "causes": ["Grève à la raffinerie de {ville} : les expéditions de carburant sont au ralenti.", "Incident technique à la raffinerie de {ville}, une unité est à l'arrêt."],
+      "rumeur": { "probabilite": 0.6, "avanceH": [12, 48], "fiabilite": 0.75, "texte": "Un préavis de grève circule à la raffinerie de {ville}." },
+      "effets": [ { "type": "production", "produit": "carburant", "facteur": 0.45 }, { "type": "cout", "recette": "raffinage", "facteur": 1.08 } ] },
+
+    { "id": "greve-transports", "nom": "Grève des transports routiers", "portee": "ville", "dureeH": [24, 72], "probaJour": 0.04,
+      "causes": ["Les routiers bloquent les accès de {ville} pour protester contre les taxes.", "Mouvement social chez les transporteurs de la région de {ville}."],
+      "rumeur": { "probabilite": 0.85, "avanceH": [12, 36], "fiabilite": 0.85, "texte": "Les syndicats de routiers menacent de bloquer {ville}." },
+      "effets": [ { "type": "transport", "facteur": 1.6 } ] },
+
+    { "id": "vague-de-froid", "nom": "Vague de froid", "portee": "monde", "dureeH": [72, 168], "mois": [11, 12, 1, 2, 3], "probaJour": 0.05,
+      "causes": ["Un anticyclone sibérien plonge la France dans le froid : les chaudières au fioul tournent à plein.", "Gel et neige sur tout le pays : on se chauffe et on roule moins bien."],
+      "rumeur": { "probabilite": 0.9, "avanceH": [24, 48], "fiabilite": 0.85, "texte": "Météo-France annonce une possible vague de froid pour les prochains jours." },
+      "effets": [ { "type": "demande", "produit": "carburant", "facteur": 1.3 }, { "type": "production", "produit": "bois", "facteur": 0.7 }, { "type": "cout", "recette": "exploitation-forestiere", "facteur": 1.2 } ] },
+
+    { "id": "fete-locale", "nom": "Fête locale", "portee": "ville", "dureeH": [24, 72], "probaJour": 0.05,
+      "causes": ["C'est la grande fête de {ville} : les boulangeries sont prises d'assaut.", "Festival à {ville} : des dizaines de milliers de visiteurs en ville."],
+      "rumeur": { "probabilite": 0.9, "avanceH": [24, 72], "fiabilite": 1, "texte": "La mairie de {ville} prépare une grande fête." },
+      "effets": [ { "type": "demande", "produit": "pain", "facteur": 1.5 }, { "type": "demande", "produit": "carburant", "facteur": 1.1 } ] },
+
+    { "id": "salon-maison", "nom": "Salon de la maison", "portee": "ville", "dureeH": [48, 96], "probaJour": 0.035,
+      "causes": ["Le salon de la maison ouvre ses portes à {ville} : les meubles s'arrachent.", "Un grand magasin de {ville} lance une opération « tout pour la maison »."],
+      "rumeur": { "probabilite": 0.85, "avanceH": [24, 72], "fiabilite": 0.95, "texte": "On annonce un grand salon de la maison à {ville}." },
+      "effets": [ { "type": "demande", "produit": "meubles", "facteur": 1.8 } ] },
+
+    { "id": "tempete-forestiere", "nom": "Tempête en forêt", "portee": "ville", "si": "bois", "dureeH": [96, 192], "probaJour": 0.025,
+      "causes": ["Une tempête a couché des milliers d'arbres autour de {ville} : le bois abattu afflue.", "Après la tempête, les forestiers de {ville} doivent écouler des grumes en masse."],
+      "effets": [ { "type": "cout", "recette": "exploitation-forestiere", "facteur": 0.7 }, { "type": "cours", "cours": "bois", "facteur": 0.9 } ] },
+
+    { "id": "recolte-record", "nom": "Récolte record", "portee": "ville", "si": "cereales", "dureeH": [96, 192], "mois": [6, 7, 8, 9], "probaJour": 0.03,
+      "causes": ["Rendements exceptionnels autour de {ville} : les silos débordent.", "Une météo parfaite donne une récolte record dans la plaine de {ville}."],
+      "rumeur": { "probabilite": 0.6, "avanceH": [24, 72], "fiabilite": 0.8, "texte": "Les coopératives de {ville} parlent d'une récolte exceptionnelle." },
+      "effets": [ { "type": "cout", "recette": "culture-cereales", "facteur": 0.78 }, { "type": "cours", "cours": "cereales", "facteur": 0.92 } ] },
+
+    { "id": "ouverture-usine", "nom": "Ouverture d'une usine", "portee": "ville", "dureeH": [1, 1], "probaJour": 0.02,
+      "causes": ["Un groupe d'investisseurs installe une nouvelle unité de production à {ville}."],
+      "rumeur": { "probabilite": 0.7, "avanceH": [24, 72], "fiabilite": 0.9, "texte": "Des investisseurs visitent les zones d'activités de {ville}." },
+      "effets": [ { "type": "concurrent" } ] }
+  ]
+}

@@ -41,6 +41,9 @@ const POSTES = {
   manutention: { nom: 'Manutention', type: 'charge', description: 'Déplacements de marchandises entre deux de vos lieux dans la même ville.' },
   fret_paye: { nom: 'Transport sous-traité', type: 'charge', description: 'Missions de fret que vous avez publiées et qu\'un transporteur a livrées.' },
   interets: { nom: 'Intérêts du découvert', type: 'charge', description: 'Intérêts payés à la banque quand la trésorerie est négative.' },
+  cautions: { nom: 'Caution d\'une entreprise sœur', type: 'charge', description: 'Découvert d\'une de vos entreprises liquidée, payé par celle-ci (le dirigeant s\'était porté caution).' },
+  dettes_effacees: { nom: 'Dette effacée par la banque', type: 'produit', description: 'Part du découvert qu\'une entreprise liquidée n\'a pas pu rembourser.' },
+  plus_values: { nom: 'Plus ou moins-values de cession', type: 'produit', calcule: true, description: 'Prix de vente d\'un bien (terrain, bâtiment, véhicule) moins sa valeur nette comptable. Négative quand on revend moins cher que la valeur au bilan.' },
   amortissements: { nom: 'Amortissements', type: 'charge', calcule: true, description: 'Usure comptable des bâtiments et véhicules achetés : leur prix est réparti sur leur durée de vie.' },
   variation_stocks: { nom: 'Variation des stocks', type: 'produit', calcule: true, description: 'Valeur des stocks en fin de période − valeur en début de période. Positive si vous avez stocké (les achats correspondants ne sont pas une perte), négative si vous avez déstocké.' },
 };
@@ -56,7 +59,7 @@ const NON_MONETAIRES = new Set(Object.entries(POSTES).filter(([, p]) => p.calcul
 
 function creerCompta(jour) {
   return {
-    capital: 0, dividendes: 0, investissements: 0,
+    capital: 0, dividendes: 0, investissements: 0, cessions: 0,
     jour, duJour: {}, analytiqueJour: {}, totaux: {},
     stocksDebutJour: 0,
     journal: [],
@@ -116,7 +119,18 @@ function totalMonetaire(ent) {
 /** Trésorerie attendue d'après la comptabilité : doit être égale à ent.argent, au centime. */
 function tresorerieTheorique(ent) {
   const c = ent.compta;
-  return c.capital - c.dividendes - c.investissements + totalMonetaire(ent);
+  return c.capital - c.dividendes - c.investissements + (c.cessions || 0) + totalMonetaire(ent);
+}
+
+/**
+ * Vente d'un bien (terrain, bâtiment, véhicule) : le prix encaissé n'est pas un « produit » du
+ * compte de résultat (comme l'achat n'était pas une charge) ; seule la différence avec la valeur
+ * nette comptable (plus ou moins-value) entre dans le résultat.
+ */
+function ceder(ent, prix, valeurNette, libelle, t) {
+  ent.compta.cessions = (ent.compta.cessions || 0) + prix;
+  ecrire(ent, 'plus_values', prix - valeurNette, []);
+  journal(ent, t, libelle, prix, 'cessions');
 }
 
 /**
@@ -146,6 +160,6 @@ function resultatCumule(ent, stocksMaintenant) {
 }
 
 module.exports = {
-  POSTES, ANALYTIQUES, NON_MONETAIRES, creerCompta, ecrire, journal, apporterCapital, verserDividende, investir,
+  POSTES, ANALYTIQUES, NON_MONETAIRES, creerCompta, ecrire, journal, apporterCapital, verserDividende, investir, ceder,
   totalMonetaire, tresorerieTheorique, cloturerJour, resultatCumule,
 };

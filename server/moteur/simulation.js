@@ -34,8 +34,15 @@ const transport = require('./transport');
 const fret = require('./fret');
 const automatisation = require('./automatisation');
 const { ACTIONS } = require('./actions');
+const effets = require('./effets');
+const evenements = require('./evenements');
+const actus = require('./actus');
+const concurrents = require('./concurrents');
+const liquidation = require('./liquidation');
+const cessions = require('./cessions');
+const { lireChemin, ecrireChemin } = require('../regles');
 
-const VERSION_ETAT = 2;
+const VERSION_ETAT = 3;
 
 // Structures ajoutées en P2 (création d'un monde, ou migration d'un monde de P1).
 function ajouterStructuresP2(regles, etat) {
@@ -72,6 +79,45 @@ function migrerV1(regles, etat) {
   etat.version = 2;
 }
 
+// Structures ajoutées en P3 : monde vivant, fin de vie des entreprises, réglages de l'administrateur.
+function ajouterStructuresP3(regles, etat) {
+  evenements.creerStructures(regles, etat);
+  etat.actus = [];
+  etat.seqActu = 0;
+  etat.prixReleve = {};
+  etat.cessions = { offres: [], seq: 0 };
+  etat.entreprisesFermees = [];
+  etat.concurrents = { seq: 0, derniereCreationT: null };
+  etat.reglages = {};
+}
+
+/*
+ * Migration d'une partie de P2 (version 2) vers P3 (version 3) : rien n'est perdu, on ajoute
+ * seulement les nouvelles structures. Le monde existant n'a pas de « période calme » : les
+ * événements peuvent commencer dès le redémarrage (il a déjà vécu).
+ */
+function migrerV2(regles, etat) {
+  ajouterStructuresP3(regles, etat);
+  for (const id of etat.idsEntreprises) {
+    const ent = etat.agents[id];
+    if (ent.compta.cessions === undefined) ent.compta.cessions = 0;
+    ent.historique = ent.historique || [];
+  }
+  etat.version = 3;
+}
+
+/*
+ * Réglages de l'administrateur (regles/reglages.json) : les valeurs modifiées en jeu sont gardées
+ * dans etat.reglages et appliquées par-dessus regles/parametres.json. On repart toujours des
+ * valeurs du fichier, pour qu'un réglage annulé revienne bien à sa valeur d'origine.
+ */
+function appliquerReglages(regles, etat) {
+  for (const [chemin, g] of Object.entries(regles.reglageParChemin || {})) {
+    const v = etat.reglages && Object.prototype.hasOwnProperty.call(etat.reglages, chemin) ? etat.reglages[chemin] : g.defaut;
+    ecrireChemin(regles.parametres, chemin, v);
+  }
+}
+
 class Simulation {
   /**
    * @param regles  règles chargées (server/regles.js)
@@ -83,11 +129,15 @@ class Simulation {
     this.fuseau = regles.parametres.temps.fuseau;
     this.etat = etat || Simulation.creerMonde(regles, options.t0 ?? 0);
     if (this.etat.version === 1) migrerV1(regles, this.etat);
+    if (this.etat.version === 2) migrerV2(regles, this.etat);
     if (this.etat.version !== VERSION_ETAT) throw new Error(`Version de sauvegarde inconnue (${this.etat.version})`);
     // Ce qui doit être écrit en base à la prochaine sauvegarde.
-    this.aEcrire = { bougies: [], echangesJoueurs: [], journees: [], comptaJours: [], notifications: [] };
-    // Mesure du temps de calcul des pas (pour le rapport de simulation).
-    this.mesure = { pas: 0, ms: 0, max: 0 };
+    this.aEcrire = { bougies: [], echangesJoueurs: [], journees: [], comptaJours: [], notifications: [], actus: [] };
+    // Mesure du temps de calcul des pas (rapport de simulation, écran d'administration).
+    this.mesure = { pas: 0, ms: 0, max: 0, derniers: [] };
+    appliquerReglages(regles, this.etat);
+    // Facteurs des saisons et des événements pour le pas en cours (recalculés à chaque pas).
+    this.effets = effets.facteurs(regles, this.etat, this.etat.dernierPas);
     // Fonctions appelées par le serveur (notifications temps réel).
     this.surEchange = null;
   }
@@ -121,24 +171,30 @@ class Simulation {
       }
     }
     ajouterStructuresP2(regles, etat);
+    ajouterStructuresP3(regles, etat);
     return etat;
   }
 
   // Contexte transmis aux fonctions du moteur.
   contexte(t, extra = {}) {
-    return {
+    const ctx = {
       etat: this.etat,
       regles: this.regles,
       t,
+      effets: this.effets,
       surEchange: (e) => this._echange(e),
       bougiesFermees: this.aEcrire.bougies,
       notifier: (compteId, n) => this.notifier(compteId, n, t),
+      actu: (a) => actus.publier(this.etat, this.regles, a, t, this.aEcrire.actus),
       ...extra,
     };
+    ctx.ouvrirConcurrent = (ville) => concurrents.ouvrir(ctx, ville);
+    return ctx;
   }
 
-  /** Notification pour un joueur (écrite en base, envoyée en temps réel). */
+  /** Notification pour un joueur (écrite en base, envoyée en temps réel). Les entreprises PNJ n'en reçoivent pas. */
   notifier(compteId, n, t) {
+    if (!(compteId > 0)) return;
     this.aEcrire.notifications.push({ t, compteId, type: n.type, entreprise: n.entreprise || null, texte: n.texte, lien: n.lien || null });
   }
 
@@ -187,7 +243,18 @@ class Simulation {
     }
 
     const dtH = regles.parametres.temps.pasMinutes / 60;
+    this.effets = effets.facteurs(regles, etat, t);
     const ctx = this.contexte(t, { dtH, heure: h.heure, jourSemaine: h.jourSemaine });
+
+    // Phase 0 bis : événements du monde (débuts, fins, rumeurs, tirage horaire).
+    evenements.pasEvenements(ctx, h.minute);
+    if (h.minute === 0) {
+      // Une fois par heure : les concurrents PNJ s'installent ou se retirent, les liquidations avancent.
+      concurrents.pasHoraire(ctx);
+      liquidation.pasHoraire(ctx);
+      cessions.pasHoraire(ctx);
+      if (h.heure === regles.parametres.actus.heureChronique) actus.chronique(ctx, h.jourSemaine);
+    }
 
     // Phase 0 : les cours mondiaux évoluent un peu.
     this.majConjoncture();
@@ -218,14 +285,18 @@ class Simulation {
     this.mesure.pas += 1;
     this.mesure.ms += ms;
     if (ms > this.mesure.max) this.mesure.max = ms;
+    this.mesure.derniers.push(ms);
+    if (this.mesure.derniers.length > 288) this.mesure.derniers.shift();
     return h;
   }
 
   /** Phase 3 d'un pas : toutes les entreprises des joueurs. */
   pasEntreprises(ctx, dtJ) {
     const etat = this.etat;
-    for (const id of etat.idsEntreprises) {
+    // Copie de la liste : une entreprise liquidée pendant le pas en sort.
+    for (const id of [...etat.idsEntreprises]) {
       const ent = etat.agents[id];
+      if (!ent) continue;
       for (const vid of ent.vehicules) transport.pasVehicule(ctx, ent, etat.vehicules[vid], dtJ);
       immobilier.pasImmobilier(ctx, ent, dtJ);
       for (const sid of ent.sites) production.pasSite(ctx, ent, etat.sites[sid], dtJ);
@@ -243,7 +314,15 @@ class Simulation {
     const etat = this.etat;
     for (const id of etat.idsEntreprises) {
       const ent = etat.agents[id];
-      this.aEcrire.comptaJours.push(compta.cloturerJour(ent, E.valeurStocks(etat, ent), date));
+      const archive = compta.cloturerJour(ent, E.valeurStocks(etat, ent), date);
+      this.aEcrire.comptaJours.push(archive);
+      // Résumé des 30 derniers jours (classement, décisions des concurrents PNJ).
+      const p = archive.postes;
+      let res = 0;
+      for (const m of Object.values(p)) res += m;
+      ent.historique = ent.historique || [];
+      ent.historique.push({ j: archive.jour, ca: (p.ventes || 0) + (p.fret_recu || 0), fret: p.fret_recu || 0, res: Math.round(res) });
+      if (ent.historique.length > 30) ent.historique.shift();
       ent.achatsJour = {};
       for (const sid of ent.sites) {
         const s = etat.sites[sid];

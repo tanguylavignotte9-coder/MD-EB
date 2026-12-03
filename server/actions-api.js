@@ -10,7 +10,7 @@ const S = require('./securite');
 
 const ID = {
   entreprise: /^e:\d{1,9}$/, site: /^s\d{1,9}$/, vehicule: /^v\d{1,9}$/, lieu: /^[sv]\d{1,9}$/,
-  emplacement: /^m\d{1,9}$/, offre: /^f\d{1,9}$/, regle: /^r\d{1,9}$/,
+  emplacement: /^m\d{1,9}$/, offre: /^f\d{1,9}$/, regle: /^r\d{1,9}$/, cession: /^c\d{1,9}$/,
 };
 
 function id(type) {
@@ -78,6 +78,12 @@ function schemas(R) {
     basculerRegle: { entreprise: id('entreprise'), regle: id('regle'), actif: booleen },
     ordre: { entreprise: id('entreprise'), lieu: id('lieu'), ville, produit, sens: choix(['achat', 'vente']), quantite: entier(1, 10_000_000), prix: euros() },
     annulerOrdre: { ordre: entier(1, 1e12) },
+    // P3 : revente des biens, fermeture d'une entreprise.
+    vendreBienPnj: { entreprise: id('entreprise'), vehicule: facultatif(id('vehicule')), emplacement: facultatif(id('emplacement')) },
+    proposerCession: { entreprise: id('entreprise'), vehicule: facultatif(id('vehicule')), emplacement: facultatif(id('emplacement')), prix: euros(), acheteur: facultatif(entier(1, 1e9)) },
+    annulerCession: { entreprise: id('entreprise'), offre: id('cession') },
+    accepterCession: { entreprise: id('entreprise'), offre: id('cession') },
+    fermerEntreprise: { entreprise: id('entreprise'), confirmation: nom },
   };
 }
 

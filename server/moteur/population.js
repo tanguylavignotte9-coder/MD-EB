@@ -128,7 +128,9 @@ function agirPopulation(ctx, pop) {
   for (const id of regles.produitsConsommes) {
     const th = besoinTheorique(regles, ville, id, heure, ctx.jourSemaine);
     const facteurBruit = 1 + bruit * (2 * aleatoire.suivant(etat) - 1);
-    const besoin = th.parPas * facteurBruit + pop.resteBesoin[id];
+    // Saison et événements (vague de froid, fête locale...) : voir effets.js.
+    const facteurMonde = ctx.effets ? ctx.effets.demande(pop.ville, id) : 1;
+    const besoin = th.parPas * facteurMonde * facteurBruit + pop.resteBesoin[id];
     const quantite = Math.floor(besoin);
     pop.resteBesoin[id] = besoin - quantite;
     pop.besoinPas[id] = quantite;

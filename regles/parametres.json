@@ -107,6 +107,70 @@
     "bois":     { "volatiliteJour": 0.008, "rappelJour": 0.05, "min": 0.8, "max": 1.25 }
   },
 
+  "evenements": {
+    "_commentaire": "Événements du monde (catalogue : regles/evenements.json). frequence multiplie toutes les probabilités (0 = plus aucun événement aléatoire ; l'administrateur peut toujours en déclencher). joursCalmeDebut : un monde neuf (ou remis à zéro) reste calme pendant ce nombre de jours — ni événement aléatoire, ni nouveau concurrent PNJ — le temps que les joueurs s'installent. Au plus maxSimultanes événements en cours ou annoncés à la fois ; au plus un événement du même type dans la même ville.",
+    "frequence": 1.0,
+    "joursCalmeDebut": 30,
+    "maxSimultanes": 4,
+    "historiqueGarde": 40
+  },
+
+  "concurrents": {
+    "_commentaire": "Entreprises PNJ concurrentes. Une fois par jour (heureExamen), des investisseurs locaux regardent où la marge est bonne : marge estimée = (prix du produit − intrants au prix du marché − salaires, énergie et loyer d'un site du même type) ÷ prix. Si elle dépasse margeMin, ils fondent une entreprise (capital apporté par les habitants de la ville, au plus partEpargneMax de leur épargne), louent un emplacement (seulement s'il en reste au moins emplacementsLibresMin autres pour les joueurs), aménagent un site et le font tourner avec au plus partEffectifMax de l'effectif maximum. Ils suivent exactement les règles des joueurs (achats sur le marché, plafond anti-accaparement, salaires, loyers, comptabilité, cessation). Après joursAvantBilan jours, ils se retirent si leurs pertes des 14 derniers jours dépassent seuilRetrait × capital. Au plus max entreprises PNJ dans le monde, maxParVille par ville, et une nouvelle au plus tous les joursEntreCreations jours.",
+    "max": 6,
+    "maxParVille": 1,
+    "heureExamen": 10,
+    "typesSites": ["boulangerie", "moulin", "menuiserie", "scierie"],
+    "margeMin": 0.15,
+    "emplacementsLibresMin": 2,
+    "partEffectifMax": 0.6,
+    "joursCapital": 20,
+    "partEpargneMax": 0.03,
+    "joursAvantBilan": 14,
+    "seuilRetrait": -0.05,
+    "joursEntreCreations": 3,
+    "margePrixAchat": 0.05,
+    "margePrixVente": 0.06
+  },
+
+  "faillite": {
+    "_commentaire": "Après heuresAvantLiquidation heures de cessation d'activité (sans apport qui ramène la trésorerie à zéro), l'entreprise est liquidée : stocks vendus au mieux (jamais sous prixPlancherLiquidation × le dernier cours ; le reste est perdu), véhicules et terrains achetés revendus à un acheteur PNJ (avec décote, voir revente), locations rendues. Les dettes sont remboursées dans cet ordre : 1) la banque (découvert), en prenant d'abord la trésorerie, puis la caution du dirigeant (sa fortune personnelle), puis ses autres entreprises ; 2) ce qui ne peut pas être payé est effacé par la banque (perte bancaire, tracée). S'il reste de l'argent, il revient au dirigeant (boni de liquidation).",
+    "heuresAvantLiquidation": 120,
+    "prixPlancherLiquidation": 0.5,
+    "entreprisesFermeesGardees": 100
+  },
+
+  "revente": {
+    "_commentaire": "Revente des biens achetés. À un acheteur PNJ, tout de suite : un terrain ou local au prix du marché moins decoteTerrainPnj, plus partBatimentPnj de la valeur nette du bâtiment (le repreneur le transformera) ; un véhicule à sa valeur nette comptable moins decoteVehiculePnj (racheté par un garage hors du jeu : c'est une source d'argent, tracée). À un autre joueur : au prix convenu, l'offre reste valable dureeOffreJours jours. Le bien doit être vide (stocks, ordres, navettes).",
+    "decoteTerrainPnj": 0.15,
+    "partBatimentPnj": 0.3,
+    "decoteVehiculePnj": 0.3,
+    "dureeOffreJours": 7,
+    "offresMaxParEntreprise": 5
+  },
+
+  "valorisation": {
+    "_commentaire": "Valeur prudente des stocks dans le patrimoine et le classement (le bilan comptable, lui, reste au coût d'achat) : quantité × le plus bas entre le dernier cours et la meilleure demande d'achat de la ville, moins la taxe sur les transactions et une décote de liquidité. Sans aucun acheteur sur le marché : dernier cours moins decoteSansAcheteur.",
+    "decoteLiquidite": 0.05,
+    "decoteSansAcheteur": 0.2
+  },
+
+  "actus": {
+    "_commentaire": "Le journal économique. seuilVariationPrix : variation sur 24 h à partir de laquelle un mouvement de prix fait la une (relevé chaque jour à heureChronique). paliersPatrimoine : le journal salue le premier passage d'un joueur au-dessus de ces montants (centimes). gardees : nombre d'articles gardés en mémoire.",
+    "heureChronique": 18,
+    "seuilVariationPrix": 0.08,
+    "paliersPatrimoine": [15000000, 25000000, 50000000, 100000000],
+    "probaFaitDiversJour": 0.3,
+    "gardees": 60
+  },
+
+  "messages": {
+    "_commentaire": "Messagerie entre joueurs : au plus parMinute messages par minute et parJour par jour pour chaque joueur, longueurMax caractères par message.",
+    "parMinute": 5,
+    "parJour": 150,
+    "longueurMax": 500
+  },
+
   "population": {
     "bruitDemande": 0.05,
     "partMaxEpargneEngagee": 0.5
@@ -129,7 +193,17 @@
   "historique": {
     "bougieMinutes": 60,
     "derniersEchanges": 30,
-    "joursGraphique": 7
+    "joursGraphique": 7,
+    "_compactage": "Ménage quotidien de la base (à l'heure des sauvegardes) : on garde le détail récent et des agrégats pour le passé, pour que la partie ne grossisse pas sans fin. Bougies horaires gardées bougiesHorairesJours jours, puis regroupées par jour ; bougies journalières gardées bougiesJournalieresJours jours, puis regroupées par semaine. Comptabilité jour par jour gardée comptaDetailJours jours, puis regroupée par mois. Grand livre jour par jour gardé fluxDetailJours jours, puis par mois. Échanges des joueurs gardés echangesJours jours, notifications notificationsJours jours, articles du journal actusGardees, messages du canal général messagesGenerauxGardes, messages privés messagesPrivesJours jours.",
+    "bougiesHorairesJours": 35,
+    "bougiesJournalieresJours": 400,
+    "comptaDetailJours": 60,
+    "fluxDetailJours": 400,
+    "echangesJours": 90,
+    "notificationsJours": 60,
+    "actusGardees": 1000,
+    "messagesGenerauxGardes": 2000,
+    "messagesPrivesJours": 365
   },
 
   "sauvegardes": {

@@ -63,24 +63,35 @@ function creerProducteur(regles, def) {
  * Montants en centimes (non arrondis).
  */
 // Coût externe (achat hors simulation + transport) d'une unité, avec le cours mondial du moment.
-function coutExterneUnitaire(rec, def, etat) {
+// ef : facteurs du monde vivant (saisons, événements : voir effets.js), facultatif.
+function coutExterneUnitaire(rec, def, etat, ef = null) {
   const indice = rec.indiceCours && etat && etat.cours ? etat.cours[rec.indiceCours] || 1 : 1;
-  return rec.coutExterne * indice + (def.transport ? def.transport.coutUnitaire : 0);
+  const fc = ef ? ef.cout(def.ville, rec.id) : 1;
+  const fCours = ef && rec.indiceCours ? ef.cours(rec.indiceCours) : 1;
+  const fTransport = ef ? ef.transport(def.ville) : 1;
+  return rec.coutExterne * indice * fCours * fc + (def.transport ? def.transport.coutUnitaire * fTransport : 0);
 }
 
-function coutUnitaire(regles, agent, def, etat = null) {
+// Salaire par unité produite, avec le facteur de coût (saison, événement).
+function salaireUnitaire(rec, def, ef = null) {
+  return rec.salaireParUnite * (ef ? ef.cout(def.ville, rec.id) : 1);
+}
+
+function coutUnitaire(regles, agent, def, etat = null, ef = null) {
   const rec = regles.recetteParId[agent.recette];
   const postes = [];
-  if (rec.salaireParUnite) postes.push({ nom: 'Salaires', montant: rec.salaireParUnite });
+  const fc = ef ? ef.cout(def.ville, rec.id) : 1;
+  if (rec.salaireParUnite) postes.push({ nom: fc !== 1 ? `Salaires (× ${fc.toFixed(2)} : saison ou événement)` : 'Salaires', montant: rec.salaireParUnite * fc });
   for (const [e, q] of Object.entries(rec.entrees)) {
     postes.push({ nom: `${regles.ressourceParId[e].nom}`, montant: q * (agent.prixMoyenAchat[e] || 0), intrant: e, quantite: q, prixUnitaire: agent.prixMoyenAchat[e] || 0 });
   }
   if (rec.coutExterne) {
-    const indice = rec.indiceCours && etat && etat.cours ? etat.cours[rec.indiceCours] || 1 : 1;
-    postes.push({ nom: rec.indiceCours ? `Achat hors simulation (cours mondial × ${indice.toFixed(2)})` : 'Achat hors simulation', montant: rec.coutExterne * indice, externe: true });
+    const indice = (rec.indiceCours && etat && etat.cours ? etat.cours[rec.indiceCours] || 1 : 1) * (ef && rec.indiceCours ? ef.cours(rec.indiceCours) : 1);
+    postes.push({ nom: `${rec.indiceCours ? `Achat hors simulation (cours mondial × ${indice.toFixed(2)})` : 'Achat hors simulation'}${fc !== 1 ? ` × ${fc.toFixed(2)} (saison ou événement)` : ''}`, montant: rec.coutExterne * indice * fc, externe: true });
   }
   if (def.transport && def.transport.coutUnitaire) {
-    postes.push({ nom: `Transport (${def.transport.mode}, ${def.transport.km} km)`, montant: def.transport.coutUnitaire, externe: true });
+    const ft = ef ? ef.transport(def.ville) : 1;
+    postes.push({ nom: `Transport (${def.transport.mode}, ${def.transport.km} km)${ft !== 1 ? ` × ${ft.toFixed(2)} (grève)` : ''}`, montant: def.transport.coutUnitaire * ft, externe: true });
   }
   if (rec.taxeParUnite) postes.push({ nom: rec.nomTaxe || 'Taxe', montant: rec.taxeParUnite, taxe: true });
   const total = postes.reduce((s, p) => s + p.montant, 0);
@@ -108,8 +119,11 @@ function agirProducteur(ctx, agent, def) {
   agent.achatsPas = {};
 
   // --- 2. Coût de revient ----------------------------------------------------
-  const cout = coutUnitaire(regles, agent, def, etat);
+  const ef = ctx.effets || null;
+  const cout = coutUnitaire(regles, agent, def, etat, ef);
   agent.coutUnitaire = cout.total;
+  // Capacité du moment : un événement (mauvaise récolte, grève...) peut la réduire.
+  const capaciteParPas = def.capaciteParPas * (ef ? ef.production(ville, agent.produit) : 1);
   const coutDirect = cout.postes.filter((p) => !p.intrant).reduce((s, p) => s + p.montant, 0);
 
   // --- 3. Prix demandé ---------------------------------------------------------
@@ -130,7 +144,7 @@ function agirProducteur(ctx, agent, def) {
   // On produit ce qu'on vend en moyenne, plus (ou moins) de quoi ramener le stock à sa cible
   // en `correctionStockHeures` heures. Jamais plus que la capacité.
   const correction = (def.cibleStock - stockSortie) / (P.correctionStockHeures * regles.pasParHeure);
-  let plan = borner(agent.venteMoyenne + correction, 0, def.capaciteParPas);
+  let plan = borner(agent.venteMoyenne + correction, 0, capaciteParPas);
   if (agent.prixVente < cout.total) plan *= 0.5; // vendre à perte : on ralentit
   agent.utilisation = plan / def.capaciteParPas;
 
@@ -165,8 +179,8 @@ function agirProducteur(ctx, agent, def) {
     quantite = Math.min(quantite, Math.max(0, ordres.stock(agent, ville, e)) / q);
   }
   // Coûts payés en argent à chaque unité produite (hors intrants déjà achetés).
-  const salaire = rec.salaireParUnite;
-  const externe = coutExterneUnitaire(rec, def, etat);
+  const salaire = salaireUnitaire(rec, def, ef);
+  const externe = coutExterneUnitaire(rec, def, etat, ef);
   const taxeU = rec.taxeParUnite;
   const parUnite = salaire + externe + taxeU;
   if (parUnite > 0) quantite = Math.min(quantite, ordres.argentDisponible(agent) / parUnite);
@@ -209,4 +223,4 @@ function agirProducteur(ctx, agent, def) {
   }
 }
 
-module.exports = { creerProducteur, agirProducteur, coutUnitaire, coutExterneUnitaire };
+module.exports = { creerProducteur, agirProducteur, coutUnitaire, coutExterneUnitaire, salaireUnitaire };

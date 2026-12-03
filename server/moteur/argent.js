@@ -24,6 +24,9 @@ const CATEGORIES = {
   energie: { type: 'puits', nom: 'Énergie', description: "Électricité et chauffage des sites (production, stockage), payés aux fournisseurs d'énergie hors du jeu." },
   entretien: { type: 'puits', nom: 'Entretien des véhicules', description: "Entretien courant (au km) et révisions des véhicules, payés à des garages hors du jeu." },
   interets: { type: 'puits', nom: 'Intérêts bancaires', description: "Intérêts du découvert des entreprises, payés à la banque (hors du jeu)." },
+  // P3 : fin de vie des entreprises.
+  reventes_occasion: { type: 'source', nom: "Véhicules rachetés d'occasion", description: "Véhicules achetés revendus à un garage (acheteur hors du jeu), à leur valeur nette comptable moins une décote (paramètre revente.decoteVehiculePnj). Toujours moins que le prix payé à l'achat (puits « équipements »)." },
+  dettes_effacees: { type: 'source', nom: 'Dettes effacées par la banque', description: "Quand une entreprise liquidée ne peut pas rembourser son découvert (même avec la caution de son dirigeant), la banque efface le reste. C'est de l'argent qui avait été prêté et ne reviendra pas." },
 };
 
 // Flux internes suivis pour information (ils ne changent pas la masse monétaire).
@@ -40,6 +43,12 @@ const INTERNES = {
   fret_entreprises: 'Transport payé entre entreprises (bourse de fret)',
   capital_entreprises: 'Capital apporté aux entreprises par les joueurs',
   dividendes_entreprises: 'Dividendes versés aux joueurs par leurs entreprises',
+  capital_concurrents: 'Capital apporté aux entreprises PNJ concurrentes par les habitants',
+  dividendes_concurrents: 'Dividendes versés aux habitants par les entreprises PNJ concurrentes',
+  cessions_pnj: 'Terrains et locaux rachetés par des acheteurs PNJ (habitants)',
+  cessions_joueurs: 'Biens vendus entre joueurs',
+  cautions: "Dettes d'entreprises liquidées payées par la caution du dirigeant",
+  liquidations: 'Boni de liquidation rendu aux propriétaires',
 };
 
 function creerGrandLivre() {

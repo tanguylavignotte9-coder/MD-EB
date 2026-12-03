@@ -17,6 +17,8 @@ const fret = require('./fret');
 const automatisation = require('./automatisation');
 const ordres = require('./ordres');
 const lieux = require('./lieux');
+const cessions = require('./cessions');
+const liquidation = require('./liquidation');
 
 function entrepriseDe(etat, compteId, id) {
   const ent = E.entreprise(etat, id);
@@ -139,8 +141,9 @@ const ACTIONS = {
     const marche = ctx.etat.marches[ordres.cleMarche(p.ville, p.produit)];
     if (!marche) throw new Error('Marché inconnu.');
     const enFace = p.sens === 'achat' ? marche.ventes : marche.achats;
-    if (enFace.some((o) => o.agent === ent.id && (p.sens === 'achat' ? o.prix <= p.prix : o.prix >= p.prix))) {
-      throw new Error("Cet ordre croiserait un de vos propres ordres : annulez-le d'abord.");
+    const soeurs = new Set(E.entreprisesDe(ctx.etat, joueur.compteId).map((e) => e.id));
+    if (enFace.some((o) => soeurs.has(o.agent) && (p.sens === 'achat' ? o.prix <= p.prix : o.prix >= p.prix))) {
+      throw new Error("Cet ordre croiserait un de vos propres ordres (ou celui d'une de vos autres entreprises) : annulez-le d'abord. Pas d'échange avec soi-même.");
     }
     const r = ordres.placerOrdre(ctx, ent, { ville: p.ville, produit: p.produit, sens: p.sens, prix: p.prix, qte: p.qte, lieu: p.lieu });
     return {
@@ -150,6 +153,34 @@ const ACTIONS = {
       echanges: r.echanges.map((e) => ({ quantite: e.quantite, prix: e.prix / 100 })),
       marche: { ville: p.ville, produit: p.produit },
     };
+  },
+  // ---- P3 : revente des biens, fermeture.
+  vendreBienPnj(ctx, joueur, p) {
+    const ent = entrepriseDe(ctx.etat, joueur.compteId, p.entreprise);
+    if (p.vehicule) return cessions.vendreVehiculePnj(ctx, ent, ctx.etat.vehicules[p.vehicule]);
+    if (p.emplacement) return cessions.vendreEmplacementPnj(ctx, ent, ctx.etat.emplacements[p.emplacement]);
+    throw new Error('Choisissez un véhicule ou un emplacement.');
+  },
+  proposerCession(ctx, joueur, p) {
+    const o = cessions.proposer(ctx, entrepriseDe(ctx.etat, joueur.compteId, p.entreprise), p);
+    return { offre: o.id };
+  },
+  annulerCession(ctx, joueur, p) {
+    cessions.annuler(ctx, entrepriseDe(ctx.etat, joueur.compteId, p.entreprise), p.offre);
+  },
+  accepterCession(ctx, joueur, p) {
+    return cessions.accepter(ctx, entrepriseDe(ctx.etat, joueur.compteId, p.entreprise), p.offre);
+  },
+  fermerEntreprise(ctx, joueur, p) {
+    const ent = entrepriseDe(ctx.etat, joueur.compteId, p.entreprise);
+    // Double confirmation : le nom exact de l'entreprise doit être retapé.
+    if (String(p.confirmation || '').trim() !== ent.nom) throw new Error("Pour confirmer, tapez exactement le nom de l'entreprise.");
+    liquidation.demander(ctx, ent, 'fermeture');
+    if (liquidation.pret(ctx.etat, ent)) {
+      const bilan = liquidation.executer(ctx, ent);
+      return { ferme: true, bilan };
+    }
+    return { ferme: false, message: 'Liquidation lancée : elle aura lieu dès que vos véhicules en route seront arrivés.' };
   },
   annulerOrdre(ctx, joueur, p) {
     for (const ent of E.entreprisesDe(ctx.etat, joueur.compteId)) {

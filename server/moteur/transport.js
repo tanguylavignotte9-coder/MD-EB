@@ -88,7 +88,7 @@ function acquerirVehicule(ctx, ent, typeId, mode, ville, nom = null) {
 /** Rend un véhicule loué (garé, vide). */
 function rendreVehicule(ctx, ent, veh) {
   const { etat } = ctx;
-  if (veh.mode !== 'location') throw new Error("Un véhicule acheté ne se revend pas encore (prévu dans une version future).");
+  if (veh.mode !== 'location') throw new Error("Un véhicule acheté ne se rend pas : vendez-le (à un garage ou à un autre joueur).");
   if (veh.statut !== 'parque') throw new Error('Le véhicule doit être garé.');
   if (!lieux.estVide(veh)) throw new Error("Videz d'abord le véhicule.");
   if (ordres.ordresDuLieu(etat, ent, veh.id).length) throw new Error("Annulez d'abord les ordres passés depuis ce véhicule.");

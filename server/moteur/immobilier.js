@@ -92,7 +92,7 @@ function acquerir(ctx, ent, id, mode) {
 function liberer(ctx, ent, id) {
   const { etat } = ctx;
   const e = emplacementDe(ctx, ent, id);
-  if (e.mode !== 'location') throw new Error("Un emplacement acheté ne se revend pas encore (prévu dans une version future). Seule une location peut être résiliée.");
+  if (e.mode !== 'location') throw new Error("Un emplacement acheté ne se résilie pas : vendez-le (à un acheteur PNJ ou à un autre joueur).");
   if (e.site) {
     const s = etat.sites[e.site];
     if (!lieux.estVide(s) || Object.keys(s.engages).length || s.reserve.m3 > 0) throw new Error("Videz d'abord le site (stocks, ordres ouverts).");

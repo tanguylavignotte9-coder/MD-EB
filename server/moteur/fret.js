@@ -73,10 +73,12 @@ function creerOffrePnj(ctx, origine) {
   const delai = duree * (F.delaiMinFacteur + tirer(etat) * (F.delaiMaxFacteur - F.delaiMinFacteur)) + F.delaiMargeH;
   const alea = F.aleaMin + tirer(etat) * (F.aleaMax - F.aleaMin);
   const nature = F.natures[Math.floor(tirer(etat) * F.natures.length)];
-  const remuneration = Math.round(tarif(regles, tonnes, km).total * alea);
+  // Grève des transports au départ : les expéditeurs paient plus cher (effets.js).
+  const facteurMonde = ctx.effets ? ctx.effets.transport(origine.id) : 1;
+  const remuneration = Math.round(tarif(regles, tonnes, km).total * alea * facteurMonde);
   const offre = {
     id: nouvelId(etat), origine: origine.id, destination: dest.id, nature, produit: null, quantite: null,
-    t: tonnes, m3: Math.round((tonnes / F.densiteTM3) * 10) / 10, km, remuneration, alea,
+    t: tonnes, m3: Math.round((tonnes / F.densiteTM3) * 10) / 10, km, remuneration, alea, ...(facteurMonde !== 1 ? { facteurMonde } : {}),
     publieT: t, echeanceT: t + Math.round(delai * H), limitePriseT: t + Math.round((delai - duree) * H),
     expediteur: `pop:${dest.id}`, statut: 'ouverte', transporteur: null, vehicule: null,
   };

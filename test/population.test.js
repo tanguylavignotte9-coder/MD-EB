@@ -5,6 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Simulation } = require('../server/moteur/simulation');
 const population = require('../server/moteur/population');
+const effets = require('../server/moteur/effets');
 const { regles: chargerRegles, T0, HEURE } = require('./aide');
 
 const R = chargerRegles();
@@ -35,8 +36,10 @@ test('sur une journée, les habitants expriment leur besoin journalier (± hasar
     sim.executerPas();
     for (const p of Object.keys(total)) total[p] += pop.besoinPas[p];
   }
+  // Depuis P3, la demande suit les saisons (regles/saisons.json) : on en tient compte (milieu de semaine).
+  const saison = effets.saison(R, T0 + 3.5 * 86400000);
   for (const p of Object.keys(total)) {
-    const attendu = 7 * paris.population * R.ressourceParId[p].consommation.besoinParHabitantJour;
+    const attendu = 7 * paris.population * R.ressourceParId[p].consommation.besoinParHabitantJour * (saison.demande[p] || 1);
     const ecart = Math.abs(total[p] - attendu) / attendu;
     assert.ok(ecart < 0.02, `${p} : ${total[p]} au lieu de ${attendu} (écart ${(ecart * 100).toFixed(2)} %)`);
   }

@@ -60,8 +60,13 @@ function chargerRegles(options = {}) {
   const sites = lireJson(dossier, 'sites.json').sites;
   const vehicules = lireJson(dossier, 'vehicules.json').vehicules;
   const immobilier = lireJson(dossier, 'immobilier.json');
+  // P3 : événements, saisons, textes du journal, paramètres réglables en direct par l'administrateur.
+  const evenements = lireJson(dossier, 'evenements.json').types;
+  const saisons = lireJson(dossier, 'saisons.json');
+  const actus = lireJson(dossier, 'actus.json');
+  const reglages = lireJson(dossier, 'reglages.json').reglages;
 
-  const r = { parametres, villes, ressources, recettes, sites, vehicules, immobilier };
+  const r = { parametres, villes, ressources, recettes, sites, vehicules, immobilier, evenements, saisons, actus, reglages };
 
   // --- Index ---------------------------------------------------------------
   r.villeParId = {};
@@ -158,7 +163,62 @@ function chargerRegles(options = {}) {
 
   deriverProducteurs(r);
   verifierEntreprises(r);
+  verifierMondeVivant(r);
   return r;
+}
+
+// Lit une valeur de parametres par son chemin (« argent.taxeTransaction »).
+function lireChemin(parametres, chemin) {
+  return chemin.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), parametres);
+}
+
+function ecrireChemin(parametres, chemin, valeur) {
+  const morceaux = chemin.split('.');
+  let o = parametres;
+  for (const k of morceaux.slice(0, -1)) o = o[k];
+  o[morceaux.at(-1)] = valeur;
+}
+
+/*
+ * Règles du monde vivant (P3) : événements, saisons, réglages de l'administrateur.
+ */
+function verifierMondeVivant(r) {
+  const EFFETS = ['production', 'cout', 'cours', 'demande', 'transport', 'concurrent'];
+  r.evenementParId = {};
+  for (const ev of r.evenements) {
+    if (!/^[a-z0-9-]+$/.test(ev.id)) erreur(`identifiant d'événement incorrect « ${ev.id} »`);
+    if (!['ville', 'monde'].includes(ev.portee)) erreur(`portée inconnue pour l'événement ${ev.id}`);
+    if (!Array.isArray(ev.dureeH) || !(ev.dureeH[0] > 0) || ev.dureeH[1] < ev.dureeH[0]) erreur(`durée incorrecte pour l'événement ${ev.id}`);
+    if (!(ev.probaJour >= 0)) erreur(`probabilité incorrecte pour l'événement ${ev.id}`);
+    if (!Array.isArray(ev.causes) || !ev.causes.length) erreur(`l'événement ${ev.id} doit avoir au moins une cause`);
+    if (ev.si && !r.villes.some((v) => v.tags.includes(ev.si))) erreur(`aucune ville n'a l'atout « ${ev.si} » (événement ${ev.id})`);
+    for (const e of ev.effets) {
+      if (!EFFETS.includes(e.type)) erreur(`effet inconnu « ${e.type} » (événement ${ev.id})`);
+      if (e.produit && !r.ressourceParId[e.produit]) erreur(`produit inconnu « ${e.produit} » (événement ${ev.id})`);
+      if (e.recette && !r.recetteParId[e.recette]) erreur(`recette inconnue « ${e.recette} » (événement ${ev.id})`);
+      if (e.type === 'cours' && !(r.parametres.conjoncture[e.cours])) erreur(`cours mondial inconnu « ${e.cours} » (événement ${ev.id})`);
+      if (e.type !== 'concurrent' && !(e.facteur > 0)) erreur(`facteur manquant (événement ${ev.id})`);
+    }
+    ev.mois = ev.mois || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    r.evenementParId[ev.id] = ev;
+  }
+  for (const section of ['cout', 'demande']) {
+    for (const [cle, valeurs] of Object.entries(r.saisons[section] || {})) {
+      if (cle.startsWith('_')) continue;
+      if (section === 'cout' && !r.recetteParId[cle]) erreur(`saisons : recette inconnue « ${cle} »`);
+      if (section === 'demande' && !r.ressourceParId[cle]) erreur(`saisons : produit inconnu « ${cle} »`);
+      if (!Array.isArray(valeurs) || valeurs.length !== 12 || valeurs.some((x) => !(x > 0))) erreur(`saisons : « ${cle} » doit avoir 12 facteurs positifs`);
+    }
+  }
+  // Valeurs par défaut des paramètres réglables (pour pouvoir revenir en arrière).
+  r.reglageParChemin = {};
+  for (const g of r.reglages) {
+    const v = lireChemin(r.parametres, g.chemin);
+    if (typeof v !== 'number') erreur(`réglage « ${g.chemin} » : ce paramètre n'existe pas dans parametres.json`);
+    if (!(g.max > g.min)) erreur(`réglage « ${g.chemin} » : bornes incorrectes`);
+    g.defaut = v;
+    r.reglageParChemin[g.chemin] = g;
+  }
 }
 
 /*
@@ -303,4 +363,4 @@ function deriverProducteurs(r) {
   for (const liste of Object.values(r.producteursParVille)) for (const p of liste) r.producteurParId[p.id] = p;
 }
 
-module.exports = { chargerRegles, siteImplantable, DOSSIER_REGLES };
+module.exports = { chargerRegles, siteImplantable, DOSSIER_REGLES, lireChemin, ecrireChemin };

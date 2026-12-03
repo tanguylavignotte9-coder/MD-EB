@@ -98,7 +98,9 @@ function pasSite(ctx, ent, site, dtJ) {
 
   // 3. Production.
   const rec = regles.recetteParId[type.recette];
-  const capacite = type.capaciteJour * (site.employes / type.employesMax) * dtJ;
+  // Un événement (mauvaise récolte, pénurie...) peut réduire la capacité de tous les producteurs de la ville.
+  const facteurMonde = ctx.effets ? ctx.effets.production(site.ville, rec.sortie) : 1;
+  const capacite = type.capaciteJour * (site.employes / type.employesMax) * dtJ * facteurMonde;
   if (capacite <= 0) return notifierArret(ctx, ent, site, 'arret_personnel');
   let q = capacite;
   let raison = null;
