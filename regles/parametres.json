@@ -21,7 +21,7 @@
 
   "argent": {
     "_commentaire": "Sources (création d'argent) et puits (destruction). Tous sont tracés dans le grand livre.",
-    "capitalDepartJoueur": 1000000,
+    "capitalDepartJoueur": 10000000,
     "taxeTransaction": 0.003,
     "revenuExterieurParHabitantJour": 400,
     "epargneReferenceParHabitant": 2000,
@@ -31,8 +31,54 @@
   },
 
   "joueurs": {
-    "villeDepartDefaut": "paris",
-    "stockDepart": { "cereales": 20, "farine": 10 }
+    "_commentaire": "Conditions de départ : identiques pour tous, y compris pour un joueur qui arrive en cours de partie (VISION §12). Le capital de départ est argent.capitalDepartJoueur. Plus de stock de départ : depuis P2, toute marchandise est dans un lieu physique (site ou véhicule).",
+    "villeDepartDefaut": "paris"
+  },
+
+  "entreprises": {
+    "_commentaire": "Entreprises des joueurs. Montants en centimes.",
+    "nombreMaxParJoueur": 3,
+    "capitalMinimum": 100000,
+    "decouvertPartCapital": 0.5,
+    "decouvertPlafond": 5000000,
+    "tauxDecouvertAn": 0.12,
+    "seuilTresorerieBasse": 200000,
+    "heuresAvantVentesForcees": 48,
+    "salaireJourEmploye": 11000,
+    "partPopulationEmployable": 0.01,
+    "manutentionParTonne": 300,
+    "antiAccaparementPartDemande": 0.3,
+    "antiAccaparementPlancher": 100,
+    "reglesMaxParEntreprise": 30,
+    "notificationsGardees": 200
+  },
+
+  "transport": {
+    "_commentaire": "Durée d'un trajet = conduite (distance ÷ vitesse moyenne) + une pause de pauseH après chaque conduiteAvantPauseH heures de conduite + un repos de reposH après chaque conduiteMaxJourH heures de conduite (un seul chauffeur).",
+    "conduiteAvantPauseH": 4.5,
+    "pauseH": 0.75,
+    "conduiteMaxJourH": 9,
+    "reposH": 11,
+    "penaliteUsureConso": 0.2
+  },
+
+  "fret": {
+    "_commentaire": "Bourse de fret. Les offres PNJ (marchandises diverses : palettes, colis, matériaux...) sont payées par les habitants de la ville de destination, à la livraison. Rémunération = (fixe + tarif × tonnes × km) × aléa, avec tarif (centimes par tonne-km) = tarifTkmBase + tarifTkmPetitsLots ÷ (tonnes + 1) : les petits lots paient plus cher à la tonne. Livré en retard : seule la part partRetard est payée.",
+    "offresParMillionHabitantsHeure": 2,
+    "offresOuvertesMaxParVille": 8,
+    "tonnages": [0.5, 1, 3, 8, 15, 24],
+    "poidsTonnages": [3, 3, 2, 2, 1, 1],
+    "densiteTM3": 0.3,
+    "fixe": 5000,
+    "tarifTkmBase": 6,
+    "tarifTkmPetitsLots": 50,
+    "aleaMin": 0.85,
+    "aleaMax": 1.2,
+    "delaiMinFacteur": 1.5,
+    "delaiMaxFacteur": 3,
+    "delaiMargeH": 2,
+    "partRetard": 0.5,
+    "natures": ["Palettes de marchandises diverses", "Matériaux de construction", "Colis de messagerie", "Pièces détachées", "Produits d'entretien", "Électroménager", "Fournitures de bureau", "Engrais en sacs"]
   },
 
   "producteurs": {
@@ -97,7 +143,7 @@
     "echecsConnexionMaxParPseudo": 5,
     "fenetreEchecsMinutes": 15,
     "inscriptionsMaxParIpParHeure": 3,
-    "ordresMaxParMinuteParJoueur": 30,
+    "ordresMaxParMinuteParJoueur": 60,
     "connexionsTempsReelMaxParIp": 6
   }
 }

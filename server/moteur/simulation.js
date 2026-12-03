@@ -10,7 +10,13 @@
  *   En production, t = l'heure réelle. En test, on lui donne t = dans 30 jours, et il calcule
  *   les 8 640 pas d'un coup, en quelques secondes.
  * - Rattrapage : si le serveur a été éteint, au démarrage on avance simplement jusqu'à
- *   maintenant, par lots (une sauvegarde après chaque lot).
+ *   maintenant, par lots (une sauvegarde après chaque lot). Les camions en route arrivent,
+ *   les sites produisent et les règles automatiques s'appliquent pendant le rattrapage
+ *   exactement comme en temps réel.
+ *
+ * Depuis P2 (version 2 de l'état) : entreprises des joueurs, emplacements, sites, véhicules,
+ * bourse de fret. Le coût d'un pas reste proportionnel à l'activité : on ne parcourt que les
+ * entreprises, leurs sites, leurs véhicules et leurs règles.
  */
 const argent = require('./argent');
 const carnet = require('./carnet');
@@ -19,8 +25,52 @@ const { creerProducteur, agirProducteur } = require('./producteurs');
 const { creerPopulation, agirPopulation, nouveauJour, epargneReference } = require('./population');
 const { heureLocale } = require('../temps-paris');
 const aleatoire = require('../aleatoire');
+const E = require('./entreprises');
+const compta = require('./compta');
+const lieux = require('./lieux');
+const immobilier = require('./immobilier');
+const production = require('./production');
+const transport = require('./transport');
+const fret = require('./fret');
+const automatisation = require('./automatisation');
+const { ACTIONS } = require('./actions');
 
-const VERSION_ETAT = 1;
+const VERSION_ETAT = 2;
+
+// Structures ajoutées en P2 (création d'un monde, ou migration d'un monde de P1).
+function ajouterStructuresP2(regles, etat) {
+  etat.seq = { entreprise: 0, site: 0, vehicule: 0, emplacement: 0, regle: 0, fret: 0 };
+  etat.idsEntreprises = [];
+  etat.emplacements = {};
+  etat.sites = {};
+  etat.vehicules = {};
+  etat.fret = { offres: [] };
+  // Flux aléatoire séparé pour la bourse de fret : le monde sans joueur reste celui de P1.
+  etat.rngFret = (regles.parametres.monde.graine ^ 0x5bd1e995) >>> 0;
+  immobilier.creerEmplacements(regles, etat);
+}
+
+/*
+ * Migration d'une partie de P1 (version 1) vers P2 (version 2).
+ * Le monde (marchés, prix, habitants, PNJ, grand livre) est conservé. Les joueurs perdent leur
+ * stock « en compte » (qui n'existe plus) et leurs ordres ouverts sont annulés (l'argent réservé
+ * est rendu) ; leur fortune est complétée jusqu'au nouveau capital de départ, pour que tout le
+ * monde ait les mêmes conditions de départ.
+ */
+function migrerV1(regles, etat) {
+  ajouterStructuresP2(regles, etat);
+  const capital = etat.conditionsDepart && Number.isInteger(etat.conditionsDepart.capital) ? etat.conditionsDepart.capital : regles.parametres.argent.capitalDepartJoueur;
+  for (const a of Object.values(etat.agents)) {
+    if (a.type !== 'joueur') continue;
+    ordres.annulerTousLesOrdres(etat, a);
+    a.stocks = {};
+    a.engages = {};
+    const recu = a.capitalRecu ?? 1000000;
+    if (capital > recu) argent.creer(etat, 'capital_joueurs', a, capital - recu);
+    a.capitalRecu = Math.max(capital, recu);
+  }
+  etat.version = 2;
+}
 
 class Simulation {
   /**
@@ -32,9 +82,12 @@ class Simulation {
     this.regles = regles;
     this.fuseau = regles.parametres.temps.fuseau;
     this.etat = etat || Simulation.creerMonde(regles, options.t0 ?? 0);
+    if (this.etat.version === 1) migrerV1(regles, this.etat);
     if (this.etat.version !== VERSION_ETAT) throw new Error(`Version de sauvegarde inconnue (${this.etat.version})`);
     // Ce qui doit être écrit en base à la prochaine sauvegarde.
-    this.aEcrire = { bougies: [], echangesJoueurs: [], journees: [] };
+    this.aEcrire = { bougies: [], echangesJoueurs: [], journees: [], comptaJours: [], notifications: [] };
+    // Mesure du temps de calcul des pas (pour le rapport de simulation).
+    this.mesure = { pas: 0, ms: 0, max: 0 };
     // Fonctions appelées par le serveur (notifications temps réel).
     this.surEchange = null;
   }
@@ -67,6 +120,7 @@ class Simulation {
         argent.creer(etat, 'dotation_initiale', a, def.tresorerieCible);
       }
     }
+    ajouterStructuresP2(regles, etat);
     return etat;
   }
 
@@ -78,19 +132,36 @@ class Simulation {
       t,
       surEchange: (e) => this._echange(e),
       bougiesFermees: this.aEcrire.bougies,
+      notifier: (compteId, n) => this.notifier(compteId, n, t),
       ...extra,
     };
   }
 
+  /** Notification pour un joueur (écrite en base, envoyée en temps réel). */
+  notifier(compteId, n, t) {
+    this.aEcrire.notifications.push({ t, compteId, type: n.type, entreprise: n.entreprise || null, texte: n.texte, lien: n.lien || null });
+  }
+
   _echange(e) {
     for (const a of [e.acheteur, e.vendeur]) {
-      if (a.type !== 'joueur') continue;
+      if (a.type !== 'joueur' && a.type !== 'entreprise') continue;
       const estAcheteur = a === e.acheteur;
+      const ordre = estAcheteur ? e.achat : e.vente;
       this.aEcrire.echangesJoueurs.push({
-        t: e.t, compteId: a.compteId, ville: e.marche.ville, produit: e.marche.produit,
+        t: e.t, compteId: a.compteId, entreprise: a.type === 'entreprise' ? a.id : null, ville: e.marche.ville, produit: e.marche.produit,
         sens: estAcheteur ? 'achat' : 'vente', quantite: e.q, prix: e.prix, taxe: estAcheteur ? e.taxeA : e.taxeV,
         contrepartie: estAcheteur ? e.vendeur.id : e.acheteur.id,
       });
+      // Ordre passé à la main : on prévient le joueur. (Les ordres des règles automatiques, eux,
+      // s'exécutent en silence : leur bilan est visible sur la règle.)
+      if (a.type === 'entreprise' && ordre && !ordre.regle) {
+        const r = this.regles.ressourceParId[e.marche.produit];
+        this.notifier(a.compteId, {
+          type: 'ordre', entreprise: a.id,
+          texte: `${a.nom} : ${estAcheteur ? 'achat' : 'vente'} de ${e.q} ${r.symbole} de ${r.nom.toLowerCase()} à ${(e.prix / 100).toFixed(2)} € (${this.regles.villeParId[e.marche.ville].nom})${ordre.qte > 0 ? ` — reste ${ordre.qte} en attente` : ''}.`,
+          lien: `#/marches/${e.marche.ville}/${e.marche.produit}`,
+        }, e.t);
+      }
     }
     if (this.surEchange) this.surEchange(e);
   }
@@ -101,6 +172,7 @@ class Simulation {
 
   /** Exécute UN pas (celui qui commence à prochainPas()). */
   executerPas() {
+    const debut = process.hrtime.bigint();
     const regles = this.regles;
     const etat = this.etat;
     const t = this.prochainPas();
@@ -111,17 +183,21 @@ class Simulation {
       const archive = argent.changerDeJour(etat, h.date);
       if (archive) this.aEcrire.journees.push(archive);
       for (const v of regles.villes) nouveauJour(etat.agents[`pop:${v.id}`]);
+      this.nouveauJourEntreprises(h.date);
     }
 
-    const ctx = this.contexte(t, { dtH: regles.parametres.temps.pasMinutes / 60, heure: h.heure, jourSemaine: h.jourSemaine });
+    const dtH = regles.parametres.temps.pasMinutes / 60;
+    const ctx = this.contexte(t, { dtH, heure: h.heure, jourSemaine: h.jourSemaine });
 
     // Phase 0 : les cours mondiaux évoluent un peu.
     this.majConjoncture();
 
     // Phase 1 : habitants et PNJ retirent leurs ordres du pas précédent
-    // (les ordres des joueurs, eux, restent dans les carnets).
+    // (les ordres passés à la main par les joueurs, eux, restent dans les carnets ;
+    // les ordres d'achat des règles automatiques sont retirés comme ceux des PNJ).
     for (const a of Object.values(etat.agents)) {
-      if (a.type !== 'joueur') ordres.annulerTousLesOrdres(etat, a);
+      if (a.type === 'pnj' || a.type === 'population') ordres.annulerTousLesOrdres(etat, a);
+      else if (a.type === 'entreprise') automatisation.retirerOrdresAchat(etat, a);
     }
 
     // Phase 2 : dans chaque ville, les producteurs agissent de l'amont vers l'aval,
@@ -131,9 +207,51 @@ class Simulation {
       agirPopulation(ctx, etat.agents[`pop:${v.id}`]);
     }
 
+    // Phase 3 : les entreprises des joueurs (camions, sites, charges, règles automatiques),
+    // puis la bourse de fret.
+    this.pasEntreprises(ctx, dtH / 24);
+    fret.pasFret(ctx, dtH);
+
     etat.dernierPas = t;
     etat.nbPas += 1;
+    const ms = Number(process.hrtime.bigint() - debut) / 1e6;
+    this.mesure.pas += 1;
+    this.mesure.ms += ms;
+    if (ms > this.mesure.max) this.mesure.max = ms;
     return h;
+  }
+
+  /** Phase 3 d'un pas : toutes les entreprises des joueurs. */
+  pasEntreprises(ctx, dtJ) {
+    const etat = this.etat;
+    for (const id of etat.idsEntreprises) {
+      const ent = etat.agents[id];
+      for (const vid of ent.vehicules) transport.pasVehicule(ctx, ent, etat.vehicules[vid], dtJ);
+      immobilier.pasImmobilier(ctx, ent, dtJ);
+      for (const sid of ent.sites) production.pasSite(ctx, ent, etat.sites[sid], dtJ);
+      // Péremption (pain...) dans les sites et les véhicules.
+      for (const sid of ent.sites) lieux.appliquerPertes(this.regles, etat.sites[sid], dtJ);
+      for (const vid of ent.vehicules) lieux.appliquerPertes(this.regles, etat.vehicules[vid], dtJ);
+      E.interets(ctx, ent, dtJ);
+      automatisation.pasAutomatisation(ctx, ent);
+      E.verifierSante(ctx, ent);
+    }
+  }
+
+  /** Changement de jour : clôture comptable de chaque entreprise, remise à zéro des compteurs. */
+  nouveauJourEntreprises(date) {
+    const etat = this.etat;
+    for (const id of etat.idsEntreprises) {
+      const ent = etat.agents[id];
+      this.aEcrire.comptaJours.push(compta.cloturerJour(ent, E.valeurStocks(etat, ent), date));
+      ent.achatsJour = {};
+      for (const sid of ent.sites) {
+        const s = etat.sites[sid];
+        s.production.hier = s.production.jour;
+        s.production.jour = 0;
+      }
+      for (const r of ent.regles) { r.faitHier = r.faitJour || 0; r.faitJour = 0; }
+    }
   }
 
   /*
@@ -186,42 +304,75 @@ class Simulation {
     return this.etat.agents[`j:${compteId}`] || null;
   }
 
+  /*
+   * Nouveau joueur : il reçoit le capital de départ sur sa fortune personnelle, exactement
+   * comme tous les autres, quel que soit le moment où il arrive (VISION §12).
+   */
   creerJoueur(compteId, pseudo, villeDepart, t) {
     const id = `j:${compteId}`;
     if (this.etat.agents[id]) return this.etat.agents[id];
-    const J = this.regles.parametres.joueurs;
+    const capital = this.capitalDepart();
     const agent = {
       id, type: 'joueur', compteId, pseudo, villeDepart, creeLe: t,
-      argent: 0, argentEngage: 0, stocks: {}, engages: {}, ordres: {},
+      argent: 0, argentEngage: 0, stocks: {}, engages: {}, ordres: {}, capitalRecu: capital,
     };
     this.etat.agents[id] = agent;
-    argent.creer(this.etat, 'capital_joueurs', agent, this.regles.parametres.argent.capitalDepartJoueur);
-    for (const [p, q] of Object.entries(J.stockDepart || {})) {
-      if (this.regles.ressourceParId[p]) ordres.ajouterStock(agent, villeDepart, p, q);
-    }
+    argent.creer(this.etat, 'capital_joueurs', agent, capital);
     return agent;
   }
 
-  /** Ordre d'un joueur (déjà validé en forme par le serveur HTTP). */
-  passerOrdreJoueur(compteId, demande, t) {
-    const agent = this.agentJoueur(compteId);
-    if (!agent) throw new Error('Joueur inconnu.');
-    const marche = this.etat.marches[ordres.cleMarche(demande.ville, demande.produit)];
-    if (!marche) throw new Error('Marché inconnu.');
-    // Pas d'échange avec soi-même : on refuse un ordre qui croiserait un de nos ordres.
-    const enFace = demande.sens === 'achat' ? marche.ventes : marche.achats;
-    const croiseSoi = enFace.some((o) => o.agent === agent.id && (demande.sens === 'achat' ? o.prix <= demande.prix : o.prix >= demande.prix));
-    if (croiseSoi) throw new Error("Cet ordre croiserait un de vos propres ordres : annulez-le d'abord.");
-    return ordres.placerOrdre(this.contexte(t), agent, demande);
+  /** Capital de départ en vigueur (réglage de l'administrateur, sinon regles/parametres.json). */
+  capitalDepart() {
+    const c = this.etat.conditionsDepart;
+    return c && Number.isInteger(c.capital) ? c.capital : this.regles.parametres.argent.capitalDepartJoueur;
   }
 
-  annulerOrdreJoueur(compteId, ordreId) {
-    const agent = this.agentJoueur(compteId);
-    if (!agent) throw new Error('Joueur inconnu.');
-    const cle = agent.ordres[ordreId];
-    const o = ordres.annulerOrdre(this.etat, agent, ordreId);
-    if (!o) throw new Error('Ordre introuvable (déjà exécuté ou annulé ?).');
-    return { ordre: o, marche: this.etat.marches[cle] };
+  /**
+   * L'administrateur change le capital de départ. Pour que tous les joueurs restent à égalité
+   * (VISION §12), ceux qui ont reçu moins reçoivent la différence ; une baisse ne reprend rien
+   * aux joueurs déjà inscrits (elle ne vaut que pour les suivants... qui seraient alors
+   * désavantagés : l'interface le signale à l'administrateur).
+   */
+  changerCapitalDepart(capital) {
+    this.etat.conditionsDepart = { capital };
+    let completes = 0;
+    for (const a of Object.values(this.etat.agents)) {
+      if (a.type !== 'joueur') continue;
+      const recu = a.capitalRecu ?? 0;
+      if (capital > recu) {
+        argent.creer(this.etat, 'capital_joueurs', a, capital - recu);
+        a.capitalRecu = capital;
+        completes += 1;
+      }
+    }
+    return { capital, completes };
+  }
+
+  /**
+   * Action d'un joueur sur ses entreprises (paramètres déjà validés en forme par le serveur).
+   * Lève une Error au message lisible si l'action est impossible.
+   */
+  action(compteId, nom, params, t) {
+    const joueur = this.agentJoueur(compteId);
+    if (!joueur) throw new Error('Joueur inconnu.');
+    const fn = ACTIONS[nom];
+    if (!fn) throw new Error('Action inconnue.');
+    const ctx = this.contexte(t);
+    const res = fn(ctx, joueur, params) || {};
+    for (const id of this.etat.idsEntreprises) {
+      const ent = this.etat.agents[id];
+      if (ent.compteId === compteId) E.verifierSante(ctx, ent);
+    }
+    return res;
+  }
+
+  /** Ordre passé à la main, au nom d'une entreprise, depuis un de ses lieux (compatibilité P1). */
+  passerOrdreJoueur(compteId, demande, t) {
+    return this.action(compteId, 'ordre', demande, t);
+  }
+
+  annulerOrdreJoueur(compteId, ordreId, t = this.etat.dernierPas) {
+    return this.action(compteId, 'annulerOrdre', { ordre: ordreId }, t);
   }
 }
 

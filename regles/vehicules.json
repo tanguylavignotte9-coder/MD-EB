@@ -1,0 +1,21 @@
+{
+  "_commentaire": "Véhicules. Montants en centimes. chargeT = charge utile (tonnes), volumeM3 = volume utile. citerne = ne transporte QUE des liquides (pétrole, carburant) ; les autres véhicules ne transportent PAS de liquides. vitesseKmH = vitesse moyenne sur route. consoHL100 = carburant consommé (hectolitres aux 100 km), augmentée par l'usure. prixAchat = achat (puits « équipements », amorti sur amortissementAns) ; locationJour = location (puits « locations de véhicules »). entretienKm = entretien courant par km. chauffeurJour = salaire du chauffeur, versé en continu aux habitants de la ville de rattachement. Tous les kmRevision km, le véhicule doit passer en révision (coutRevision, heuresRevision).",
+  "vehicules": [
+    { "id": "fourgon", "nom": "Fourgon", "chargeT": 1.2, "volumeM3": 12, "citerne": false, "vitesseKmH": 80, "consoHL100": 0.10,
+      "prixAchat": 3500000, "amortissementAns": 5, "locationJour": 6000, "entretienKm": 6, "chauffeurJour": 12000,
+      "kmRevision": 30000, "coutRevision": 60000, "heuresRevision": 4,
+      "description": "Utilitaire de 3,5 t : rapide et bon marché, idéal pour les petites livraisons (pain, colis, quelques meubles)." },
+    { "id": "porteur", "nom": "Camion porteur", "chargeT": 10, "volumeM3": 50, "citerne": false, "vitesseKmH": 70, "consoHL100": 0.25,
+      "prixAchat": 9500000, "amortissementAns": 7, "locationJour": 16000, "entretienKm": 12, "chauffeurJour": 13000,
+      "kmRevision": 40000, "coutRevision": 150000, "heuresRevision": 6,
+      "description": "Camion de 19 t : le couteau suisse du transport régional." },
+    { "id": "semi-remorque", "nom": "Semi-remorque", "chargeT": 25, "volumeM3": 90, "citerne": false, "vitesseKmH": 70, "consoHL100": 0.33,
+      "prixAchat": 14000000, "amortissementAns": 8, "locationJour": 24000, "entretienKm": 15, "chauffeurJour": 14000,
+      "kmRevision": 50000, "coutRevision": 250000, "heuresRevision": 8,
+      "description": "Tracteur et remorque de 40 t : le moins cher à la tonne-kilomètre, s'il roule plein." },
+    { "id": "camion-citerne", "nom": "Camion-citerne", "chargeT": 22, "volumeM3": 26, "citerne": true, "vitesseKmH": 70, "consoHL100": 0.34,
+      "prixAchat": 15000000, "amortissementAns": 8, "locationJour": 26000, "entretienKm": 16, "chauffeurJour": 14000,
+      "kmRevision": 50000, "coutRevision": 250000, "heuresRevision": 8,
+      "description": "Citerne de 26 m³ pour le pétrole brut et le carburant (et rien d'autre)." }
+  ]
+}

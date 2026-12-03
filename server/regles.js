@@ -57,8 +57,11 @@ function chargerRegles(options = {}) {
   const distancesBrutes = lireJson(dossier, 'distances.json').distances;
   const ressources = lireJson(dossier, 'ressources.json').ressources;
   const recettes = lireJson(dossier, 'recettes.json').recettes;
+  const sites = lireJson(dossier, 'sites.json').sites;
+  const vehicules = lireJson(dossier, 'vehicules.json').vehicules;
+  const immobilier = lireJson(dossier, 'immobilier.json');
 
-  const r = { parametres, villes, ressources, recettes };
+  const r = { parametres, villes, ressources, recettes, sites, vehicules, immobilier };
 
   // --- Index ---------------------------------------------------------------
   r.villeParId = {};
@@ -73,6 +76,9 @@ function chargerRegles(options = {}) {
   r.ressourceParId = {};
   for (const p of ressources) {
     if (!/^[a-z0-9-]+$/.test(p.id)) erreur(`identifiant de produit incorrect « ${p.id} »`);
+    if (!(p.poidsT > 0) || !(p.volumeM3 > 0)) erreur(`poids ou volume manquant pour le produit ${p.id}`);
+    p.liquide = Boolean(p.liquide);
+    p.pertesParJour = p.pertesParJour || 0;
     r.ressourceParId[p.id] = p;
   }
   r.recetteParId = {};
@@ -151,7 +157,48 @@ function chargerRegles(options = {}) {
   for (const p of ressources) calculerRang(p.id);
 
   deriverProducteurs(r);
+  verifierEntreprises(r);
   return r;
+}
+
+/*
+ * Règles propres aux entreprises des joueurs (P2) : types de sites, véhicules, emplacements.
+ */
+function verifierEntreprises(r) {
+  r.siteParId = {};
+  for (const s of r.sites) {
+    if (!/^[a-z0-9-]+$/.test(s.id)) erreur(`identifiant de site incorrect « ${s.id} »`);
+    if (!r.immobilier.emplacements[s.emplacement]) erreur(`le site ${s.id} demande un emplacement inconnu « ${s.emplacement} »`);
+    if (s.recette && !r.recetteParId[s.recette]) erreur(`le site ${s.id} utilise une recette inconnue « ${s.recette} »`);
+    if (s.recette && !(s.capaciteJour > 0 && s.employesMax > 0)) erreur(`le site ${s.id} doit avoir une capacité et des employés`);
+    if (!(s.stockageM3 > 0)) erreur(`le site ${s.id} doit avoir un volume de stockage`);
+    if (!(s.construction && s.construction.cout >= 0 && s.construction.heures >= 0)) erreur(`construction incorrecte pour le site ${s.id}`);
+    s.implantation = s.implantation || {};
+    s.energieParUnite = s.energieParUnite || 0;
+    s.coutStockageM3Jour = s.coutStockageM3Jour || 0;
+    s.employesMax = s.employesMax || 0;
+    r.siteParId[s.id] = s;
+  }
+  r.vehiculeParId = {};
+  for (const v of r.vehicules) {
+    if (!/^[a-z0-9-]+$/.test(v.id)) erreur(`identifiant de véhicule incorrect « ${v.id} »`);
+    for (const c of ['chargeT', 'volumeM3', 'vitesseKmH', 'consoHL100', 'prixAchat', 'locationJour', 'chauffeurJour', 'kmRevision']) {
+      if (!(v[c] > 0)) erreur(`le véhicule ${v.id} doit avoir « ${c} » positif`);
+    }
+    v.citerne = Boolean(v.citerne);
+    r.vehiculeParId[v.id] = v;
+  }
+  for (const [nom, e] of Object.entries(r.immobilier.emplacements)) {
+    if (nom.startsWith('_')) continue;
+    if (!(e.prixAchat > 0 && e.loyerJour > 0 && e.min >= 0 && e.max >= e.min)) erreur(`emplacement « ${nom} » incorrect`);
+  }
+}
+
+// Une ville convient-elle à un type de site ?
+function siteImplantable(typeSite, ville) {
+  const imp = typeSite.implantation || {};
+  if (imp.si && !ville.tags.includes(imp.si)) return false;
+  return true;
 }
 
 // Une recette est-elle implantée dans cette ville ?
@@ -256,4 +303,4 @@ function deriverProducteurs(r) {
   for (const liste of Object.values(r.producteursParVille)) for (const p of liste) r.producteurParId[p.id] = p;
 }
 
-module.exports = { chargerRegles, DOSSIER_REGLES };
+module.exports = { chargerRegles, siteImplantable, DOSSIER_REGLES };

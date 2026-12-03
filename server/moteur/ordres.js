@@ -7,9 +7,18 @@
  *   agent.argentEngage           : argent bloqué par les ordres d'achat ouverts
  *   agent.engages[ville][produit] : marchandise bloquée par les ordres de vente ouverts
  *   agent.ordres[id] = clé du marché, pour retrouver ses ordres
+ *
+ * Entreprises des joueurs (P2) : la marchandise n'est plus « en compte ». Chaque ordre d'une
+ * entreprise désigne un LIEU (ordre.lieu = un site ou un véhicule garé dans la ville du marché) :
+ * la marchandise achetée y arrive, la marchandise vendue en part. Un ordre d'achat réserve aussi
+ * la place nécessaire dans ce lieu. Chaque échange est passé en comptabilité (compta.js).
+ * Règle anti-accaparement : une entreprise ne peut pas acheter, sur un marché et en une journée,
+ * plus d'une part de la consommation journalière de la ville (voir quotaAchat).
  */
 const carnet = require('./carnet');
 const argent = require('./argent');
+const lieux = require('./lieux');
+const compta = require('./compta');
 
 const cleMarche = (ville, produit) => `${ville}|${produit}`;
 
@@ -29,7 +38,8 @@ function ajouterEngage(agent, ville, produit, q) {
   if (agent.engages[ville][produit] === 0) delete agent.engages[ville][produit];
 }
 
-const argentDisponible = (agent) => agent.argent - agent.argentEngage;
+// Le découvert autorisé (entreprises) compte dans l'argent disponible.
+const argentDisponible = (agent) => agent.argent - agent.argentEngage + (agent.decouvertMax || 0);
 const stockDisponible = (agent, ville, produit) => stock(agent, ville, produit) - engage(agent, ville, produit);
 
 function taxe(regles, montant) {
@@ -57,7 +67,7 @@ function regler(ctx, achat, vente, q, prix) {
   const libere = restantApres === 0 ? achat.reserve : Math.min(achat.reserve, reservation(regles, achat.prix, q));
   achat.reserve -= libere;
   acheteur.argentEngage -= libere;
-  ajouterEngage(vendeur, marche.ville, marche.produit, -q);
+  if (vendeur.type !== 'entreprise') ajouterEngage(vendeur, marche.ville, marche.produit, -q);
 
   // Argent : l'acheteur paie, le vendeur encaisse, les taxes sont détruites.
   argent.transferer(etat, acheteur, vendeur, montant, acheteur.type === 'population' ? 'achats_habitants' : null);
@@ -72,14 +82,77 @@ function regler(ctx, achat, vente, q, prix) {
   }
 
   // Marchandise.
-  ajouterStock(vendeur, marche.ville, marche.produit, -q);
-  ajouterStock(acheteur, marche.ville, marche.produit, q);
+  if (vendeur.type === 'entreprise') reglerVendeurEntreprise(ctx, vendeur, vente, q, montant, taxeV);
+  else ajouterStock(vendeur, marche.ville, marche.produit, -q);
+  if (acheteur.type === 'entreprise') reglerAcheteurEntreprise(ctx, acheteur, achat, q, montant, taxeA);
+  else ajouterStock(acheteur, marche.ville, marche.produit, q);
 
   // Mémoire du marché.
   enregistrerEchange(ctx, q, prix, acheteur, vendeur);
   if (acheteur.type === 'pnj') acheteur.achatsPas[marche.produit] = (acheteur.achatsPas[marche.produit] || 0) + q;
   if (vendeur.type === 'pnj') vendeur.ventesPas += q;
-  if (ctx.surEchange) ctx.surEchange({ marche, q, prix, acheteur, vendeur, taxeA, taxeV, t: ctx.t });
+  if (ctx.surEchange) ctx.surEchange({ marche, q, prix, acheteur, vendeur, taxeA, taxeV, t: ctx.t, achat, vente });
+}
+
+// Une entreprise vend : la marchandise quitte son lieu, au coût moyen (coût des marchandises vendues).
+function reglerVendeurEntreprise(ctx, ent, vente, q, montant, taxeV) {
+  const { etat, marche } = ctx;
+  const l = lieux.lieu(etat, vente.lieu);
+  lieux.ajouterEngage(l, marche.produit, -q);
+  const valeur = lieux.retirer(l, marche.produit, q);
+  const objets = [l.id, `p:${marche.produit}`];
+  const nom = ctx.regles.ressourceParId[marche.produit].nom;
+  compta.ecrire(ent, 'ventes', montant, objets, vente.regle ? null : `Vente de ${q} ${ctx.regles.ressourceParId[marche.produit].symbole} de ${nom.toLowerCase()} à ${ctx.regles.villeParId[marche.ville].nom}`, ctx.t);
+  compta.ecrire(ent, 'taxes', -taxeV, objets);
+  compta.ecrire(ent, 'cmv', -valeur, objets);
+}
+
+// Une entreprise achète : la marchandise arrive dans son lieu (ou dans le réservoir d'un véhicule).
+function reglerAcheteurEntreprise(ctx, ent, achat, q, montant, taxeA) {
+  const { etat, regles, marche } = ctx;
+  const l = lieux.lieu(etat, achat.lieu);
+  const r = regles.ressourceParId[marche.produit];
+  ent.achatsJour[`${marche.ville}|${marche.produit}`] = (ent.achatsJour[`${marche.ville}|${marche.produit}`] || 0) + q;
+  if (achat.reservoir) {
+    // Carburant acheté à la pompe pour un trajet : il va dans le réservoir du véhicule.
+    l.reservoir.q += q;
+    l.reservoir.valeur += montant + taxeA;
+    compta.ecrire(ent, 'carburant', -montant, [], `Plein de ${q} hL à ${regles.villeParId[marche.ville].nom}`, ctx.t);
+  } else {
+    liberer(l, achat.unite, q);
+    lieux.ajouter(l, marche.produit, q, montant + taxeA);
+    compta.ecrire(ent, 'achats', -montant, [], achat.regle ? null : `Achat de ${q} ${r.symbole} de ${r.nom.toLowerCase()} à ${regles.villeParId[marche.ville].nom}`, ctx.t);
+  }
+  compta.ecrire(ent, 'taxes', -taxeA, []);
+}
+
+/*
+ * Anti-accaparement : quantité qu'une entreprise peut encore acheter aujourd'hui sur ce marché.
+ * = part × consommation journalière de la ville (habitants + producteurs PNJ), avec un plancher,
+ *   moins ce qu'elle a déjà acheté aujourd'hui et ce que ses ordres d'achat ouverts réservent.
+ */
+function quotaAchat(etat, regles, ent, ville, produit) {
+  const E = regles.parametres.entreprises;
+  const quota = Math.max(E.antiAccaparementPlancher, Math.floor(E.antiAccaparementPartDemande * (regles.demandeJour[ville][produit] || 0)));
+  const cle = cleMarche(ville, produit);
+  let ouvert = 0;
+  for (const [id, c] of Object.entries(ent.ordres)) {
+    if (c !== cle) continue;
+    const o = etat.marches[cle].achats.find((x) => x.id === Number(id));
+    if (o) ouvert += o.qte;
+  }
+  return { quota, deja: ent.achatsJour[cle] || 0, ouvert, reste: Math.max(0, quota - (ent.achatsJour[cle] || 0) - ouvert) };
+}
+
+// Vérifie qu'un lieu peut servir pour un ordre d'une entreprise sur ce marché.
+function verifierLieu(etat, regles, agent, lieuId, ville, produit, reservoir = false) {
+  const l = lieux.lieu(etat, lieuId);
+  if (!l || l.ent !== agent.id) throw new Error('Lieu inconnu : choisissez un de vos sites ou véhicules.');
+  if (lieux.estVehicule(l) && l.statut !== 'parque') throw new Error("Ce véhicule n'est pas garé : il ne peut ni charger ni vendre.");
+  if (l.ville !== ville) throw new Error(`Ce lieu n'est pas à ${regles.villeParId[ville].nom}.`);
+  if (!lieux.estVehicule(l) && l.statut !== 'actif') throw new Error("Ce site n'est pas encore en service.");
+  if (!reservoir && !lieux.accepte(regles, l, produit)) throw new Error(regles.ressourceParId[produit].liquide ? 'Un liquide ne voyage que dans un camion-citerne.' : 'Un camion-citerne ne transporte que des liquides.');
+  return l;
 }
 
 function enregistrerEchange(ctx, q, prix, acheteur, vendeur) {
@@ -109,28 +182,53 @@ function enregistrerEchange(ctx, q, prix, acheteur, vendeur) {
  * Place un ordre pour un agent. Vérifie les réservations, confronte au carnet.
  * Retourne { ordre, echanges } ou lance une Error au message lisible (pour les joueurs).
  */
-function placerOrdre(ctx, agent, { ville, produit, sens, prix, qte }) {
+function placerOrdre(ctx, agent, { ville, produit, sens, prix, qte, lieu = null, regle = null, reservoir = false }) {
   const { etat, regles } = ctx;
   if (!Number.isInteger(qte) || qte <= 0) throw new Error('La quantité doit être un entier positif.');
   if (!Number.isInteger(prix) || prix <= 0) throw new Error('Le prix doit être positif.');
   const marche = etat.marches[cleMarche(ville, produit)];
   if (!marche) throw new Error('Marché inconnu.');
+  if (agent.type === 'joueur') throw new Error("Depuis P2, on achète et on vend au nom d'une entreprise, depuis un de ses sites ou véhicules.");
+  const ent = agent.type === 'entreprise';
+  let l = null;
+  if (ent) {
+    if (agent.statut !== 'active' && sens === 'achat') throw new Error("Entreprise en cessation d'activité : achats impossibles.");
+    l = verifierLieu(etat, regles, agent, lieu, ville, produit, reservoir);
+  }
 
   let reserve = 0;
   if (sens === 'achat') {
     reserve = reservation(regles, prix, qte);
     if (reserve > argentDisponible(agent)) throw new Error('Argent disponible insuffisant (pensez aux ordres déjà ouverts et à la taxe).');
+    if (ent) {
+      const qa = quotaAchat(etat, regles, agent, ville, produit);
+      if (qte > qa.reste) throw new Error(`Règle anti-accaparement : vous pouvez encore acheter ${qa.reste} unités sur ce marché aujourd'hui (plafond ${qa.quota} par jour).`);
+      if (!reservoir && qte > lieux.quantiteQuiTient(regles, l, produit) + 1e-9) throw new Error('Pas assez de place dans ce lieu pour cette quantité.');
+    }
   } else if (sens === 'vente') {
-    if (qte > stockDisponible(agent, ville, produit)) throw new Error('Stock disponible insuffisant dans cette ville.');
+    const dispo = ent ? lieux.disponible(l, produit) : stockDisponible(agent, ville, produit);
+    if (qte > dispo + 1e-9) throw new Error(ent ? 'Stock disponible insuffisant dans ce lieu.' : 'Stock disponible insuffisant dans cette ville.');
   } else {
     throw new Error('Sens inconnu.');
   }
 
   etat.seqOrdre += 1;
   const ordre = { id: etat.seqOrdre, agent: agent.id, sens, prix, qte, qteInit: qte, t: ctx.t };
+  if (ent) {
+    ordre.lieu = l.id;
+    if (regle) ordre.regle = regle;
+    if (reservoir) ordre.reservoir = true;
+  }
   if (sens === 'achat') {
     ordre.reserve = reserve;
     agent.argentEngage += reserve;
+    if (ent && !reservoir) {
+      const r = regles.ressourceParId[produit];
+      ordre.unite = { t: r.poidsT, m3: r.volumeM3 };
+      lieux.reserverPlace(regles, l, produit, qte);
+    }
+  } else if (ent) {
+    lieux.ajouterEngage(l, produit, qte);
   } else {
     ajouterEngage(agent, ville, produit, qte);
   }
@@ -147,6 +245,14 @@ function placerOrdre(ctx, agent, { ville, produit, sens, prix, qte }) {
 }
 
 // Annule un ordre et libère ce qu'il bloquait. Retourne l'ordre ou null.
+// Libère la place réservée par un ordre d'achat (q unités de poids/volume `unite`).
+function liberer(l, unite, q) {
+  l.reserve.t = Math.max(0, l.reserve.t - unite.t * q);
+  l.reserve.m3 = Math.max(0, l.reserve.m3 - unite.m3 * q);
+  if (l.reserve.t < 1e-7) l.reserve.t = 0;
+  if (l.reserve.m3 < 1e-7) l.reserve.m3 = 0;
+}
+
 function annulerOrdre(etat, agent, id) {
   const cle = agent.ordres[id];
   if (!cle) return null;
@@ -155,7 +261,13 @@ function annulerOrdre(etat, agent, id) {
   delete agent.ordres[id];
   if (!ordre) return null;
   if (ordre.sens === 'achat') agent.argentEngage -= ordre.reserve;
-  else ajouterEngage(agent, marche.ville, marche.produit, -ordre.qte);
+  if (agent.type === 'entreprise') {
+    const l = lieux.lieu(etat, ordre.lieu);
+    if (l && ordre.sens === 'vente') lieux.ajouterEngage(l, marche.produit, -ordre.qte);
+    if (l && ordre.sens === 'achat' && ordre.unite) liberer(l, ordre.unite, ordre.qte);
+  } else if (ordre.sens === 'vente') {
+    ajouterEngage(agent, marche.ville, marche.produit, -ordre.qte);
+  }
   return ordre;
 }
 
@@ -174,7 +286,12 @@ function ordresOuverts(etat, agent) {
   return res.sort((a, b) => b.id - a.id);
 }
 
+// Ordres ouverts d'un agent passés depuis un lieu donné (un véhicule ne part pas avec des ordres ouverts).
+function ordresDuLieu(etat, agent, lieuId) {
+  return ordresOuverts(etat, agent).filter((o) => o.lieu === lieuId);
+}
+
 module.exports = {
   cleMarche, stock, ajouterStock, engage, argentDisponible, stockDisponible,
-  reservation, taxe, placerOrdre, annulerOrdre, annulerTousLesOrdres, ordresOuverts,
+  reservation, taxe, placerOrdre, annulerOrdre, annulerTousLesOrdres, ordresOuverts, ordresDuLieu, quotaAchat,
 };

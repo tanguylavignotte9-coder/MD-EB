@@ -6,6 +6,7 @@
  *   { type: 'pas', ... }       un pas de simulation vient d'être calculé (nouveaux prix)
  *   { type: 'marche', ... }    un joueur vient d'échanger sur un marché
  *   { type: 'connectes', ... } quelqu'un s'est connecté ou déconnecté
+ *   { type: 'notification', ... } (à un seul joueur) camion arrivé, site à l'arrêt, ordre exécuté...
  * Le navigateur n'envoie rien d'utile : tout ce qu'il reçoit de lui est ignoré.
  */
 const { WebSocketServer } = require('ws');
@@ -61,6 +62,14 @@ class TempsReel {
     const texte = JSON.stringify(message);
     for (const ws of this.clients.keys()) {
       if (ws.readyState === 1) ws.send(texte);
+    }
+  }
+
+  // Message à un seul joueur (sur tous ses appareils connectés).
+  envoyerA(compteId, message) {
+    const texte = JSON.stringify(message);
+    for (const [ws, c] of this.clients) {
+      if (c.compte.id === compteId && ws.readyState === 1) ws.send(texte);
     }
   }
 

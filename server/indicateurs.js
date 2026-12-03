@@ -13,6 +13,8 @@ const carnet = require('./moteur/carnet');
 const argent = require('./moteur/argent');
 const { coutUnitaire } = require('./moteur/producteurs');
 const population = require('./moteur/population');
+const E = require('./moteur/entreprises');
+const lieux = require('./moteur/lieux');
 
 const H24 = 86400000;
 const pct = (x) => Math.round(x * 1000) / 10;
@@ -40,6 +42,7 @@ class Indicateurs {
     if (a.type === 'population') return `Habitants de ${this.regles.villeParId[a.ville].nom}`;
     if (a.type === 'pnj') return `${this.regles.producteurParId[id].nom} (PNJ)`;
     if (a.type === 'joueur') return a.compteId === compteIdLecteur ? 'Vous' : a.pseudo;
+    if (a.type === 'entreprise') return a.compteId === compteIdLecteur ? `${a.nom} (vous)` : a.nom;
     return id;
   }
 
@@ -312,10 +315,18 @@ class Indicateurs {
       acheteursPnj: R.producteursParVille[ville].filter((d) => R.recetteParId[d.recette].entrees[produit]).map((d) => d.nom),
     };
     if (agent) {
+      // Pour le formulaire d'ordre : vos entreprises et vos lieux (sites, véhicules garés) dans cette ville.
+      const ents = E.entreprisesDe(this.etat, agent.compteId);
       res.moi = {
-        stock: this.stockJoueur(agent, ville, produit),
-        argent: this.argentJoueur(agent),
-        ordres: ordres.ordresOuverts(this.etat, agent).filter((o) => o.ville === ville && o.produit === produit).map((o) => this.ordreVue(o)),
+        entreprises: ents.map((ent) => ({
+          id: ent.id, nom: ent.nom, statut: ent.statut,
+          tresorerie: this.app.vues.tresorerie(ent),
+          quota: (() => { const q = ordres.quotaAchat(this.etat, R, ent, ville, produit); return { reste: Math.max(0, Math.floor(q.reste)), quota: Math.floor(q.quota) }; })(),
+          lieux: [...ent.sites.map((sid) => this.etat.sites[sid]), ...ent.vehicules.map((vid) => this.etat.vehicules[vid])]
+            .filter((l) => l.ville === ville && (lieux.estVehicule(l) ? l.statut === 'parque' : l.statut === 'actif') && lieux.accepte(R, l, produit))
+            .map((l) => ({ id: l.id, nom: l.nom, vehicule: lieux.estVehicule(l), disponible: Math.floor(lieux.disponible(l, produit) + 1e-9), placeLibre: Math.floor(lieux.quantiteQuiTient(R, l, produit)) })),
+        })),
+        ordres: ents.flatMap((ent) => ordres.ordresOuverts(this.etat, ent).filter((o) => o.ville === ville && o.produit === produit).map((o) => ({ ...this.ordreVue(o), entreprise: ent.nom, regle: o.regle || null }))),
       };
     }
     return res;
@@ -332,65 +343,28 @@ class Indicateurs {
 
   // ----------------------------------------------------------------- Joueur
 
-  stockJoueur(agent, ville, produit) {
-    const sym = this.regles.ressourceParId[produit].symbole;
-    const total = ordres.stock(agent, ville, produit);
-    const eng = ordres.engage(agent, ville, produit);
-    return explique(total - eng, sym, [
-      ligne(`Stock en compte à ${this.regles.villeParId[ville].nom}`, total, sym),
-      ligne('Bloqué par vos ordres de vente ouverts', eng, sym, '−'),
-      ligne('Disponible pour un nouvel ordre de vente', total - eng, sym, '='),
-      ligne('La marchandise reste dans la ville où elle a été achetée (le transport arrivera plus tard).'),
-    ], 'patrimoine-et-compte', 'Stock disponible');
-  }
-
-  argentJoueur(agent) {
-    return explique(euros(agent.argent - agent.argentEngage), '€', [
-      ligne('Argent sur le compte', euros(agent.argent), '€'),
-      ligne("Bloqué par vos ordres d'achat ouverts (prix × quantité + taxe)", euros(agent.argentEngage), '€', '−'),
-      ligne('Disponible pour un nouvel ordre', euros(agent.argent - agent.argentEngage), '€', '='),
-    ], 'patrimoine-et-compte', 'Argent disponible');
-  }
-
-  patrimoine(agent) {
-    const R = this.regles;
-    const lignes = [ligne('Argent sur le compte (y compris bloqué par des ordres)', euros(agent.argent), '€')];
-    let total = agent.argent;
-    for (const [ville, stocks] of Object.entries(agent.stocks)) {
-      for (const [produit, q] of Object.entries(stocks)) {
-        if (!q) continue;
-        const marche = this.etat.marches[ordres.cleMarche(ville, produit)];
-        const p = marche.dernierPrix || 0;
-        total += p * q;
-        lignes.push(ligne(`${R.ressourceParId[produit].nom} à ${R.villeParId[ville].nom} : ${q.toLocaleString('fr-FR')} ${R.ressourceParId[produit].symbole} × ${euros(p).toLocaleString('fr-FR')} €`, euros(p * q), '€', '+'));
-      }
-    }
-    lignes.push(ligne('Patrimoine total', euros(total), '€', '='));
-    lignes.push(ligne('Les marchandises sont estimées au dernier prix échangé dans leur ville.'));
-    return explique(euros(total), '€', lignes, 'patrimoine-et-compte', 'Patrimoine');
-  }
-
+  /*
+   * Depuis P2, le joueur n'a plus de stock « en compte » : il a une fortune personnelle et des
+   * entreprises. Les marchandises sont dans les sites et les véhicules (voir vues-entreprises.js).
+   */
   joueur(compteId, t) {
     const R = this.regles;
     const agent = this.app.simulation.agentJoueur(compteId);
     if (!agent) return null;
-    const stocks = [];
-    for (const [ville, s] of Object.entries(agent.stocks)) {
-      for (const [produit, q] of Object.entries(s)) {
-        if (q > 0) stocks.push({ ville, produit, nomVille: R.villeParId[ville].nom, nomProduit: R.ressourceParId[produit].nom, stock: this.stockJoueur(agent, ville, produit), prix: this.prix(ville, produit, t, false) });
-      }
-    }
+    const resume = this.app.vues.resume(compteId);
     return {
       pseudo: agent.pseudo,
       villeDepart: agent.villeDepart,
       nomVilleDepart: R.villeParId[agent.villeDepart] ? R.villeParId[agent.villeDepart].nom : agent.villeDepart,
-      patrimoine: this.patrimoine(agent),
-      argent: this.argentJoueur(agent),
-      stocks,
-      ordres: ordres.ordresOuverts(this.etat, agent).map((o) => this.ordreVue(o)),
+      patrimoine: resume.patrimoine,
+      argent: resume.fortune,
+      entreprises: resume.entreprises,
+      nonLues: resume.nonLues,
+      ordres: E.entreprisesDe(this.etat, compteId).flatMap((ent) => ordres.ordresOuverts(this.etat, ent).map((o) => ({ ...this.ordreVue(o), entreprise: ent.nom, regle: o.regle || null }))),
       historique: this.app.stockage.echangesJoueur(compteId, 30).map((e) => ({
         heure: this.heure(e.t).texte, ville: R.villeParId[e.ville].nom, produit: R.ressourceParId[e.produit].nom, symbole: R.ressourceParId[e.produit].symbole,
         sens: e.sens, quantite: e.quantite, prix: euros(e.prix), taxe: euros(e.taxe), contrepartie: this.nomAgent(e.contrepartie, compteId),
+        entreprise: e.entreprise && this.etat.agents[e.entreprise] ? this.etat.agents[e.entreprise].nom : null,
       })),
     };
   }
@@ -412,14 +386,15 @@ class Indicateurs {
       categorie: cat, nom: def.nom, type: def.type,
       montant: explique(euros(jour[cat] || 0), '€', [ligne(def.description)], 'argent-sources-puits', def.nom),
     }));
-    const parType = { population: 0, pnj: 0, joueur: 0 };
+    const parType = { population: 0, pnj: 0, joueur: 0, entreprise: 0 };
     for (const a of Object.values(this.etat.agents)) parType[a.type] += a.argent;
     return {
       masse: explique(euros(masse), '€', lignesTot, 'argent-sources-puits', 'Masse monétaire'),
       repartition: explique(euros(masse), '€', [
         ligne('Habitants', euros(parType.population), '€'),
         ligne('Entreprises PNJ', euros(parType.pnj), '€'),
-        ligne('Joueurs', euros(parType.joueur), '€'),
+        ligne('Joueurs (fortunes personnelles)', euros(parType.joueur), '€'),
+        ligne('Entreprises des joueurs (trésoreries, découverts compris)', euros(parType.entreprise), '€'),
       ], 'argent-sources-puits', 'Qui détient l\'argent ?'),
       aujourdhui: detail(f.duJour),
       hier: detail(f.hier),

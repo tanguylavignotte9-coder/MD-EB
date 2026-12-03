@@ -19,6 +19,11 @@ const CATEGORIES = {
   importations: { type: 'puits', nom: 'Importations', description: "Argent payé à l'extérieur du jeu : pétrole brut, achats de gros hors simulation, transport." },
   accise: { type: 'puits', nom: 'Accise sur les carburants', description: "Taxe prélevée par l'État sur chaque hectolitre de carburant mis en vente." },
   taxe_transactions: { type: 'puits', nom: 'Taxe sur les transactions', description: "Prélevée sur chaque échange, côté acheteur ET côté vendeur (paramètre argent.taxeTransaction)." },
+  equipements: { type: 'puits', nom: 'Équipements et travaux', description: "Construction et aménagement des sites, achat de véhicules : payés à des fournisseurs hors du jeu (bâtiment, constructeurs)." },
+  locations_vehicules: { type: 'puits', nom: 'Locations de véhicules', description: "Loyers des véhicules loués, payés à des loueurs hors du jeu." },
+  energie: { type: 'puits', nom: 'Énergie', description: "Électricité et chauffage des sites (production, stockage), payés aux fournisseurs d'énergie hors du jeu." },
+  entretien: { type: 'puits', nom: 'Entretien des véhicules', description: "Entretien courant (au km) et révisions des véhicules, payés à des garages hors du jeu." },
+  interets: { type: 'puits', nom: 'Intérêts bancaires', description: "Intérêts du découvert des entreprises, payés à la banque (hors du jeu)." },
 };
 
 // Flux internes suivis pour information (ils ne changent pas la masse monétaire).
@@ -27,6 +32,14 @@ const INTERNES = {
   dividendes: 'Dividendes versés aux habitants',
   recapitalisations: 'Recapitalisations par les habitants',
   achats_habitants: 'Achats des habitants sur les marchés',
+  salaires_entreprises: 'Salaires versés par les entreprises des joueurs',
+  loyers: 'Loyers versés aux propriétaires (habitants)',
+  terrains: 'Achats de terrains et locaux aux habitants',
+  manutention: 'Manutention payée aux habitants',
+  fret_habitants: 'Transport payé par les habitants (bourse de fret)',
+  fret_entreprises: 'Transport payé entre entreprises (bourse de fret)',
+  capital_entreprises: 'Capital apporté aux entreprises par les joueurs',
+  dividendes_entreprises: 'Dividendes versés aux joueurs par leurs entreprises',
 };
 
 function creerGrandLivre() {
@@ -39,32 +52,45 @@ function verifierMontant(montant) {
   if (!Number.isInteger(montant) || montant < 0) throw new Error(`Montant incorrect dans le grand livre : ${montant}`);
 }
 
+/*
+ * Peut-on débiter `montant` ? Les entreprises des joueurs ont droit à un découvert (agent.decouvertMax).
+ * forcer = true : charges obligatoires (salaires, loyers, intérêts) débitées même au-delà du découvert ;
+ * l'entreprise passe alors en cessation d'activité (voir entreprises.js).
+ */
+function peutDebiter(agent, montant, forcer) {
+  return forcer || agent.argent - montant >= -(agent.decouvertMax || 0);
+}
+
+// Les catégories ajoutées après la création d'un monde valent 0 au départ.
+function ajouterAuLivre(etat, categorie, montant) {
+  etat.flux.totaux[categorie] = (etat.flux.totaux[categorie] || 0) + montant;
+  etat.flux.duJour[categorie] = (etat.flux.duJour[categorie] || 0) + montant;
+}
+
 // Crée de l'argent sur le compte d'un agent.
 function creer(etat, categorie, agent, montant) {
   verifierMontant(montant);
   if (CATEGORIES[categorie].type !== 'source') throw new Error(`${categorie} n'est pas une source`);
   agent.argent += montant;
-  etat.flux.totaux[categorie] += montant;
-  etat.flux.duJour[categorie] += montant;
+  ajouterAuLivre(etat, categorie, montant);
 }
 
 // Détruit de l'argent pris sur le compte d'un agent.
-function detruire(etat, categorie, agent, montant) {
+function detruire(etat, categorie, agent, montant, forcer = false) {
   verifierMontant(montant);
   if (CATEGORIES[categorie].type !== 'puits') throw new Error(`${categorie} n'est pas un puits`);
-  if (agent.argent < montant) throw new Error(`Solde insuffisant pour ${agent.id}`);
+  if (!peutDebiter(agent, montant, forcer)) throw new Error(`Solde insuffisant pour ${agent.id}`);
   agent.argent -= montant;
-  etat.flux.totaux[categorie] += montant;
-  etat.flux.duJour[categorie] += montant;
+  ajouterAuLivre(etat, categorie, montant);
 }
 
 // Transfert interne entre deux agents (aucune création).
-function transferer(etat, de, vers, montant, interne = null) {
+function transferer(etat, de, vers, montant, interne = null, forcer = false) {
   verifierMontant(montant);
-  if (de.argent < montant) throw new Error(`Solde insuffisant pour ${de.id}`);
+  if (!peutDebiter(de, montant, forcer)) throw new Error(`Solde insuffisant pour ${de.id}`);
   de.argent -= montant;
   vers.argent += montant;
-  if (interne) etat.flux.internesDuJour[interne] += montant;
+  if (interne) etat.flux.internesDuJour[interne] = (etat.flux.internesDuJour[interne] || 0) + montant;
 }
 
 // Nouveau jour (heure de Paris) : on archive les compteurs du jour écoulé.
@@ -87,8 +113,8 @@ function masseMonetaire(etat) {
 
 function soldeTheorique(etat) {
   let s = 0;
-  for (const [c, def] of Object.entries(CATEGORIES)) s += (def.type === 'source' ? 1 : -1) * etat.flux.totaux[c];
+  for (const [c, def] of Object.entries(CATEGORIES)) s += (def.type === 'source' ? 1 : -1) * (etat.flux.totaux[c] || 0);
   return s;
 }
 
-module.exports = { CATEGORIES, INTERNES, creerGrandLivre, creer, detruire, transferer, changerDeJour, masseMonetaire, soldeTheorique };
+module.exports = { CATEGORIES, INTERNES, creerGrandLivre, creer, detruire, transferer, peutDebiter, changerDeJour, masseMonetaire, soldeTheorique };

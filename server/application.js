@@ -17,6 +17,7 @@ const path = require('node:path');
 const { Simulation } = require('./moteur/simulation');
 const { Comptes } = require('./comptes');
 const { Indicateurs } = require('./indicateurs');
+const { VuesEntreprises } = require('./vues-entreprises');
 const { Wiki } = require('./wiki');
 const { TempsReel } = require('./temps-reel');
 const { creerServeurHttp } = require('./serveur-http');
@@ -52,6 +53,7 @@ class Application {
 
     this.comptes = new Comptes(this.stockage, this.regles);
     this.indicateurs = new Indicateurs(this);
+    this.vues = new VuesEntreprises(this);
     this.wiki = new Wiki(this.regles);
     this.tempsReel = new TempsReel({
       authentifier: (req) => this.compteDeRequete(req),
@@ -86,9 +88,12 @@ class Application {
     return this.tempsReel ? this.tempsReel.connectes() : [];
   }
 
-  /** Enregistre l'état (après chaque action d'un joueur et chaque pas). */
+  /** Enregistre l'état (après chaque action d'un joueur et chaque pas) et envoie les notifications. */
   sauver() {
-    this.stockage.sauverSimulation(this.simulation);
+    const notifs = this.stockage.sauverSimulation(this.simulation);
+    if (this.tempsReel) {
+      for (const n of notifs) this.tempsReel.envoyerA(n.compteId, { type: 'notification', id: n.id, texte: n.texte, lien: n.lien, notifType: n.type });
+    }
   }
 
   notifierMarche(ville, produit) {
@@ -135,6 +140,7 @@ class Application {
     const etat = this.simulation.etat;
     if (h.heure >= this.regles.parametres.sauvegardes.heureLocale && etat.derniereSauvegardeQuotidienne !== h.date) {
       etat.derniereSauvegardeQuotidienne = h.date;
+      this.stockage.purgerNotifications(this.regles.parametres.entreprises.notificationsGardees);
       this.sauver();
       this.sauvegarderMaintenant();
     }

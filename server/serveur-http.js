@@ -16,6 +16,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const S = require('./securite');
+const { schemas, validerAction } = require('./actions-api');
 
 const DOSSIER_PUBLIC = path.join(__dirname, '..', 'public');
 const TYPES = {
@@ -230,43 +231,30 @@ function creerServeurHttp(app) {
       return app.indicateurs.marche(ville, produit, t, compte.id);
     }],
 
-    ['POST', /^\/api\/ordres$/, true, ({ corps, compte, t }) => {
-      const demande = {
-        ville: S.validerChoix(corps.ville, villesIds, 'Ville'),
-        produit: S.validerChoix(corps.produit, produitsIds, 'Produit'),
-        sens: S.validerChoix(corps.sens, ['achat', 'vente'], 'Sens'),
-        qte: S.validerEntier(corps.quantite, 1, 10_000_000, 'Quantité'),
-        prix: S.validerPrixEuros(corps.prix, 10_000_000),
-      };
-      if (!limites.ordres.compter(compte.id, t)) throw new ErreurHttp(429, 'Trop d\'ordres en une minute. Patientez un peu.');
-      let resultat;
-      try {
-        resultat = app.simulation.passerOrdreJoueur(compte.id, demande, t);
-      } catch (e) {
-        throw new ErreurHttp(400, e.message);
-      }
-      app.sauver();
-      app.notifierMarche(demande.ville, demande.produit);
-      const R2 = resultat;
-      return {
-        ok: true,
-        execute: R2.echanges.reduce((s, e) => s + e.quantite, 0),
-        reste: R2.ordre.qte,
-        echanges: R2.echanges.map((e) => ({ quantite: e.quantite, prix: e.prix / 100 })),
-      };
-    }],
+    // Toutes les actions des joueurs sur leurs entreprises passent par cette route unique.
+    // Forme vérifiée par actions-api.js, fond (propriété, faisabilité) par le moteur.
+    ['POST', /^\/api\/action$/, true, ({ corps, compte, t }) => executerAction(compte, corps, t)],
 
-    ['POST', /^\/api\/ordres\/(\d{1,12})\/annuler$/, true, ({ m, compte }) => {
-      let r;
-      try {
-        r = app.simulation.annulerOrdreJoueur(compte.id, Number(m[1]));
-      } catch (e) {
-        throw new ErreurHttp(400, e.message);
-      }
-      app.sauver();
-      app.notifierMarche(r.marche.ville, r.marche.produit);
+    // Compatibilité P1 : passer / annuler un ordre (désormais au nom d'une entreprise, depuis un lieu).
+    ['POST', /^\/api\/ordres$/, true, ({ corps, compte, t }) => executerAction(compte, { ...corps, action: 'ordre' }, t)],
+    ['POST', /^\/api\/ordres\/(\d{1,12})\/annuler$/, true, ({ m, compte, t }) => executerAction(compte, { action: 'annulerOrdre', ordre: Number(m[1]) }, t)],
+
+    ['GET', /^\/api\/entreprises$/, true, ({ compte }) => app.vues.resume(compte.id)],
+    ['GET', /^\/api\/entreprise\/(e:\d{1,9})$/, true, ({ m, compte, t }) => trouve(app.vues.entreprise(compte.id, m[1], t))],
+    ['GET', /^\/api\/immobilier\/([a-z0-9-]+)$/, true, ({ m, compte }) => app.vues.immobilier(S.validerChoix(m[1], villesIds, 'Ville'), compte.id)],
+    ['GET', /^\/api\/logistique$/, true, ({ compte, t }) => app.vues.logistique(compte.id, t)],
+    ['GET', /^\/api\/estimation\/(v\d{1,9})\/([a-z0-9-]+)$/, true, ({ m, compte }) => trouve(app.vues.estimation(compte.id, m[1], S.validerChoix(m[2], villesIds, 'Ville')))],
+    ['GET', /^\/api\/fret$/, true, ({ compte, t }) => app.vues.fret(compte.id, t)],
+    ['GET', /^\/api\/finances\/(e:\d{1,9})$/, true, ({ m, url, compte, t }) => {
+      const periode = S.validerChoix(url.searchParams.get('periode') || 'jour', ['jour', 'semaine', 'mois'], 'Période');
+      return trouve(app.vues.finances(compte.id, m[1], periode, t));
+    }],
+    ['GET', /^\/api\/notifications$/, true, ({ compte }) => ({ notifications: app.vues.notifications(compte.id), nonLues: app.stockage.nbNonLues(compte.id) })],
+    ['POST', /^\/api\/notifications\/lues$/, true, ({ compte }) => {
+      app.stockage.marquerLues(compte.id);
       return { ok: true };
     }],
+    ['GET', /^\/api\/carte-entreprises$/, true, ({ compte, t }) => app.vues.carte(compte.id, t)],
 
     ['GET', /^\/api\/wiki$/, false, () => app.wiki.index()],
     ['GET', /^\/api\/wiki\/page$/, false, ({ url }) => {
@@ -282,7 +270,41 @@ function creerServeurHttp(app) {
       const chemin = app.sauvegarderMaintenant('manuelle');
       return { ok: true, fichier: path.basename(chemin) };
     }],
+    ['GET', /^\/api\/admin\/conditions$/, true, ({ compte }) => {
+      if (!compte.admin) throw new ErreurHttp(403, 'Réservé à l\'administrateur.');
+      return { capitalDepart: app.simulation.capitalDepart() / 100, capitalRegles: R.parametres.argent.capitalDepartJoueur / 100 };
+    }],
+    ['POST', /^\/api\/admin\/conditions$/, true, ({ corps, compte }) => {
+      if (!compte.admin) throw new ErreurHttp(403, 'Réservé à l\'administrateur.');
+      const capital = S.validerPrixEuros(corps.capitalDepart, 100_000_000);
+      const r = app.simulation.changerCapitalDepart(capital);
+      app.sauver();
+      app.journal(`Capital de départ fixé à ${capital / 100} € par l'administrateur (${r.completes} joueur(s) complété(s)).`);
+      return { ok: true, ...r, capital: capital / 100 };
+    }],
   ];
+
+  const tableActions = schemas(R);
+  const trouve = (v) => {
+    if (!v) throw new ErreurHttp(404, 'Introuvable parmi vos entreprises.');
+    return v;
+  };
+
+  function executerAction(compte, corps, t) {
+    const { nom, params } = validerAction(tableActions, corps);
+    // Limite anti-abus : toutes les actions comptent (pas seulement les ordres).
+    if (!limites.ordres.compter(compte.id, t)) throw new ErreurHttp(429, 'Trop d\'actions en une minute. Patientez un peu.');
+    let res;
+    try {
+      res = app.simulation.action(compte.id, nom, params, t);
+    } catch (e) {
+      if (e instanceof TypeError || e instanceof ReferenceError) throw e; // bogue : erreur 500 journalisée
+      throw new ErreurHttp(400, e.message);
+    }
+    app.sauver();
+    if (res.marche) app.notifierMarche(res.marche.ville, res.marche.produit);
+    return { ok: true, ...res };
+  }
 
   async function gererApi(req, res, url, ip) {
     const t = app.horloge.maintenant();

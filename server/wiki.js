@@ -6,7 +6,7 @@
  *   - les pages rédigées à la main : fichiers Markdown de docs/wiki/ (le nom du fichier
  *     donne l'identifiant de la page, le premier titre « # » donne son titre) ;
  *   - les pages générées automatiquement depuis les fichiers de règles : une fiche par ville,
- *     par produit et par recette, plus la liste des paramètres. Elles sont donc toujours à jour.
+ *     par produit, par recette, par type de site et par véhicule, plus la liste des paramètres. Elles sont donc toujours à jour.
  *
  * Toutes les pages sont chargées une fois au démarrage, en mémoire. Aucune requête ne peut
  * lire un fichier du disque : on ne sert que ce qui est dans cette liste.
@@ -123,10 +123,79 @@ function pagesRecettes(r) {
     for (const v of r.villes) {
       if (r.producteursParVille[v.id].some((d) => d.recette === rec.id)) md.push(`| [${v.nom}](wiki:villes/${v.id}) | ${eur(r.prixDepart[v.id][rec.sortie])} / ${sortie.symbole} |`);
     }
+    const sitesJoueurs = r.sites.filter((x) => x.recette === rec.id);
+    if (sitesJoueurs.length) md.push('', `**Pour les joueurs** : cette recette s'exploite dans un site de type ${sitesJoueurs.map((x) => `[${x.nom}](wiki:sites/${x.id})`).join(', ')} (main-d'œuvre et énergie propres au site).`);
     md.push('', 'Le coût de revient réel évolue avec le prix payé pour les intrants : survolez le coût d\'un producteur sur un marché pour le détail.');
     pages.push({ id: `recettes/${rec.id}`, titre: rec.nom, categorie: 'Recettes', md: md.join('\n') });
   }
   pages.push({ id: 'recettes', titre: 'Les recettes', categorie: 'Index', md: index.join('\n') });
+  return pages;
+}
+
+const NOMS_CATEGORIES_SITES = { production: 'Production', stockage: 'Stockage', depot: 'Dépôt de véhicules' };
+
+// Une fiche par type de site qu'un joueur peut aménager.
+function pagesSites(r) {
+  const P = r.parametres.entreprises;
+  const pages = [];
+  const index = ['# Les sites', '', "Ce qu'une entreprise peut aménager sur un emplacement acheté ou loué (voir [L'immobilier](wiki:l-immobilier)).", '',
+    '| Site | Catégorie | Emplacement | Travaux |', '|---|---|---|---|'];
+  for (const s of r.sites) {
+    index.push(`| [${s.nom}](wiki:sites/${s.id}) | ${NOMS_CATEGORIES_SITES[s.categorie]} | ${r.immobilier.emplacements[s.emplacement].nom} | ${eur(s.construction.cout)}, ${s.construction.heures} h |`);
+    const md = [`# ${s.nom}`, '', s.description || '', '',
+      `- **Catégorie** : ${NOMS_CATEGORIES_SITES[s.categorie]}`,
+      `- **Emplacement nécessaire** : ${r.immobilier.emplacements[s.emplacement].nom.toLowerCase()} (${r.immobilier.emplacements[s.emplacement].description.toLowerCase()})`,
+      `- **Implantation** : ${s.implantation && s.implantation.si ? `seulement dans les villes ayant l'atout « ${NOMS_TAGS[s.implantation.si] || s.implantation.si} » (${r.villes.filter((v) => v.tags.includes(s.implantation.si)).map((v) => `[${v.nom}](wiki:villes/${v.id})`).join(', ')})` : 'toutes les villes'}`,
+      `- **Travaux** : ${eur(s.construction.cout)}, durée ${s.construction.heures} h (temps réel), amortis sur ${s.amortissementAns} ans (${eur(s.construction.cout / (s.amortissementAns * 365))} par jour)`,
+      `- **Volume de stockage** : ${nb(s.stockageM3)} m³`,
+      `- **Effectif maximum** : ${s.employesMax} employé(s) à ${eur(P.salaireJourEmploye)} par jour, soit ${eur(s.employesMax * P.salaireJourEmploye)} par jour à plein effectif`];
+    if (s.coutStockageM3Jour) md.push(`- **Énergie du stockage** : ${eur(s.coutStockageM3Jour)} par m³ occupé et par jour`);
+    if (s.reductionEntretien) md.push(`- **Atelier** : entretien des véhicules −${nb(s.reductionEntretien * 100)} % pour les départs de cette ville ; les véhicules y font le plein en priorité`);
+    if (s.recette) {
+      const rec = r.recetteParId[s.recette];
+      const out = r.ressourceParId[rec.sortie];
+      md.push('', '## Production', '',
+        `- **Recette** : [${rec.nom}](wiki:recettes/${rec.id})`,
+        `- **Capacité à plein effectif** : ${nb(s.capaciteJour)} ${out.symbole} de [${out.nom.toLowerCase()}](wiki:ressources/${out.id}) par jour (proportionnelle au nombre d'employés)`,
+        `- **Énergie** : ${eur(s.energieParUnite)} par ${out.symbole}`,
+        `- **Salaires à plein effectif** : ${eur((s.employesMax * P.salaireJourEmploye) / s.capaciteJour)} par ${out.symbole}`);
+      for (const [e, q] of Object.entries(rec.entrees)) md.push(`- **Intrant** : ${q} ${r.ressourceParId[e].symbole} de [${r.ressourceParId[e].nom.toLowerCase()}](wiki:ressources/${e}) par ${out.symbole}, soit ${nb(q * s.capaciteJour, 1)} ${r.ressourceParId[e].symbole} par jour à pleine capacité`);
+      if (rec.coutExterne) md.push(`- **Achat hors simulation** : ${eur(rec.coutExterne)} par ${out.symbole}${rec.indiceCours ? ` × cours mondial` : ''}`);
+      if (rec.taxeParUnite) md.push(`- **${rec.nomTaxe || 'Taxe'}** : ${eur(rec.taxeParUnite)} par ${out.symbole}`);
+      md.push('', 'Les intrants doivent se trouver physiquement dans le site : achetez-les sur le marché de la ville en choisissant ce site comme lieu de livraison, ou faites-les venir par camion. Voir [Produire](wiki:produire).');
+    }
+    pages.push({ id: `sites/${s.id}`, titre: s.nom, categorie: 'Sites', md: md.join('\n') });
+  }
+  pages.push({ id: 'sites', titre: 'Les sites', categorie: 'Index', md: index.join('\n') });
+  return pages;
+}
+
+function pagesVehicules(r) {
+  const T = r.parametres.transport;
+  const pages = [];
+  const index = ['# Les véhicules', '', 'Achetés ou loués, ils transportent la marchandise de ville en ville (voir [Le transport](wiki:le-transport)).', '',
+    '| Véhicule | Charge | Volume | Vitesse | Achat | Location |', '|---|---|---|---|---|---|'];
+  for (const v of r.vehicules) {
+    index.push(`| [${v.nom}](wiki:vehicules/${v.id}) | ${nb(v.chargeT, 1)} t | ${v.volumeM3} m³ | ${v.vitesseKmH} km/h | ${eur(v.prixAchat)} | ${eur(v.locationJour)} / jour |`);
+    const km = 465; // Paris – Lyon, pour un exemple concret
+    const c = km / v.vitesseKmH;
+    const repos = Math.floor(c / T.conduiteMaxJourH);
+    const pauses = Math.max(0, Math.floor(c / T.conduiteAvantPauseH) - repos);
+    const md = [`# ${v.nom}`, '', v.description || '', '',
+      `- **Charge utile** : ${nb(v.chargeT, 1)} t — **volume utile** : ${v.volumeM3} m³`,
+      `- **Marchandises** : ${v.citerne ? 'liquides uniquement (pétrole, carburant)' : 'tout sauf les liquides'}`,
+      `- **Vitesse moyenne** : ${v.vitesseKmH} km/h`,
+      `- **Consommation** : ${v.consoHL100} hL de carburant aux 100 km (jusqu'à +${nb(T.penaliteUsureConso * 100)} % s'il est usé)`,
+      `- **Achat** : ${eur(v.prixAchat)}, amorti sur ${v.amortissementAns} ans (${eur(v.prixAchat / (v.amortissementAns * 365))} par jour) — **location** : ${eur(v.locationJour)} par jour`,
+      `- **Chauffeur** : ${eur(v.chauffeurJour)} par jour, versés aux habitants de la ville de rattachement`,
+      `- **Entretien** : ${eur(v.entretienKm)} par km ; révision tous les ${nb(v.kmRevision)} km (${eur(v.coutRevision)}, ${v.heuresRevision} h d'immobilisation)`,
+      '', '## Exemple : Paris → Lyon (465 km)', '',
+      `- Conduite : ${nb(c, 2)} h${pauses ? `, ${pauses} pause(s) de ${nb(T.pauseH * 60)} min` : ''}${repos ? `, ${repos} repos de ${T.reposH} h` : ''}`,
+      `- Carburant : ${nb((km * v.consoHL100) / 100, 2)} hL ; entretien : ${eur(km * v.entretienKm)}`,
+      '', 'Durée et coût exacts de chaque trajet : touchez « Estimer » dans l\'écran Logistique.'];
+    pages.push({ id: `vehicules/${v.id}`, titre: v.nom, categorie: 'Véhicules', md: md.join('\n') });
+  }
+  pages.push({ id: 'vehicules', titre: 'Les véhicules', categorie: 'Index', md: index.join('\n') });
   return pages;
 }
 
@@ -150,8 +219,21 @@ function pageParametres(r) {
     `- Trésorerie visée : ${P.producteurs.tresorerieJours} jours de coûts à pleine capacité`, '',
     '## Les joueurs', '',
     `- Ville de départ par défaut : ${r.villeParId[P.joueurs.villeDepartDefaut].nom}`,
-    `- Stock de départ : ${Object.entries(P.joueurs.stockDepart).map(([p, q]) => `${q} ${r.ressourceParId[p].symbole} de ${r.ressourceParId[p].nom.toLowerCase()}`).join(', ') || 'aucun'}`,
-    '', 'Voir aussi : [L\'argent : sources et puits](wiki:argent-sources-puits).'];
+    '- Pas de stock de départ : toute marchandise doit être achetée, puis rangée dans un site ou un véhicule.',
+    `- Capital de départ : ${eur(P.argent.capitalDepartJoueur)} (l'administrateur peut l'ajuster en cours de partie ; tous les joueurs reçoivent alors le même montant)`, '',
+    '## Les entreprises', '',
+    `- Au plus ${P.entreprises.nombreMaxParJoueur} entreprises par joueur, capital minimum ${eur(P.entreprises.capitalMinimum)}`,
+    `- Découvert autorisé : ${nb(P.entreprises.decouvertPartCapital * 100)} % du capital apporté, au plus ${eur(P.entreprises.decouvertPlafond)}, intérêts ${nb(P.entreprises.tauxDecouvertAn * 100)} % par an`,
+    `- Ventes forcées après ${P.entreprises.heuresAvantVentesForcees} h de cessation d'activité`,
+    `- Salaire d'un employé ou d'un manutentionnaire : ${eur(P.entreprises.salaireJourEmploye)} par jour (charges comprises)`,
+    `- Main-d'œuvre disponible : ${nb(P.entreprises.partPopulationEmployable * 100, 1)} % des habitants de chaque ville`,
+    `- Manutention (charger, décharger, transférer) : ${eur(P.entreprises.manutentionParTonne)} par tonne`,
+    `- Anti-accaparement : une entreprise achète au plus ${nb(P.entreprises.antiAccaparementPartDemande * 100)} % de la demande quotidienne d'un produit dans une ville (au moins ${P.entreprises.antiAccaparementPlancher} unités) par jour`, '',
+    '## Le transport', '',
+    `- Pause de ${nb(P.transport.pauseH * 60)} min toutes les ${nb(P.transport.conduiteAvantPauseH, 1)} h de conduite`,
+    `- Au plus ${P.transport.conduiteMaxJourH} h de conduite par jour, puis ${P.transport.reposH} h de repos`,
+    `- Surconsommation d'un véhicule usé : jusqu'à ${nb(P.transport.penaliteUsureConso * 100)} %`, '',
+    'Voir aussi : [L\'argent : sources et puits](wiki:argent-sources-puits).'];
   return { id: 'parametres', titre: 'Les paramètres de l\'économie', categorie: 'Index', md: md.join('\n') };
 }
 
@@ -165,7 +247,7 @@ class Wiki {
       const titre = (/^#\s+(.+)$/m.exec(md) || [null, id])[1].trim();
       this.ajouter({ id, titre, categorie: 'Guide', md });
     }
-    for (const p of [...pagesVilles(regles), ...pagesRessources(regles), ...pagesRecettes(regles), pageParametres(regles)]) this.ajouter(p);
+    for (const p of [...pagesVilles(regles), ...pagesRessources(regles), ...pagesRecettes(regles), ...pagesSites(regles), ...pagesVehicules(regles), pageParametres(regles)]) this.ajouter(p);
   }
 
   ajouter(p) {
@@ -175,7 +257,8 @@ class Wiki {
   }
 
   index() {
-    const ordreGuide = ['bienvenue', 'lire-une-infobulle', 'le-temps', 'marches-et-carnet', 'origine-des-prix', 'la-population', 'argent-sources-puits', 'patrimoine-et-compte'];
+    const ordreGuide = ['bienvenue', 'ma-premiere-semaine', 'lire-une-infobulle', 'le-temps', 'marches-et-carnet', 'origine-des-prix', 'la-population', 'argent-sources-puits', 'patrimoine-et-compte',
+      'fonder-une-entreprise', 'l-immobilier', 'produire', 'les-employes', 'le-transport', 'la-bourse-de-fret', 'la-comptabilite', 'automatiser'];
     const liste = [...this.pages.values()].map((p) => ({ id: p.id, titre: p.titre, categorie: p.categorie }));
     const rang = (p) => (ordreGuide.includes(p.id) ? ordreGuide.indexOf(p.id) : 100);
     return liste.sort((a, b) => a.categorie.localeCompare(b.categorie) || rang(a) - rang(b) || a.titre.localeCompare(b.titre, 'fr'));
