@@ -9,6 +9,8 @@
  *
  *   prix prudent = le plus bas entre le dernier cours et la meilleure demande d'achat de la ville
  *                  × (1 − taxe sur les transactions) × (1 − décote de liquidité)
+ *   produit consommé par les habitants (pain, carburant, meubles) sans demande affichée : les
+ *                  habitants sont des acheteurs permanents → dernier cours × (1 − taxe) × (1 − décote de liquidité)
  *   sans aucun acheteur sur le marché : dernier cours × (1 − décote « sans acheteur »)
  *
  * C'est à peu près ce qu'on encaisserait en vendant tout de suite, sans brader.
@@ -27,6 +29,9 @@ function prixPrudent(etat, regles, ville, produit) {
   if (demande !== null) {
     const base = dernier !== null ? Math.min(dernier, demande) : demande;
     return { prix: base * (1 - taxe) * (1 - V.decoteLiquidite), base, dernier, demande, source: 'marche' };
+  }
+  if (dernier !== null && regles.ressourceParId[produit].consommation) {
+    return { prix: dernier * (1 - taxe) * (1 - V.decoteLiquidite), base: dernier, dernier, demande: null, source: 'habitants' };
   }
   if (dernier !== null) return { prix: dernier * (1 - V.decoteSansAcheteur), base: dernier, dernier, demande: null, source: 'sans-acheteur' };
   return { prix: 0, base: 0, dernier: null, demande: null, source: 'aucun' };

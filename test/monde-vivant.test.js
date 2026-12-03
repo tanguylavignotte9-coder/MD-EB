@@ -94,7 +94,8 @@ test("événements : l'administrateur déclenche, programme (avec rumeur) et ann
   assert.ok(sim.etat.actus.some((a) => a.type === 'rumeur'));
   avancer(sim, 3 * HEURE + 5 * 60000);
   assert.equal(prog.statut, 'actif');
-  assert.ok(Math.abs(sim.effets.cours('petrole') - 1.35) < 1e-9);
+  const facteur = R.evenementParId['envolee-petrole'].effets.find((e) => e.cours === 'petrole').facteur;
+  assert.ok(Math.abs(sim.effets.cours('petrole') - facteur) < 1e-9);
 
   evenements.annuler(sim.contexte(sim.etat.dernierPas), prog.id);
   assert.equal(prog.statut, 'termine');

@@ -9,7 +9,7 @@
     { "id": "envolee-petrole", "nom": "Envolée du pétrole", "portee": "monde", "dureeH": [96, 240], "probaJour": 0.035,
       "causes": ["Tensions géopolitiques au Moyen-Orient : le baril s'envole.", "Les pays producteurs annoncent une baisse surprise de leur production.", "Un accident sur un grand oléoduc international fait flamber le brut."],
       "rumeur": { "probabilite": 0.6, "avanceH": [24, 72], "fiabilite": 0.7, "texte": "Les courtiers parlent d'une réunion de crise des pays producteurs de pétrole." },
-      "effets": [ { "type": "cours", "cours": "petrole", "facteur": 1.35 } ] },
+      "effets": [ { "type": "cours", "cours": "petrole", "facteur": 1.45 } ] },
 
     { "id": "penurie-carburant", "nom": "Pénurie de carburant", "portee": "ville", "si": "raffinerie", "dureeH": [48, 120], "probaJour": 0.035,
       "causes": ["Grève à la raffinerie de {ville} : les expéditions de carburant sont au ralenti.", "Incident technique à la raffinerie de {ville}, une unité est à l'arrêt."],
@@ -22,9 +22,9 @@
       "effets": [ { "type": "transport", "facteur": 1.6 } ] },
 
     { "id": "vague-de-froid", "nom": "Vague de froid", "portee": "monde", "dureeH": [72, 168], "mois": [11, 12, 1, 2, 3], "probaJour": 0.05,
-      "causes": ["Un anticyclone sibérien plonge la France dans le froid : les chaudières au fioul tournent à plein.", "Gel et neige sur tout le pays : on se chauffe et on roule moins bien."],
+      "causes": ["Un anticyclone sibérien plonge la France dans le froid : les chaudières au fioul tournent à plein et le pétrole flambe.", "Gel et neige sur tout le pays : on se chauffe et on roule moins bien."],
       "rumeur": { "probabilite": 0.9, "avanceH": [24, 48], "fiabilite": 0.85, "texte": "Météo-France annonce une possible vague de froid pour les prochains jours." },
-      "effets": [ { "type": "demande", "produit": "carburant", "facteur": 1.3 }, { "type": "production", "produit": "bois", "facteur": 0.7 }, { "type": "cout", "recette": "exploitation-forestiere", "facteur": 1.2 } ] },
+      "effets": [ { "type": "demande", "produit": "carburant", "facteur": 1.3 }, { "type": "cours", "cours": "petrole", "facteur": 1.25 }, { "type": "production", "produit": "bois", "facteur": 0.6 }, { "type": "cout", "recette": "exploitation-forestiere", "facteur": 1.2 } ] },
 
     { "id": "fete-locale", "nom": "Fête locale", "portee": "ville", "dureeH": [24, 72], "probaJour": 0.05,
       "causes": ["C'est la grande fête de {ville} : les boulangeries sont prises d'assaut.", "Festival à {ville} : des dizaines de milliers de visiteurs en ville."],

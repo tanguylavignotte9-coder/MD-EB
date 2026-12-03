@@ -120,15 +120,16 @@ test('production : intrants physiques, employés, salaires versés à la ville, 
   const salairesAvant = sim.etat.flux.internesTotaux ? sim.etat.flux.internesTotaux.salaires_entreprises || 0 : null;
   const popAvant = sim.etat.agents['pop:paris'].argent;
   avancer(sim, 4 * HEURE);
-  // 12 employés : 720 pains par jour = 120 en 4 h ; 0,032 sac par pain.
+  // 12 employés : capaciteJour pains par jour (620) = 103 en 4 h ; 0,032 sac par pain.
+  const parQuatreH = (R.siteParId.boulangerie.capaciteJour * 4) / 24;
   const fait = b.production.jour;
-  assert.ok(fait > 100 && fait <= 120.5, `production ${fait}`);
+  assert.ok(fait > parQuatreH * 0.85 && fait <= parQuatreH + 0.5, `production ${fait}`);
   assert.ok(lieux.stock(b, 'pain') < fait, 'le pain invendu commence à se périmer');
   assert.ok(Math.abs(lieux.stock(b, 'farine') - (10 - fait * 0.032)) < 1e-6, 'la farine consommée correspond à la recette');
   assert.ok(sim.etat.agents['pop:paris'].argent > popAvant, 'les salaires vont aux habitants de Paris');
   if (salairesAvant !== null) assert.ok(sim.etat.flux.internesTotaux.salaires_entreprises > salairesAvant);
-  // Jusqu'à épuisement : 10 sacs = 312 pains, puis arrêt et notification.
-  avancer(sim, 8 * HEURE);
+  // Jusqu'à épuisement : 10 sacs = 312 pains (une douzaine d'heures), puis arrêt et notification.
+  avancer(sim, 10 * HEURE);
   assert.equal(b.etatProd, 'arret_intrants');
   assert.ok(sim.aEcrire.notifications.some((n) => n.type === 'site' && /intrants/.test(n.texte)));
   // Le pain est valorisé au coût de la farine.

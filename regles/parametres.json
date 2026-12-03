@@ -69,7 +69,7 @@
     "tonnages": [0.5, 1, 3, 8, 15, 24],
     "poidsTonnages": [3, 3, 2, 2, 1, 1],
     "densiteTM3": 0.3,
-    "fixe": 5000,
+    "fixe": 6500,
     "tarifTkmBase": 7,
     "tarifTkmPetitsLots": 50,
     "aleaMin": 0.85,
@@ -109,8 +109,8 @@
 
   "evenements": {
     "_commentaire": "Événements du monde (catalogue : regles/evenements.json). frequence multiplie toutes les probabilités (0 = plus aucun événement aléatoire ; l'administrateur peut toujours en déclencher). joursCalmeDebut : un monde neuf (ou remis à zéro) reste calme pendant ce nombre de jours — ni événement aléatoire, ni nouveau concurrent PNJ — le temps que les joueurs s'installent. Au plus maxSimultanes événements en cours ou annoncés à la fois ; au plus un événement du même type dans la même ville.",
-    "frequence": 1.0,
-    "joursCalmeDebut": 30,
+    "frequence": 2,
+    "joursCalmeDebut": 14,
     "maxSimultanes": 4,
     "historiqueGarde": 40
   },

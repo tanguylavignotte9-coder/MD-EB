@@ -11,7 +11,8 @@
     "start": "node --disable-warning=ExperimentalWarning server/main.js",
     "test": "node --disable-warning=ExperimentalWarning --test --test-timeout=120000 test/*.test.js",
     "simuler": "node --disable-warning=ExperimentalWarning scripts/simuler.js",
-    "simuler-p2": "node --disable-warning=ExperimentalWarning scripts/simuler-p2.js"
+    "simuler-p2": "node --disable-warning=ExperimentalWarning scripts/simuler-p2.js",
+    "simuler-p3": "node --disable-warning=ExperimentalWarning scripts/simuler-p3.js"
   },
   "dependencies": {
     "ws": "8.18.3"

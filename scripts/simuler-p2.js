@@ -42,7 +42,7 @@ verif('Comptabilité de chaque entreprise : trésorerie = somme des écritures, 
 verif('Bien géré = rentable : boulanger et transporteur gagnent de l\'argent', evol('boulanger') > 0 && evol('transporteur') > 0, `boulanger ${pct(evol('boulanger'))}, transporteur ${pct(evol('transporteur'))}`);
 const maxGain = Math.max(...Object.keys(fin.robots).map(evol));
 verif(`… mais pas trop : aucun robot ne gagne plus de 40 % en ${jours} jours`, maxGain < 0.4, `meilleur : ${pct(maxGain)}`);
-verif('Mal géré = perd de l\'argent (maladroit)', evol('maladroit') < -0.05, `${pct(evol('maladroit'))}, statut final : ${fin.robots.maladroit.entreprises[0].statut}`);
+verif('Mal géré = perd de l\'argent (maladroit)', evol('maladroit') < -0.05, `${pct(evol('maladroit'))}, statut final : ${fin.robots.maladroit.entreprises[0] ? fin.robots.maladroit.entreprises[0].statut : 'liquidée'}`);
 verif('Le joueur passif ne perd ni ne gagne rien (aucun coût caché)', Math.abs(evol('passif')) < 1e-9, pct(evol('passif')));
 const cleF = 'dijon|farine';
 const ecartFarine = fin.prix[cleF] / temoin.releves.at(-1).prix[cleF] - 1;

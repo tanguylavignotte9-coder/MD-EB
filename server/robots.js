@@ -77,18 +77,19 @@ class Robot {
     return o ? o.prix : m.dernierPrix;
   }
 
-  /** Richesse = fortune personnelle + capitaux propres de ses entreprises. */
+  /** Richesse = fortune personnelle + capitaux propres de ses entreprises (les entreprises liquidées ne comptent plus). */
   richesse() {
     let total = this.joueur.argent;
     for (const id of this.entreprises) {
       const ent = this.etat.agents[id];
+      if (!ent) continue;
       total += ent.argent + E.valeurStocks(this.etat, ent) + E.immobilisations(this.etat, ent).net;
     }
     return total;
   }
 
   bilan() {
-    return this.entreprises.map((id) => {
+    return this.entreprises.filter((id) => this.etat.agents[id]).map((id) => {
       const ent = this.etat.agents[id];
       const stocks = E.valeurStocks(this.etat, ent);
       return { id, nom: ent.nom, statut: ent.statut, tresorerie: ent.argent, stocks, immobilisations: E.immobilisations(this.etat, ent).net, resultat: compta.resultatCumule(ent, stocks), capital: ent.compta.capital, dividendes: ent.compta.dividendes };
@@ -330,6 +331,7 @@ function simulerAvecRobots(regles, jours, options = {}) {
       r.robots[nom] = { richesse: rb.richesse(), fortune: rb.joueur.argent, entreprises: rb.bilan() };
       for (const id of rb.entreprises) {
         const ent = etat.agents[id];
+        if (!ent) continue; // liquidée (depuis P3)
         const stocks = E.valeurStocks(etat, ent);
         const actif = E.immobilisations(etat, ent).net + stocks + ent.argent;
         const passif = ent.compta.capital - ent.compta.dividendes + compta.resultatCumule(ent, stocks);
