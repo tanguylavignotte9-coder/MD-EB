@@ -276,6 +276,24 @@ md.push(`| Taille de l'état (JSON) : J1 → J${Math.max(1, jours - 30)} → J${
 md.push(`| Lignes en base : J${Math.max(1, jours - 30)} → J${jours} | ${t30.lignes.toLocaleString('fr-FR')} → ${tFin.lignes.toLocaleString('fr-FR')} (${Object.entries(tFin.tables).map(([k, v]) => `${k} ${v.toLocaleString('fr-FR')}`).join(', ')}) |`);
 md.push('', `L'état reste petit et borné (les historiques vivent en base et sont compactés) : le fichier JSON unique suffit pour la charge visée, aucune migration de stockage n'est nécessaire. En production, un pas a lieu toutes les 5 minutes : le serveur dort l'essentiel du temps.`);
 
+md.push('', '## Réglages changés pour l\'équilibrage (jalon P3)', '',
+  'Constat de départ (P2) : la spéculation ne rapportait presque rien, le transporteur battait le boulanger intégré, moulins et scieries étaient hors de portée d\'un débutant. Changements faits dans `regles/` (aucun dans le code du moteur) :', '',
+  '| Réglage | Avant | Après | Pourquoi |', '|---|---|---|---|',
+  '| `sites.json` moulin : travaux | 150 000 € | 80 000 € | inaccessible avec le capital de départ (100 000 € + découvert) : un métier entier fermé aux débutants |',
+  '| `sites.json` scierie : travaux | 180 000 € | 95 000 € | idem |',
+  '| `sites.json` boulangerie : capacité | 720 pains/j | 620 pains/j | 12 employés faisaient le pain 20 % moins cher que les PNJ : la boulangerie écrasait les autres métiers |',
+  '| `sites.json` moulin : capacité | 550 sacs/j | 500 sacs/j | même écart de productivité, ramené |',
+  '| `parametres.json` fret.fixe | 50 € | 65 € | la partie fixe paie la manutention des petits lots ; les transporteurs gagnaient trop peu face aux producteurs |',
+  '| `parametres.json` evenements.frequence | 1 | 2 | trop peu d\'événements par ville pour faire vivre le monde (et le métier de spéculateur) |',
+  '| `parametres.json` evenements.joursCalmeDebut | 30 | 14 | un mois sans aucun événement, c\'était long ; deux semaines suffisent pour s\'installer |',
+  '| `evenements.json` vague de froid | demande carburant +30 %, bois −30 % | + cours du pétrole +25 %, bois −40 % | la demande seule était absorbée par les stocks des raffineries : aucun effet visible sur le prix |',
+  '| `evenements.json` envolée du pétrole | cours +35 % | cours +45 % | effet trop faible une fois répercuté sur le carburant |',
+  '| valorisation prudente (`valorisation.js`) | produit sans offre d\'achat : −20 % | produit consommé par les habitants : comme s\'il avait un acheteur (−5 % et taxe) | les habitants sont des acheteurs permanents : un stock de pain ou de meubles n\'est pas invendable |',
+  '', '## Ce que cette simulation ne prouve pas', '',
+  '- Elle suit **une seule** suite de tirages au sort (la graine du monde) : les rendements des spéculateurs « événements » dépendent beaucoup des événements tombés dans leur ville ; d\'une partie à l\'autre, ils peuvent aussi perdre (c\'est le risque du métier).',
+  '- Les robots jouent des stratégies simples et prudentes ; des humains feront mieux (ou pire).',
+  '- 90 jours de février à mai : les effets de l\'été (moisson, vacances) ne sont pas couverts.');
+
 const sortie = path.join(__dirname, '..', 'docs', 'RAPPORT-SIMULATION-P3.md');
 fs.writeFileSync(sortie, `${md.join('\n')}\n`);
 stockage.fermer();

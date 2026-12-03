@@ -5,7 +5,9 @@ Le monde (12 villes françaises, 8 produits, 3 filières) tourne en continu, mê
 Les prix ne sont pas fixés par le jeu : ils naissent des ordres d'achat et de vente passés dans les carnets d'ordres, par les joueurs et par les producteurs/habitants simulés.
 **Chaque chiffre s'explique** : survolez-le (PC) ou touchez-le (mobile) pour voir d'où il vient.
 
-Jalon actuel : **P2 — Entreprendre et transporter**. Chaque joueur reçoit le même capital, fonde jusqu'à trois entreprises, loue ou achète des locaux et des terrains, construit des sites (boulangerie, moulin, scierie, entrepôt…), embauche, produit, achète des camions, livre pour la bourse de fret, automatise ses achats et ventes, et lit son compte de résultat.
+Jalon actuel : **P3 — Le monde vivant et l'admin**. Le monde vit seul : saisons, événements annoncés par des rumeurs, concurrents PNJ, journal économique. Les entreprises peuvent faire faillite et être liquidées, les biens se revendent d'occasion, et les joueurs se comparent (classements prudents, profils, palmarès) et discutent (messagerie). L'administrateur a son écran, et le serveur tient des mois sans surveillance (historique compacté, journal borné, relance automatique).
+
+Depuis P2, chaque joueur reçoit le même capital, fonde jusqu'à trois entreprises, loue ou achète des locaux et des terrains, construit des sites (boulangerie, moulin, scierie, entrepôt…), embauche, produit, achète des camions, livre pour la bourse de fret, automatise ses achats et ventes, et lit son compte de résultat.
 
 Une partie créée en P1 est **migrée automatiquement** au premier démarrage : le monde est conservé, les stocks « en compte » (sans lieu physique) disparaissent et chaque joueur reçoit le nouveau capital de départ.
 
@@ -61,8 +63,7 @@ Les pages du wiki sur les villes, produits et recettes sont **générées à par
 
 ## Administration
 
-Le premier compte créé est administrateur. Le capital de départ des joueurs se règle sans redémarrer :
-`GET /api/admin/conditions` pour le lire, `POST /api/admin/conditions` avec `{"capitalDepart": 150000}` (en euros) pour le changer. Une hausse complète la fortune des joueurs qui ont reçu moins, pour que tout le monde ait exactement les mêmes conditions de départ.
+Le premier compte créé est administrateur ; il voit le menu **Admin** (utilisable sur smartphone) : santé du monde, réglages en direct, événements, comptes, sauvegardes et restauration, annonce, remise à zéro. Le serveur se relance seul après un plantage, et son journal est dans `logs\serveur.log` (taille bornée). Tout est expliqué dans **`docs/ADMIN.md`**, y compris l'adresse fixe facultative pour `tunnel.bat`.
 
 ## Pour les développeurs
 
@@ -70,9 +71,10 @@ Avec le Node portable installé par `start.bat` (ou un Node ≥ 22.13 déjà pr�
 
 | Commande | Effet |
 |---|---|
-| `npm test` | tous les tests automatiques (environ 5 s, aucun serveur laissé en marche) |
+| `npm test` | tous les tests automatiques (environ 30 s, aucun serveur laissé en marche) |
 | `npm run simuler` | simule 30 jours sans joueur en quelques secondes et écrit `docs/RAPPORT-SIMULATION.md` |
 | `npm run simuler-p2` | simule 30 jours avec six joueurs-robots (boulanger, transporteur, spéculateur, passif, maladroit, accapareur) et écrit `docs/RAPPORT-SIMULATION-P2.md` (environ 10 s) |
+| `npm run simuler-p3` | simule 90 jours avec vingt joueurs-robots (tous les métiers, événements, concurrents, faillite) et écrit `docs/RAPPORT-SIMULATION-P3.md` (environ 45 s) |
 | `npm start` | démarre le serveur (ce que fait `start.bat`) |
 
 Les tests ne font jamais tourner le monde en temps réel : l'horloge est injectable et les jours sont simulés en accéléré.
@@ -82,7 +84,9 @@ Variables d'environnement utiles : `MDEB_PORT` (port, 3000 par défaut), `MDEB_H
 ## Documentation
 
 - `docs/ARCHITECTURE.md` — choix techniques et organisation du code.
-- `docs/DECISIONS.md` — décisions de conception prises pour ce jalon.
+- `docs/DECISIONS.md` — décisions de conception, jalon par jalon.
 - `docs/RAPPORT-SIMULATION.md` — rapport de la simulation accélérée de 30 jours (monde sans joueur).
 - `docs/RAPPORT-SIMULATION-P2.md` — rapport de la simulation avec joueurs-robots.
+- `docs/RAPPORT-SIMULATION-P3.md` — rapport de la simulation de 90 jours avec 20 robots (équilibrage).
+- `docs/ADMIN.md` — guide de l'administrateur (faire tourner le jeu des mois, écran Admin).
 - `docs/wiki/` — pages du wiki du jeu (aussi lisibles dans le jeu, onglet **Wiki**).

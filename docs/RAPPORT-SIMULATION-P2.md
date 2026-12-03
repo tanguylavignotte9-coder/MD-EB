@@ -1,9 +1,9 @@
 # Rapport de simulation P2 — 30 jours avec des joueurs-robots
 
-Généré par `npm run simuler-p2` le 03/12/2026 13:55:26. Aucun serveur lancé : tout est calculé d'un coup.
+Généré par `npm run simuler-p2` le 03/12/2026 14:13:09. Aucun serveur lancé : tout est calculé d'un coup.
 
 - Période : 30 jours à partir du lundi 5 janvier 2026, 0 h (heure de Paris) — **8 640 pas** de 5 minutes.
-- Durée totale du calcul : **10.7 s** pour 30 jours (robots et sauvegardes comprises).
+- Durée totale du calcul : **11.1 s** pour 30 jours (robots et sauvegardes comprises).
 - Les robots jouent comme des humains : mêmes actions que l'interface (validées comme si elles venaient du navigateur), une fois par heure de jeu. Code : `server/robots.js`.
 - Un monde témoin identique (même graine) est simulé sans robots pour comparer les prix.
 
@@ -21,7 +21,7 @@ Généré par `npm run simuler-p2` le 03/12/2026 13:55:26. Aucun serveur lancé 
 | … ni le bloquer durablement : quand il brade tout son stock, le prix revient à moins de 5 % du témoin en moins de 7 jours | ✅ OK | 4 jour(s) à plus de 5 % d'écart (au pire -12,6 %), +0 % en fin de période |
 | Les habitants de Dijon ont toujours leur pain (satisfaction ≥ 95 %) | ✅ OK | minimum 100 % |
 | Seul le capital de départ des joueurs crée de l'argent pour eux (pas de boucle d'argent infini) | ✅ OK | capital créé 5 600 000 € = capitaux reçus 5 600 000 € |
-| Coût d'un pas faible (moyenne < 5 ms) | ✅ OK | 1.14 ms en moyenne, 18.0 ms au plus |
+| Coût d'un pas faible (moyenne < 5 ms) | ✅ OK | 1.17 ms en moyenne, 8.2 ms au plus |
 
 ## Rentabilité par stratégie
 
@@ -91,11 +91,11 @@ Flux créés par les entreprises des joueurs sur la période (cumul) :
 | Mesure | Valeur |
 |---|---|
 | Pas calculés | 8 640 |
-| Temps moyen d'un pas (6 robots, 9 entreprises, 7 sites, 3 véhicules, 200 offres de fret en mémoire) | **1.14 ms** |
-| Pas le plus long | 18.0 ms |
+| Temps moyen d'un pas (6 robots, 9 entreprises, 7 sites, 3 véhicules, 200 offres de fret en mémoire) | **1.17 ms** |
+| Pas le plus long | 8.2 ms |
 | Temps des robots (toutes leurs décisions, 720 « connexions » chacun) | 0.07 s au total |
-| Sauvegarde de l'état (SQLite en mémoire, 120 sauvegardes) | 6.7 ms en moyenne |
+| Sauvegarde de l'état (SQLite en mémoire, 120 sauvegardes) | 7.0 ms en moyenne |
 | Taille de l'état sauvegardé | 498 Ko |
-| Temps moyen d'un pas sans aucun joueur (monde témoin) | 0.95 ms |
+| Temps moyen d'un pas sans aucun joueur (monde témoin) | 1.06 ms |
 
 En production, un pas a lieu toutes les 5 minutes : même à 20 joueurs, le serveur passe l'essentiel de son temps à dormir.

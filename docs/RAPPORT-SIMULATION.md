@@ -1,9 +1,9 @@
 # Rapport de simulation accélérée — 30 jours sans joueur
 
-Généré par `npm run simuler` le 03/12/2026 13:54:03.
+Généré par `npm run simuler` le 03/12/2026 14:12:49.
 
 - Période simulée : 30 jours de jeu à partir du lundi 5 janvier 2026, 0 h (heure de Paris)
-- Pas de simulation : 5 min → **8 640 pas** calculés en **7.7 s**
+- Pas de simulation : 5 min → **8 640 pas** calculés en **8.9 s**
 - 12 villes, 8 produits, 96 marchés, 102 acteurs (habitants et producteurs PNJ)
 
 ## Vérifications

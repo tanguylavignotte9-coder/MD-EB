@@ -1,8 +1,8 @@
 # Rapport de simulation P3 — 90 jours, 20 joueurs-robots, monde vivant
 
-Généré par `npm run simuler-p3` le 03/12/2026 13:52:05. Aucun serveur lancé : tout est calculé d'un coup.
+Généré par `npm run simuler-p3` le 03/12/2026 14:10:42. Aucun serveur lancé : tout est calculé d'un coup.
 
-- Période : 90 jours à partir du lundi 2 février 2026, 0 h (heure de Paris) — **25 920 pas** de 5 minutes, calculés en **48 s**.
+- Période : 90 jours à partir du lundi 2 février 2026, 0 h (heure de Paris) — **25 920 pas** de 5 minutes, calculés en **41 s**.
 - Paramètres du jeu tels quels (`regles/`), y compris les 14 jours calmes du début (ni événement aléatoire ni nouveau concurrent PNJ) : le monde « s'anime » à partir du J14.
 - Les robots jouent comme des humains : mêmes actions que l'interface, une fois par heure de jeu, et ne lisent que ce qu'un joueur voit (prix, carnets, offres de fret, journal, fiches des événements). Code : `server/robots-p3.js`.
 - La base est sauvegardée toutes les 6 h (SQLite en mémoire) et compactée chaque jour, comme en production.
@@ -26,7 +26,7 @@ Généré par `npm run simuler-p3` le 03/12/2026 13:52:05. Aucun serveur lancé 
 | Des concurrents PNJ occupent le terrain sans l'écraser (1 à max, au plus 1 par ville) | ✅ OK | 4 en fin de période |
 | Le monde vit : des événements ont lieu (au moins 5 sur la période) | ✅ OK | 44 événements (dont 34 annoncés par une rumeur) |
 | Taille de l'état bornée : moins de 1,5 Mo, et croissance < 10 % sur les 30 derniers jours | ✅ OK | 603 Ko (J60 : 594 Ko) |
-| Coût d'un pas faible (moyenne < 5 ms) | ✅ OK | 1.56 ms en moyenne, 15.5 ms au plus |
+| Coût d'un pas faible (moyenne < 5 ms) | ✅ OK | 1.31 ms en moyenne, 15.0 ms au plus |
 
 ## Rentabilité par métier
 
@@ -204,12 +204,35 @@ Sources et puits cumulés sur la période :
 | Mesure | Valeur |
 |---|---|
 | Pas calculés | 25 920 |
-| Temps moyen d'un pas (20 joueurs, 24 entreprises dont 4 PNJ, 18 sites, 12 véhicules) | **1.56 ms** |
-| Pas le plus long | 15.5 ms |
-| Décisions des 20 robots (2160 connexions chacun) | 0.6 s au total |
-| Sauvegarde (état + historique, SQLite) | 12.4 ms en moyenne (360 sauvegardes) |
-| Compactage quotidien | 31.3 ms en moyenne |
+| Temps moyen d'un pas (20 joueurs, 24 entreprises dont 4 PNJ, 18 sites, 12 véhicules) | **1.31 ms** |
+| Pas le plus long | 15.0 ms |
+| Décisions des 20 robots (2160 connexions chacun) | 0.5 s au total |
+| Sauvegarde (état + historique, SQLite) | 11.1 ms en moyenne (360 sauvegardes) |
+| Compactage quotidien | 27.9 ms en moyenne |
 | Taille de l'état (JSON) : J1 → J60 → J90 | 480 Ko → 594 Ko → **603 Ko** |
 | Lignes en base : J60 → J90 | 264 947 → 364 631 (bougies 73 365, echanges_joueurs 262 063, flux_journaliers 2 880, compta_jours 24 381, notifications 1 712, actus 230, messages 0, comptes 0, sessions 0, palmares 0) |
 
 L'état reste petit et borné (les historiques vivent en base et sont compactés) : le fichier JSON unique suffit pour la charge visée, aucune migration de stockage n'est nécessaire. En production, un pas a lieu toutes les 5 minutes : le serveur dort l'essentiel du temps.
+
+## Réglages changés pour l'équilibrage (jalon P3)
+
+Constat de départ (P2) : la spéculation ne rapportait presque rien, le transporteur battait le boulanger intégré, moulins et scieries étaient hors de portée d'un débutant. Changements faits dans `regles/` (aucun dans le code du moteur) :
+
+| Réglage | Avant | Après | Pourquoi |
+|---|---|---|---|
+| `sites.json` moulin : travaux | 150 000 € | 80 000 € | inaccessible avec le capital de départ (100 000 € + découvert) : un métier entier fermé aux débutants |
+| `sites.json` scierie : travaux | 180 000 € | 95 000 € | idem |
+| `sites.json` boulangerie : capacité | 720 pains/j | 620 pains/j | 12 employés faisaient le pain 20 % moins cher que les PNJ : la boulangerie écrasait les autres métiers |
+| `sites.json` moulin : capacité | 550 sacs/j | 500 sacs/j | même écart de productivité, ramené |
+| `parametres.json` fret.fixe | 50 € | 65 € | la partie fixe paie la manutention des petits lots ; les transporteurs gagnaient trop peu face aux producteurs |
+| `parametres.json` evenements.frequence | 1 | 2 | trop peu d'événements par ville pour faire vivre le monde (et le métier de spéculateur) |
+| `parametres.json` evenements.joursCalmeDebut | 30 | 14 | un mois sans aucun événement, c'était long ; deux semaines suffisent pour s'installer |
+| `evenements.json` vague de froid | demande carburant +30 %, bois −30 % | + cours du pétrole +25 %, bois −40 % | la demande seule était absorbée par les stocks des raffineries : aucun effet visible sur le prix |
+| `evenements.json` envolée du pétrole | cours +35 % | cours +45 % | effet trop faible une fois répercuté sur le carburant |
+| valorisation prudente (`valorisation.js`) | produit sans offre d'achat : −20 % | produit consommé par les habitants : comme s'il avait un acheteur (−5 % et taxe) | les habitants sont des acheteurs permanents : un stock de pain ou de meubles n'est pas invendable |
+
+## Ce que cette simulation ne prouve pas
+
+- Elle suit **une seule** suite de tirages au sort (la graine du monde) : les rendements des spéculateurs « événements » dépendent beaucoup des événements tombés dans leur ville ; d'une partie à l'autre, ils peuvent aussi perdre (c'est le risque du métier).
+- Les robots jouent des stratégies simples et prudentes ; des humains feront mieux (ou pire).
+- 90 jours de février à mai : les effets de l'été (moisson, vacances) ne sont pas couverts.

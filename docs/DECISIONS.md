@@ -2,6 +2,103 @@
 
 Référence : `docs/VISION.md`. Chaque fois que rien n'était tranché, j'ai pris l'option la plus simple compatible avec les 5 piliers (tout est physique, tout est explicable, le monde vit sans nous, on gère sans cliquer, PvPvE). Tous les nombres ci-dessous sont **réglables** dans `regles/` sans toucher au code.
 
+# Jalon P3 — Le monde vivant et l'admin
+
+## Constats corrigés
+
+| Constat (fin P2) | Correction (P3) |
+|---|---|
+| La spéculation ne rapporte presque rien | Des **événements** (rumeurs fiables à 70–90 %, annonces programmées) créent des écarts de prix prévisibles mais risqués. Le robot spéculateur de la simulation gagne **+14 %** en 90 jours avec la plus forte volatilité (voir le rapport). |
+| Le transporteur bat le boulanger intégré | Cause mesurée : l'intégré ne pouvait pas construire son moulin (trop cher pour le capital de départ) ; construction du moulin ramenée à 80 000 € et de la scierie à 95 000 €. Ajustements fins ensuite : capacité de la boulangerie 720 → 620 et du moulin 550 → 500 (sinon la boulangerie écrasait tout), partie fixe du fret 50 → 65 € (sinon le transport décrochait). Producteurs +15,7 %, transporteurs +16 %, spéculateurs +14,1 % : aucun métier ne domine (écart ≤ 2×, vérifié par la simulation). |
+| Règles invisibles | Chaque limite a son infobulle et sa page ; la page **Paramètres** du wiki liste **toutes** les valeurs de `regles/parametres.json` et des réglages. Un test vérifie que chaque paramètre y figure, que chaque élément des règles a sa fiche et que **chaque lien** (pages, interface, serveur, infobulles réellement envoyées) mène à une page existante. |
+| État et historiques sans limite | Compactage quotidien (bougies horaires → journalières après 35 jours, analytique résumée, vieux messages, notifications et échanges effacés), `VACUUM` le dimanche ; listes en mémoire plafonnées. État mesuré : 603 Ko au jour 90, +1,5 % sur les 30 derniers jours. |
+| Entreprises en cessation qui accumulent les dettes ; terrains impossibles à revendre | **Liquidation** automatique après `faillite.heuresAvantLiquidation` heures de cessation ; **marché de l'occasion** (revente à un PNJ avec décote, ou à un joueur au prix convenu) ; fermeture volontaire. |
+| Stocks valorisés au coût d'achat | **Valorisation prudente** dans le patrimoine et le classement (le bilan comptable reste au coût). |
+| Pas d'écran d'administration | Écran **Admin** complet, utilisable sur smartphone (voir `docs/ADMIN.md`). |
+
+## Monde vivant
+
+| Décision | Raison |
+|---|---|
+| Événements **déterministes** : tirés une fois par heure avec le générateur à graine de l'état, catalogue dans `regles/evenements.json` (probabilité, durée, villes, effets multiplicatifs, rumeur) | Rejouable, testable, réglable sans code. |
+| Une **rumeur** précède la plupart des événements (fiabilité affichée : 70–90 %) ; les annonces de l'administrateur sont toujours vraies | Donne un avantage à qui lit le journal, sans certitude : la spéculation devient un pari raisonné. |
+| **Période calme** de 14 jours pour un monde neuf ou remis à zéro (ni événement aléatoire, ni concurrent PNJ) | Laisse aux joueurs le temps de s'installer. 14 plutôt que 30 : sinon un tiers des premiers mois serait figé. |
+| **Saisons** = 12 facteurs mensuels par produit (demande) et par recette (coût), interpolés jour par jour (`regles/saisons.json`) | Le plus simple qui donne des variations lentes et explicables (« février : +8 % de demande de carburant »). |
+| Tous les effets (saisons + événements) passent par **un seul module** de facteurs (`effets.js`), qui sait aussi les expliquer | Une seule source de vérité pour le moteur et pour les infobulles. |
+| **Concurrents PNJ** = de vraies entreprises (mêmes règles que les joueurs), créées par les habitants quand la marge dépasse un seuil, retirées si elles perdent trop | PvPvE honnête : ni triche, ni avantage. Bornés (max dans le monde, 1 par ville, jamais le dernier emplacement libre, effectif limité). |
+| **Journal économique** : articles générés (événements, rumeurs, gros mouvements de prix, nouveaux concurrents, faillites, paliers de patrimoine, annonces de l'admin), les 60 derniers gardés en mémoire | Le monde raconte ce qui s'y passe ; textes dans `regles/actus.json`. |
+
+## Fin de vie et occasion
+
+| Décision | Raison |
+|---|---|
+| Ordre de la liquidation : attendre les véhicules en route → annuler ordres/règles/navettes → vendre les stocks sur place (jamais sous 50 % du dernier cours, le reste est perdu) → revendre les biens à un PNJ, rendre les locations → rembourser le découvert (trésorerie, puis caution du dirigeant, puis ses autres entreprises) → effacer le reste (perte bancaire tracée) → boni au dirigeant → archiver | Aucune dette ne grossit indéfiniment ; aucune marchandise ne se téléporte ; l'argent reste traçable. |
+| Le dirigeant est **caution** de son entreprise | Sinon, fonder et faire faillite en boucle serait un moyen de créer de l'argent. |
+| Revente à un PNJ : terrain au prix du marché −15 %, plus 30 % de la valeur nette du bâtiment ; véhicule à sa valeur nette comptable −30 % | Toujours possible et immédiat, mais moins intéressant qu'une vente entre joueurs : il y a un vrai marché de l'occasion. |
+| Après liquidation, le joueur peut **refonder** une entreprise avec ce qui lui reste (pas de capital offert) | Conditions identiques pour tous ; une faillite coûte. |
+
+## Social
+
+| Décision | Raison |
+|---|---|
+| Classements : patrimoine (valorisation prudente), rendement sur le capital reçu, chiffre d’affaires, résultat et fret sur 30 jours | Plusieurs façons de briller ; aucun classement ne récompense autre chose que l'économie. |
+| **Valorisation prudente** : stock × min(dernier cours, meilleure demande) − taxe − décote de liquidité ; sans acheteur affiché, un produit consommé par les habitants est valorisé comme s'ils l'achetaient ; sinon une forte décote | On ne gonfle pas son patrimoine avec un stock invendable ; le pain d'un boulanger garde sa valeur. |
+| **Messagerie** : canal général + messages privés, limites par minute et par jour, longueur bornée, texte brut échappé | Simple, sûr, sans modération automatique (entre amis ; l'admin peut suspendre). |
+| **Profils publics** (entreprises, villes, palmarès) ; **palmarès** archivé à chaque remise à zéro | Mémoire des parties successives. |
+
+## Administration
+
+| Décision | Raison |
+|---|---|
+| Droits vérifiés **côté serveur** sur chaque requête `/api/admin/*` | Un joueur qui forge la requête est refusé (testé). |
+| Réglages en direct (`regles/reglages.json` : chemin, bornes, pas) stockés **dans l'état** (donc sauvegardés), avec historique et retour à la valeur par défaut | Réversible et traçable ; `regles/` reste la valeur par défaut. |
+| **Remise à zéro** : phrase à recopier + confirmation, sauvegarde automatique avant, palmarès archivé ; on garde comptes, messages, palmarès et réglages ; chaque joueur repart avec le même capital | Rien n'est perdu par erreur ; tout le monde repart à égalité. |
+| **Restauration** depuis l'écran admin sans arrêter le serveur (la sauvegarde courante est faite juste avant ; les navigateurs se rechargent) ; `restore.bat` reste disponible serveur arrêté | Utilisable depuis un téléphone. |
+
+## Tenir des mois
+
+| Décision | Raison |
+|---|---|
+| État du monde = un seul document JSON borné ; historiques dans des tables compactées chaque nuit | Simple à sauvegarder et restaurer ; la taille ne dépend pas de la durée de la partie. |
+| Journal du serveur dans `logs/serveur.log`, rotation à 2 Mo, 5 fichiers gardés | Diagnostic possible sans remplir le disque. |
+| `start.bat` **relance** le serveur après un plantage (code de sortie 1), abandonne après 5 plantages en 10 minutes ; aucun service Windows ni droit administrateur | Le jeu reprend seul ; une boucle de plantages ne tourne pas indéfiniment. |
+| **Tunnel fixe facultatif** : si `tools\tunnel-jeton.txt` existe, `tunnel.bat` lance le tunnel Cloudflare nommé ; sinon le tunnel rapide, inchangé | Adresse stable pour ceux qui ont un domaine, sans rien imposer aux autres. |
+
+## Accueil et wiki
+
+| Décision | Raison |
+|---|---|
+| **Parcours guidé** en 3 étapes sur l'accueil (fonder, acheter, livrer), masquable | Le nouveau joueur sait quoi faire en premier, sans tutoriel bloquant. |
+| Pages du wiki écrites à la main avec des **valeurs tirées des règles** (`{{chemin}}`, `{{pct:chemin}}`, `{{eur:chemin}}`) ; un chemin inconnu empêche le démarrage | Le wiki ne peut pas mentir sur un nombre. |
+| Une fiche générée par événement, et une page des saisons | Tout ce qui agit sur les prix est documenté. |
+
+## Réglages modifiés pour l'équilibrage
+
+| Réglage | Avant | Après | Raison |
+|---|---|---|---|
+| `fret.fixe` | 50 € | 65 € | Une fois la production rééquilibrée, les transporteurs gagnaient moins que les producteurs. |
+| `sites.boulangerie.capaciteJour` | 720 kg | 620 kg | 12 employés faisaient le pain 20 % moins cher que les PNJ : la boulangerie écrasait les autres métiers. |
+| `sites.moulin.capaciteJour` | 550 sacs | 500 sacs | Même écart de productivité, ramené. |
+| `sites.moulin.construction` | 150 000 € | 80 000 € | Inaccessible avec le capital de départ : un métier entier fermé aux débutants. |
+| `sites.scierie.construction` | 180 000 € | 95 000 € | Idem pour le bois. |
+| `evenements.frequence` | 1 | 2 | Assez d'occasions de spéculer (44 événements en 90 jours). |
+| `evenements.joursCalmeDebut` | 30 | 14 | Voir plus haut. |
+| Événement *envolée du pétrole* : cours | ×1,35 | ×1,45 | Écart de prix suffisant pour payer le risque. |
+| Événement *vague de froid* | bois ×0,7 | bois ×0,6, pétrole ×1,25 | Effet lisible sur plusieurs filières. |
+
+## Vérifications de simulation modifiées
+
+| Vérification | Changement | Raison |
+|---|---|---|
+| `simuler-p2` : statut du robot maladroit | Affiche « liquidée » quand son entreprise n'existe plus (au lieu de planter) | Conséquence voulue de la liquidation P3 ; le critère lui-même (le maladroit perd de l'argent sans casser le monde) est inchangé. |
+| Tests `entreprises` et `monde-vivant` | Valeurs attendues lues dans les règles au lieu d'être écrites en dur | Les règles ont changé pour l'équilibrage ; le comportement testé est le même. |
+
+Aucune vérification n'a été assouplie. `simuler-p3` est nouvelle (voir `docs/RAPPORT-SIMULATION-P3.md`).
+
+## Non vérifié dans l'environnement de développement
+
+Comme pour P1 et P2, les lanceurs Windows (`start.bat` avec relance automatique, `tunnel.bat` avec tunnel fixe) n'ont pas pu être exécutés sous Linux : ils sont en tête de la liste de vérification manuelle.
+
 # Jalon P2 — Entreprendre et transporter
 
 ## Écarts à la vision corrigés

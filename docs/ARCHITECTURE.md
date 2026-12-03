@@ -22,7 +22,8 @@
 
 ```
 start.bat / tunnel.bat / restore.bat   lanceurs (appellent les scripts PowerShell)
-scripts/        start.ps1, tunnel.ps1, restore.ps1, commun.ps1, simuler.js, simuler-p2.js
+scripts/        start.ps1 (relance après plantage), tunnel.ps1 (rapide ou fixe), restore.ps1, commun.ps1,
+                simuler.js, simuler-p2.js, simuler-p3.js
 regles/         toutes les règles du jeu (JSON)
 server/         le serveur
   moteur/       le cœur de la simulation, sans aucune entrée/sortie
@@ -31,6 +32,7 @@ docs/wiki/      pages du wiki écrites à la main (Markdown)
 test/           tests automatiques
 data/           la partie (SQLite) — non versionné
 backups/        sauvegardes — non versionné
+logs/           journal du serveur, taille bornée — non versionné
 tools/          Node portable, cloudflared — non versionné
 ```
 
@@ -63,6 +65,13 @@ Le moteur est **pur** : il ne lit ni l'heure, ni le disque, ni le réseau. Il re
 | `automatisation.js` | règles permanentes d'achat/vente, ventes forcées en cessation |
 | `compta.js` | écritures comptables, postes, analytique (site, véhicule, produit), bilan |
 | `actions.js` | toutes les actions d'un joueur (point d'entrée unique, vérifie la propriété) |
+| `effets.js` | P3 : facteurs des saisons et des événements (demande, production, coûts, cours, transport), avec leur explication |
+| `evenements.js` | P3 : tirage déterministe des événements, rumeurs, programmation et annulation par l'admin |
+| `actus.js` | P3 : journal économique (articles générés) |
+| `concurrents.js` | P3 : entreprises PNJ concurrentes (création selon la marge, gestion, retrait) |
+| `liquidation.js` | P3 : faillite et fermeture (stocks vendus, biens revendus, dettes remboursées puis effacées) |
+| `cessions.js` | P3 : marché de l'occasion (revente à un PNJ ou à un joueur) |
+| `valorisation.js` | P3 : valeur prudente des stocks pour le patrimoine et le classement |
 
 ## Le serveur (`server/`)
 
@@ -75,7 +84,18 @@ Le moteur est **pur** : il ne lit ni l'heure, ni le disque, ni le réseau. Il re
 - `sauvegardes.js` : sauvegarde quotidienne et au démarrage, rotation.
 - `actions-api.js` : schéma de chaque action (types, bornes) — toute requête `POST /api/action` est validée ici avant d'atteindre le moteur.
 - `vues-entreprises.js` : écrans Entreprises, Logistique, Finances et carte, sous forme de valeurs expliquées.
-- `robots.js` : joueurs-robots pour les simulations ; ils passent par la même validation que le navigateur.
+- `robots.js` : joueurs-robots pour les simulations ; ils passent par la même validation que le navigateur. `robots-p3.js` : les 20 robots de la simulation de 90 jours.
+- `social.js` (P3) : classements, profils publics, palmarès, messagerie.
+- `administration.js` (P3) : écran d'administration (santé, réglages en direct, événements, comptes, sauvegardes, restauration, remise à zéro, annonce). Le droit d'administrateur est vérifié par `serveur-http.js` sur **chaque** requête `/api/admin/*`.
+- `journal-fichier.js` (P3) : journal du serveur dans `logs/`, avec rotation (taille bornée).
+
+### P3 : tenir des mois
+
+- L'état du monde (document JSON) a une taille **bornée** : listes plafonnées (journal, notifications, échanges récents, événements terminés). Les historiques sont dans des tables **compactées** chaque nuit (`stockage.compacter`, durées dans `parametres.historique`), `VACUUM` le dimanche.
+- `main.js` sort avec le code 1 sur une erreur imprévue ; `scripts/start.ps1` relance alors le serveur (au plus 5 fois en 10 minutes).
+- Les réglages de l'admin sont stockés dans l'état et appliqués par-dessus `regles/` au prochain pas.
+
+Nouvelles vues du navigateur : `journal.js`, `classement.js` (et profils publics), `messages.js`, `occasion.js`, `admin.js`.
 
 ### P2 : un seul point d'entrée pour agir
 
@@ -107,4 +127,4 @@ Le navigateur envoie `POST /api/action` avec `{ action, ...paramètres }`. Le se
 - Un pas toutes les 5 minutes, calculé en quelques millisecondes ; entre deux pas, le serveur dort.
 - Les navigateurs reçoivent un message par pas et rechargent uniquement l'écran affiché (avec un délai minimal).
 - Historique compacté en bougies horaires ; seuls les 30 derniers échanges par marché sont gardés en mémoire.
-- Tests et simulations entièrement accélérés : `npm test` dure environ 5 secondes et n'ouvre de serveur que le temps d'un test, sur un port aléatoire, arrêté aussitôt.
+- Tests et simulations entièrement accélérés : `npm test` dure environ 30 secondes et n'ouvre de serveur que le temps d'un test, sur un port aléatoire, arrêté aussitôt.
