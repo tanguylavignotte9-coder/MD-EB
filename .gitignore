@@ -5,6 +5,7 @@ node_modules/
 # Données de la partie et sauvegardes
 /data/
 /backups/
+/logs/
 # Divers
 *.log
 .DS_Store

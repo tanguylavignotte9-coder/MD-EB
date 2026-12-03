@@ -2,9 +2,11 @@
   "_commentaire": "Paramètres de l'économie et du serveur. Montants en centimes d'euro (100 = 1 €). Les vitesses sont exprimées 'par heure' de jeu : elles ne dépendent pas du pas de simulation.",
 
   "serveur": {
-    "_commentaire": "hote 127.0.0.1 = seul ce PC (et le tunnel) peut se connecter. Ne pas mettre 0.0.0.0 sans savoir pourquoi.",
+    "_commentaire": "hote 127.0.0.1 = seul ce PC (et le tunnel) peut se connecter. Ne pas mettre 0.0.0.0 sans savoir pourquoi. Le journal du serveur est aussi écrit dans logs/serveur.log : quand il dépasse journalTailleMaxOctets, il devient serveur.1.log (l'ancien serveur.1.log devient serveur.2.log, etc.) ; on garde journalFichiersGardes anciens fichiers, la place prise est donc bornée.",
     "port": 3000,
-    "hote": "127.0.0.1"
+    "hote": "127.0.0.1",
+    "journalTailleMaxOctets": 2000000,
+    "journalFichiersGardes": 5
   },
 
   "temps": {

@@ -1,5 +1,10 @@
-﻿# MD$EB - ouvre le jeu sur Internet via un « quick tunnel » Cloudflare gratuit (appelé par tunnel.bat).
-# Aucun compte Cloudflare n'est nécessaire. L'adresse change à chaque lancement.
+﻿# MD$EB - ouvre le jeu sur Internet via un tunnel Cloudflare gratuit (appelé par tunnel.bat).
+#
+# Par défaut : « quick tunnel », sans compte Cloudflare ; l'adresse change à chaque lancement.
+# Facultatif : adresse FIXE (tunnel nommé). Il faut un compte Cloudflare gratuit et un nom de
+# domaine ; créez le tunnel dans le tableau de bord Cloudflare (Zero Trust > Networks > Tunnels),
+# copiez son jeton dans tools\tunnel-jeton.txt et son adresse (https://jeu.mondomaine.fr) dans
+# tools\tunnel-adresse.txt. tunnel.bat utilise alors ce tunnel. Pas à pas : docs/ADMIN.md.
 . (Join-Path $PSScriptRoot 'commun.ps1')
 
 $Cloudflared = Join-Path $Outils 'cloudflared.exe'
@@ -32,7 +37,26 @@ try {
     throw "Le serveur MD`$EB ne répond pas sur le port $Port. Lancez d'abord start.bat, puis relancez tunnel.bat."
   }
 
-  # --- 3. Tunnel -------------------------------------------------------------
+  # --- 3a. Tunnel à adresse fixe (facultatif) ---------------------------------
+  $FichierJeton = Join-Path $Outils 'tunnel-jeton.txt'
+  if (Test-Path $FichierJeton) {
+    $Jeton = (Get-Content $FichierJeton -Raw).Trim()
+    $FichierAdresse = Join-Path $Outils 'tunnel-adresse.txt'
+    $AdresseFixe = if (Test-Path $FichierAdresse) { (Get-Content $FichierAdresse -Raw).Trim() } else { '(voir tools\tunnel-adresse.txt)' }
+    Etape 'Ouverture du tunnel à adresse fixe (tools\tunnel-jeton.txt)'
+    Info "Adresse du jeu : $AdresseFixe"
+    Info "Dans le tableau de bord Cloudflare, le tunnel doit pointer vers http://127.0.0.1:$Port"
+    try { Set-Clipboard -Value $AdresseFixe } catch {}
+    Info 'Laissez cette fenêtre ouverte. Ctrl+C pour fermer le tunnel.'
+    # Le jeton passe par une variable d'environnement (il n'apparaît pas dans la liste des processus).
+    $env:TUNNEL_TOKEN = $Jeton
+    $Processus = Start-Process -FilePath $Cloudflared -PassThru -NoNewWindow -ArgumentList @('tunnel', '--no-autoupdate', 'run')
+    Wait-Process -Id $Processus.Id
+    Write-Host "`n    Le tunnel s'est fermé. (Jeton invalide ? Supprimez tools\tunnel-jeton.txt pour revenir au tunnel rapide.)" -ForegroundColor DarkYellow
+    return
+  }
+
+  # --- 3b. Tunnel rapide (par défaut) -------------------------------------------
   Etape 'Ouverture du tunnel Cloudflare (10 à 30 secondes)'
   if (Test-Path $Journal) { Remove-Item $Journal -Force }
   $Processus = Start-Process -FilePath $Cloudflared -PassThru -NoNewWindow `

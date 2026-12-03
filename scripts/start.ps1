@@ -88,11 +88,25 @@ try {
     }
   } | Out-Null
 
-  & $Node --disable-warning=ExperimentalWarning (Join-Path $Racine 'server\main.js')
-  $Code = $LASTEXITCODE
-  Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
-  if ($Code -ne 0) { throw "Le serveur s'est arrêté (code $Code)." }
-  exit 0
+  # Boucle de relance : si le serveur PLANTE (code 1), on le relance après 10 secondes ; la
+  # partie reprend depuis la dernière sauvegarde (au pire quelques minutes perdues). Le détail
+  # du plantage est dans logs\serveur.log. Trop de plantages rapprochés (5 en 10 minutes) :
+  # on abandonne, pour ne pas tourner en rond. Arrêt normal (Ctrl+C, code 0), port pris (2)
+  # ou démarrage impossible (3) : pas de relance.
+  $Plantages = New-Object System.Collections.Generic.List[datetime]
+  while ($true) {
+    & $Node --disable-warning=ExperimentalWarning (Join-Path $Racine 'server\main.js')
+    $Code = $LASTEXITCODE
+    Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
+    if ($Code -eq 0) { exit 0 }
+    if ($Code -ne 1) { throw "Le serveur s'est arrêté (code $Code). Lisez le message ci-dessus (et logs\serveur.log)." }
+    $Maintenant = Get-Date
+    $Plantages.Add($Maintenant)
+    while ($Plantages.Count -gt 0 -and ($Maintenant - $Plantages[0]).TotalMinutes -gt 10) { $Plantages.RemoveAt(0) }
+    if ($Plantages.Count -ge 5) { throw 'Le serveur a planté 5 fois en 10 minutes : relance abandonnée. Lisez logs\serveur.log, puis relancez start.bat.' }
+    Write-Host "`n    Le serveur a planté (détails dans logs\serveur.log). Relance dans 10 secondes... (Ctrl+C pour annuler)" -ForegroundColor DarkYellow
+    Start-Sleep -Seconds 10
+  }
 }
 catch {
   Erreur $_.Exception.Message

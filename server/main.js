@@ -8,6 +8,11 @@
  *   4. écoute sur http://127.0.0.1:3000 (modifiable dans regles/parametres.json, section serveur).
  *
  * Ctrl+C dans la fenêtre arrête proprement le serveur.
+ *
+ * Le journal est aussi écrit dans logs/serveur.log (taille bornée, voir journal-fichier.js).
+ * Codes de sortie (lus par scripts/start.ps1, qui relance le serveur après un plantage) :
+ *   0 = arrêt normal, 1 = plantage en cours de jeu (relance automatique),
+ *   2 = port déjà pris, 3 = impossible de démarrer (règles invalides, base illisible...) : pas de relance.
  */
 const path = require('node:path');
 const fs = require('node:fs');
@@ -16,18 +21,34 @@ const { Stockage } = require('./stockage');
 const { Application } = require('./application');
 const sauvegardes = require('./sauvegardes');
 const { heureLocale } = require('./temps-paris');
+const { JournalFichier } = require('./journal-fichier');
 
 const RACINE = path.join(__dirname, '..');
 const FICHIER_BASE = path.join(RACINE, 'data', 'mdeb.sqlite');
 const DOSSIER_SAUVEGARDES = path.join(RACINE, 'backups');
+const DOSSIER_JOURNAUX = path.join(RACINE, 'logs');
 
+let fichierJournal = null;
 function journal(message) {
-  const h = new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris' });
+  const maintenant = new Date();
+  const h = maintenant.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris' });
   console.log(`[${h}] ${message}`);
+  if (fichierJournal) fichierJournal.ecrire(`[${maintenant.toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}] ${message}`);
 }
+
+// Un plantage imprévu est écrit dans le journal, puis le processus s'arrête avec le code 1 :
+// start.ps1 relance alors le serveur (la partie reprend depuis la dernière sauvegarde).
+function planter(e) {
+  journal(`PLANTAGE : ${(e && e.stack) || e}`);
+  process.exit(1);
+}
+process.on('uncaughtException', planter);
+process.on('unhandledRejection', planter);
 
 async function principal() {
   const regles = chargerRegles();
+  fichierJournal = new JournalFichier(DOSSIER_JOURNAUX, { tailleMax: regles.parametres.serveur.journalTailleMaxOctets, gardes: regles.parametres.serveur.journalFichiersGardes });
+  journal(`Démarrage de MD$EB (Node.js ${process.version}).`);
   const existait = fs.existsSync(FICHIER_BASE);
   const stockage = new Stockage(FICHIER_BASE);
 
@@ -73,6 +94,7 @@ async function principal() {
 principal().catch((e) => {
   console.error('\nImpossible de démarrer MD$EB :');
   console.error(e.message || e);
+  if (fichierJournal) fichierJournal.ecrire(`Impossible de démarrer : ${(e && e.stack) || e}`);
   if (process.env.MDEB_DEBUG) console.error(e.stack);
-  process.exit(1);
+  process.exit(3);
 });
