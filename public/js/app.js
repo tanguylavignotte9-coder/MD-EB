@@ -6,6 +6,7 @@ import { vueConnexion } from './vues/connexion.js';
 import { vueTableau } from './vues/tableau.js';
 import { vueCarte } from './vues/carte.js';
 import { vueMarches } from './vues/marches.js';
+import { vueFilieres } from './vues/filieres.js';
 import { vueWiki } from './vues/wiki.js';
 import { vueClassement } from './vues/classement.js';
 import { vueJournal } from './vues/journal.js';
@@ -58,6 +59,7 @@ const ECRANS = {
   tableau: vueTableau,
   carte: vueCarte,
   marches: vueMarches,
+  filieres: vueFilieres,
   wiki: vueWiki,
   entreprises: vueEntreprises,
   logistique: vueLogistique,

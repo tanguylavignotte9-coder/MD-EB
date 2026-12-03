@@ -226,6 +226,8 @@ function creerServeurHttp(app) {
     ['GET', /^\/api\/monde$/, true, ({ compte, t }) => app.indicateurs.monde(t, compte.id)],
     ['GET', /^\/api\/moi$/, true, ({ compte, t }) => app.indicateurs.joueur(compte.id, t)],
     ['GET', /^\/api\/economie$/, true, () => app.indicateurs.economie()],
+    ['GET', /^\/api\/marches$/, true, ({ compte }) => app.indicateurs.marchesListe(compte.id)],
+    ['GET', /^\/api\/filieres$/, true, () => app.indicateurs.filieres()],
 
     ['GET', /^\/api\/ville\/([a-z0-9-]+)$/, true, ({ m, t }) => {
       const ville = S.validerChoix(m[1], villesIds, 'Ville');

@@ -341,3 +341,26 @@ tr.mien td { background: var(--survol); font-weight: 600; }
   .admin .table-defile td .actions .bouton { margin-bottom: 4px; }
   .bouton.mini { min-height: 34px; }
 }
+
+/* ---------------------------------------------------------------- Marchés (P4) : liste filtrable */
+.filtres-marches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.filtres-marches input[type="search"] { flex: 1 1 100%; }
+.filtres-marches select { flex: 1 1 140px; }
+.filtres-marches .case { display: flex; align-items: center; gap: 4px; font-size: 0.9em; }
+.liste-marches { display: flex; flex-direction: column; }
+.ligne-marche { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bord, #8883); }
+.ligne-marche .nom-marche { flex: 1; min-width: 0; text-decoration: none; color: inherit; }
+.ligne-marche .prix-marche { text-align: right; white-space: nowrap; }
+.etoile { background: none; border: none; font-size: 1.3em; color: #8886; cursor: pointer; padding: 4px; min-width: 36px; min-height: 36px; }
+.etoile.active { color: #e5a400; }
+.badge { display: inline-block; font-size: 0.75em; padding: 1px 6px; margin-left: 6px; border-radius: 8px; background: #8882; white-space: nowrap; }
+.badge.vendeur-joueur, .badge.vendeur-concurrent { background: #2a7de133; }
+.badge.vendeur-negociant { background: #e5a40033; }
+.badge.vendeur-port { background: #1aa36a33; }
+.badge.vendeur-reseau { background: #b04ae033; }
+@media (min-width: 720px) { .filtres-marches input[type="search"] { flex: 2 1 240px; } }
+
+/* ---------------------------------------------------------------- Filières (P4) */
+.chaine-filiere { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.etape-filiere { border: 1px solid var(--bord, #8883); border-radius: 8px; padding: 6px 10px; }
+.chaine-filiere .fleche { text-align: center; color: #888; }

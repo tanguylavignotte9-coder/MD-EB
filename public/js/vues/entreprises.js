@@ -175,7 +175,12 @@ function carteSite(d, s, tousLieux, apres, enValeur) {
     h('div', { class: 'ligne-titre' },
       h('strong', {}, s.nom), h('span', { class: 'doux petit' }, `${s.nomType} · ${s.nomVille}`),
       h('span', { class: `pastille ${ETATS_SITE(s.etatProd)}` }, s.texteEtat)),
-    s.statut === 'construction' ? h('p', {}, '🏗 Travaux en cours, fin prévue : ', h('strong', {}, new Date(s.finConstruction).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })))
+    // P4 : un chantier attend ses matériaux (achetés au marché de la ville, livrés sur le chantier, ou apportés par camion).
+    s.statut === 'chantier' ? h('div', {},
+      h('p', {}, '🏗 Chantier en attente des matériaux : ', val(s.chantier.etat), ' ', h('a', { href: '#/wiki/construire-un-site', class: 'petit' }, 'comment faire ?')),
+      tableau(['Matériau manquant', { texte: 'Il manque', classe: 'n' }, ''], s.chantier.manque.map((m) => h('tr', {}, td(m.nom), td(`${formater(m.manque)} ${m.symbole} (sur ${formater(m.requis)})`, 'n'),
+        td(h('a', { href: `#/marches/${s.ville}/${m.produit}` }, 'acheter, livré au chantier →')))), 'Tout est là : les travaux commencent.'))
+    : s.statut === 'construction' ? h('p', {}, '🏗 Travaux en cours, fin prévue : ', h('strong', {}, new Date(s.finConstruction).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })))
       : h('div', { class: 'chiffres' },
         s.recette ? h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, `Capacité (${s.recette.nomSortie.toLowerCase()})`), val(s.capacite)) : null,
         s.recette ? h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Produit hier'), val(s.productionHier)) : null,
@@ -269,9 +274,9 @@ async function vueImmobilier(conteneur, entId, villeParam, contexte) {
               if (r) location.hash = `#/entreprises/${entId}/site/${r.site}`;
             }, 'bouton mini'));
         }),
-        tableau(['Site', 'Emplacement', { texte: 'Travaux', classe: 'n' }, 'Durée', 'Ici ?'],
-          d.typesSites.map((t) => h('tr', {}, td(h('a', { href: `#/wiki/sites/${t.id}` }, t.nom)), td(t.emplacement === 'local' ? 'Local' : 'Terrain'),
-            td(val(t.cout), 'n'), td(`${t.heures} h`), td(t.possible ? '✓' : `✗ (${t.condition})`, t.possible ? null : 'doux'))))) : null,
+        tableau(['Site', 'Emplacement', { texte: 'Travaux', classe: 'n' }, 'Matériaux à livrer', 'Durée', 'Ici ?'],
+          d.typesSites.map((t) => h('tr', {}, td(h('span', {}, h('a', { href: `#/wiki/sites/${t.id}` }, t.nom), t.debutant ? h('span', { class: 'badge' }, 'débutant') : null)), td(t.emplacement === 'local' ? 'Local' : 'Terrain'),
+            td(val(t.cout), 'n'), td(t.materiaux.map((m) => `${formater(m.q)} ${m.symbole} ${m.nom.toLowerCase()}`).join(', ') || '—', 'petit'), td(`${t.heures} h`), td(t.possible ? '✓' : `✗ (${t.condition})`, t.possible ? null : 'doux'))))) : null,
       h('section', { class: 'bloc' },
         h('h2', {}, 'Emplacements', h('small', {}, h('a', { href: '#/wiki/l-immobilier' }, 'acheter ou louer ?'))),
         tableau(['N°', 'Type', { texte: 'Achat', classe: 'n' }, { texte: 'Loyer', classe: 'n' }, 'Occupant', ''],

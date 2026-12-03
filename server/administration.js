@@ -80,6 +80,17 @@ class Administration {
       dernierPas: etat.dernierPas,
       tempsSaute: etat.tempsSaute || 0,
       partie: Number(this.app.stockage.lireMeta('partie') || 1),
+      // P4 : le monde physique (réseau électrique, convois PNJ, rapport de migration éventuel).
+      physique: {
+        reseau: etat.reseau ? {
+          prixGros: etat.reseau.prixGros, prixDetail: etat.reseau.prixDetail,
+          hier: etat.reseau.hier ? { produit: etat.reseau.hier.produit, livre: etat.reseau.hier.livre, pertes: etat.reseau.hier.pertes, delestage: etat.reseau.hier.delestage } : null,
+        } : null,
+        convoisEnRoute: (etat.convois || []).length,
+        convoisHier: etat.statsConvois ? etat.statsConvois.hier : null,
+        lotsOuverts: ((etat.fret && etat.fret.offres) || []).filter((o) => o.statut === 'ouverte' && o.pnj).length,
+        migrationP4: etat.migrationP4 || null,
+      },
     };
   }
 

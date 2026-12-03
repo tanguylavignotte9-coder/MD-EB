@@ -181,6 +181,9 @@ function formulaireNavette(v, d, produits, apres) {
 
 // ---------------------------------------------------------------- Bourse de fret
 
+// Véhicule qu'il faut pour chaque conditionnement (P4).
+const NOMS_COND = { general: '', liquide: ' · citerne', alimentaire: ' · citerne alimentaire', vrac: ' · benne' };
+
 async function vueFret(conteneur, contexte, onglets) {
   const produits = contexte.monde.ressources;
   let d;
@@ -200,7 +203,13 @@ async function vueFret(conteneur, contexte, onglets) {
       if (await agir('publierFret', { entreprise: pEnt.value, depuis: pDepuis.value, vers: pVers.value, produit: pProduit.value, quantite: Number(pQ.value), remuneration: Number(pRemu.value), delaiH: Number(pDelai.value) }, 'Offre publiée : la rémunération est bloquée sur votre trésorerie.')) await rafraichir();
     }, 'bouton'));
 
+  // Filtre par ville de départ (P4 : 20 villes, beaucoup de lots de négociants).
+  let villeDepart = '';
+  const selVilleDepart = h('select', { 'aria-label': 'Ville de départ', onchange: (e) => { villeDepart = e.target.value; dessiner(); } });
   const dessiner = () => {
+    const villesOffres = [...new Map(d.ouvertes.map((o) => [o.origine, o.nomOrigine])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    vider(selVilleDepart, h('option', { value: '' }, 'Toutes les villes de départ'), villesOffres.map(([id, nom]) => h('option', { value: id, selected: id === villeDepart }, nom)));
+    const offres = d.ouvertes.filter((o) => !villeDepart || o.origine === villeDepart);
     const remplir = (el, liste) => { const avant = el.value; vider(el, liste.map((o) => h('option', { value: o.id, selected: o.id === avant }, o.nom))); };
     remplir(pEnt, log.entreprises);
     const sitesEnt = log.sites.filter((s) => s.entreprise === pEnt.value).map((s) => ({ id: s.id, nom: `${s.nom} (${s.nomVille})` }));
@@ -211,14 +220,19 @@ async function vueFret(conteneur, contexte, onglets) {
       h('div', { class: 'titre-page' }, h('h1', {}, 'Bourse de fret'), onglets),
       h('div', { class: 'grille' },
         h('section', { class: 'bloc' },
-          h('h2', {}, 'Offres ouvertes', h('small', {}, h('a', { href: '#/wiki/la-bourse-de-fret' }, 'comment ça marche ?'))),
+          h('h2', {}, 'Offres ouvertes', h('small', {}, h('a', { href: '#/wiki/la-bourse-de-fret' }, 'comment ça marche ?'), ' · ', h('a', { href: '#/wiki/les-transporteurs-pnj' }, 'lots des négociants PNJ'))),
+          h('p', {}, selVilleDepart, ' ', h('span', { class: 'petit doux' }, `${offres.length} offre${offres.length > 1 ? 's' : ''}`)),
           tableau(['Trajet', 'Chargement', { texte: 'Rémunération', classe: 'n' }, 'Livrer avant', 'Expéditeur', 'Prendre avec'],
-            d.ouvertes.map((o) => {
-              const vehs = d.vehiculesGares.filter((v) => v.ville === o.origine && v.citerne === o.liquide && v.libre.t >= o.t - 1e-9 && v.libre.m3 >= o.m3 - 1e-9);
+            offres.map((o) => {
+              // Un véhicule garé dans la ville de départ, qui convient à la marchandise (citerne, benne...).
+              // Un lot de négociant trop gros est coupé : il suffit qu'une partie tienne.
+              const vehs = d.vehiculesGares.filter((v) => v.ville === o.origine && v.conditionnements.includes(o.conditionnement)
+                && (o.pnj ? v.libre.t > 0 && v.libre.m3 > 0 : v.libre.t >= o.t - 1e-9 && v.libre.m3 >= o.m3 - 1e-9));
               const choix = vehs.length ? select(vehs.map((v) => ({ id: v.id, nom: v.nom }))) : null;
               return h('tr', { class: o.mien ? 'mien' : null },
                 td(h('span', {}, h('strong', {}, `${o.nomOrigine} → ${o.nomDestination}`), h('br'), h('span', { class: 'doux petit' }, `${formater(o.km)} km`))),
-                td(h('span', {}, o.nature, h('br'), h('span', { class: 'doux petit' }, `${formater(o.t)} t · ${formater(o.m3)} m³${o.liquide ? ' · citerne' : ''}`))),
+                td(h('span', {}, o.nature, h('br'), h('span', { class: 'doux petit' }, `${formater(o.t)} t · ${formater(o.m3)} m³${NOMS_COND[o.conditionnement] || ''}`),
+                  o.pnj && o.limitePnjT > t ? [h('br'), h('span', { class: 'doux petit' }, `convoi PNJ dans ${duree(o.limitePnjT - t)} s'il n'est pas pris`)] : null)),
                 td(val(o.remuneration), 'n'),
                 td(h('span', {}, val(o.echeance), h('br'), h('span', { class: 'doux petit' }, `à prendre d'ici ${duree(o.limitePriseT - t)}`))),
                 td(o.expediteur, 'petit'),

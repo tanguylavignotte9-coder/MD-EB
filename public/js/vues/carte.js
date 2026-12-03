@@ -6,7 +6,36 @@ import { tableau, td, limiter, ETATS_SITE } from './commun.js';
 import { maintenant } from '../app.js';
 import { CONTOUR, CORSE, projeter } from '../carte-france.js';
 
-const NOMS_TAGS = { cereales: 'Terres à blé', bois: 'Forêts', port: 'Port pétrolier', raffinerie: 'Raffinerie' };
+const NOMS_TAGS = {
+  cereales: 'Terres à blé', bois: 'Forêts', port: 'Port', raffinerie: 'Raffinerie', frontiere: 'Poste frontière', lait: 'Pâturages (lait)',
+  elevage: 'Élevage', vigne: 'Vignobles', betterave: 'Betteraves', calcaire: 'Carrières de calcaire', sable: 'Sablières', minerai: 'Mines de fer',
+  soleil: 'Ensoleillement', hydraulique: 'Barrages',
+};
+
+// Place les étiquettes des villes sans qu'elles se chevauchent (20 villes, écran de téléphone) :
+// pour chaque ville, de la plus peuplée à la moins peuplée, on essaie à droite, à gauche, dessous,
+// dessus ; si aucune place n'est libre, on n'affiche que le point (le nom reste au survol).
+function placerEtiquettes(villes, positions) {
+  const boites = [];
+  const res = {};
+  const chevauche = (b) => boites.some((o) => b.x1 < o.x2 && b.x2 > o.x1 && b.y1 < o.y2 && b.y2 > o.y1);
+  for (const v of [...villes].sort((a, b) => b.habitants.v - a.habitants.v)) {
+    const [x, y] = positions[v.id];
+    const r = 4 + Math.sqrt(v.habitants.v / 1e6) * 6;
+    const largeur = Math.max(v.nom.length, 9) * 6.2;
+    const essais = [
+      { ancre: 'start', tx: x + r + 3, ty: y - 1, b: { x1: x + r + 2, x2: x + r + 4 + largeur, y1: y - 11, y2: y + 15 } },
+      { ancre: 'end', tx: x - r - 3, ty: y - 1, b: { x1: x - r - 4 - largeur, x2: x - r - 2, y1: y - 11, y2: y + 15 } },
+      { ancre: 'middle', tx: x, ty: y + r + 11, b: { x1: x - largeur / 2, x2: x + largeur / 2, y1: y + r + 1, y2: y + r + 27 } },
+      { ancre: 'middle', tx: x, ty: y - r - 16, b: { x1: x - largeur / 2, x2: x + largeur / 2, y1: y - r - 27, y2: y - r - 1 } },
+    ];
+    const ok = essais.find((e) => !chevauche(e.b));
+    if (ok) boites.push(ok.b);
+    boites.push({ x1: x - r, x2: x + r, y1: y - r, y2: y + r });
+    res[v.id] = ok || null;
+  }
+  return res;
+}
 
 function chemin(points) {
   return points.map(([lat, lon], i) => {
@@ -33,10 +62,10 @@ export async function vueCarte(conteneur, params) {
       s('path', { class: 'terre', d: chemin(CORSE) }));
     // Les villes les plus peuplées sont dessinées en dernier (au-dessus).
     const positions = Object.fromEntries(monde.villes.map((v) => [v.id, projeter(v.lat, v.lon)]));
+    const etiquettes = placerEtiquettes(monde.villes, positions);
     for (const v of [...monde.villes].sort((a, b) => a.habitants.v - b.habitants.v)) {
       const [x, y] = positions[v.id];
-      // Étiquette à gauche si une autre ville est juste à droite (ex. Clermont-Ferrand / Lyon).
-      const gauche = monde.villes.some((o) => o.id !== v.id && positions[o.id][0] > x && positions[o.id][0] - x < 130 && Math.abs(positions[o.id][1] - y) < 28);
+      const e = etiquettes[v.id];
       const r = 4 + Math.sqrt(v.habitants.v / 1e6) * 6;
       const prix = v.prix[produit];
       const groupe = s('g', {
@@ -44,9 +73,9 @@ export async function vueCarte(conteneur, params) {
         onclick: () => { location.hash = `#/carte/${v.id}`; },
         onkeydown: (e) => { if (e.key === 'Enter') location.hash = `#/carte/${v.id}`; },
       },
-      s('circle', { cx: x, cy: y, r }),
-      s('text', { x: gauche ? x - r - 3 : x + r + 3, y: y - 1, 'text-anchor': gauche ? 'end' : 'start' }, v.nom),
-      s('text', { class: 'prix', x: gauche ? x - r - 3 : x + r + 3, y: y + 12, 'text-anchor': gauche ? 'end' : 'start' }, prix && prix.v !== null ? `${prix.v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${prix.u}` : ''));
+      s('circle', { cx: x, cy: y, r }, s('title', {}, v.nom)),
+      e ? s('text', { x: e.tx, y: e.ty, 'text-anchor': e.ancre }, v.nom) : null,
+      e ? s('text', { class: 'prix', x: e.tx, y: e.ty + 12, 'text-anchor': e.ancre }, prix && prix.v !== null ? `${prix.v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${prix.u}` : '') : null);
       svg.append(groupe);
     }
     // Mes sites : petits carrés autour de la ville (couleur = état).

@@ -425,6 +425,114 @@ class Indicateurs {
     };
   }
 
+  // ------------------------------------------------- Liste des marchés (P4)
+
+  /*
+   * Les ~600 marchés (ville × produit) en une liste légère, pour l'écran Marchés : filtres par
+   * catégorie, filière et ville, recherche, favoris (gardés dans le navigateur). Le détail de
+   * chaque nombre (infobulles) est sur la page du marché.
+   */
+  marchesListe(compteId) {
+    const R = this.regles;
+    const etat = this.etat;
+    const releve = etat.prixReleve || {};
+    const typeVendeur = (id) => {
+      if (id === reseauMod.ID) return 'reseau';
+      if (id.startsWith('pnj:')) return 'producteur';
+      if (id.startsWith('dist:')) return 'negociant';
+      if (id.startsWith('douane:')) return 'port';
+      const a = etat.agents[id];
+      return a && a.concurrent ? 'concurrent' : 'joueur';
+    };
+    const lignes = [];
+    for (const v of R.villes) {
+      for (const p of R.ressources) {
+        const cle = ordres.cleMarche(v.id, p.id);
+        const m = etat.marches[cle];
+        const vente = m.ventes[0];
+        const achat = m.achats[0];
+        const reseauVille = p.conditionnement === 'reseau';
+        lignes.push({
+          v: v.id, p: p.id,
+          prix: m.dernierPrix === null ? null : euros(m.dernierPrix),
+          releve: releve[cle] ? euros(releve[cle]) : null,
+          offre: reseauVille ? euros(etat.reseau.prixDetail) : vente ? euros(vente.prix) : null,
+          demande: achat ? euros(achat.prix) : null,
+          vendeur: reseauVille ? 'reseau' : vente ? typeVendeur(vente.agent) : null,
+        });
+      }
+    }
+    const agent = compteId ? this.app.simulation.agentJoueur(compteId) : null;
+    return {
+      villes: R.villes.map((v) => ({ id: v.id, nom: v.nom })),
+      produits: R.ressources.map((p) => ({ id: p.id, nom: p.nom, symbole: p.symbole, unite: p.unite, categorie: p.categorie, filieres: R.filieresDuProduit[p.id], groupe: p.consommation ? p.consommation.groupe : null })),
+      filieres: R.filieres.map((f) => ({ id: f.id, nom: f.nom })),
+      categories: [{ id: 'brute', nom: 'Matières premières' }, { id: 'intermediaire', nom: 'Produits intermédiaires' }, { id: 'finale', nom: 'Produits finis' }],
+      villeDepart: agent ? agent.villeDepart : null,
+      lignes,
+    };
+  }
+
+  // ------------------------------------------------------- Filières (P4)
+
+  /*
+   * Écran « Filières », généré depuis regles/filieres.json : pour chaque filière, ses produits de
+   * l'amont vers l'aval (recette, où on les produit, prix moyen du moment) et ses sites débutants
+   * (coût total, matériaux compris, au prix moyen des marchés).
+   */
+  filieres() {
+    const R = this.regles;
+    const etat = this.etat;
+    const prixMoyen = (p) => {
+      const prix = R.villes.map((v) => etat.marches[ordres.cleMarche(v.id, p)].dernierPrix).filter((x) => x !== null);
+      return prix.length ? prix.reduce((a, b) => a + b, 0) / prix.length : (R.prixDepart[R.villes[0].id] || {})[p] || null;
+    };
+    const ressource = (p) => R.ressourceParId[p];
+    const produit = (p) => {
+      const r = ressource(p);
+      const recette = R.recettes.find((x) => x.sortie === p);
+      const villesProd = [...new Set(R.etablissements.filter((d) => d.produit === p).map((d) => d.ville))];
+      const pm = prixMoyen(p);
+      return {
+        id: p, nom: r.nom, symbole: r.symbole, categorie: r.categorie,
+        prixMoyen: explique(pm === null ? null : euros(Math.round(pm)), this.uniteProduit(p), [
+          ligne(`Moyenne des derniers prix dans les ${R.villes.length} villes (celles où il y a eu des échanges)`, pm === null ? null : euros(Math.round(pm)), this.uniteProduit(p)),
+        ], `ressources/${p}`, `Prix moyen — ${r.nom}`),
+        recette: recette ? {
+          id: recette.id, nom: recette.nom, agent: recette.agent,
+          entrees: Object.entries(recette.entrees).map(([e, q]) => ({ produit: e, nom: ressource(e).nom, q, symbole: ressource(e).symbole })),
+          electriciteKWh: recette.electriciteKWh || 0,
+          sites: R.sites.filter((s) => s.recette === recette.id).map((s) => ({ id: s.id, nom: s.nom })),
+        } : null,
+        importe: Boolean(r.exterieur && r.exterieur.partImport),
+        villes: villesProd.map((v) => ({ id: v, nom: R.villeParId[v].nom })),
+      };
+    };
+    const siteDebutant = (id) => {
+      const s = R.siteParId[id];
+      const mat = Object.entries(s.construction.materiaux || {}).map(([m, q]) => ({ m, q, prix: prixMoyen(m) || 0 }));
+      const coutMat = mat.reduce((a, x) => a + x.q * x.prix, 0);
+      const total = s.construction.cout + coutMat;
+      const villes = R.villes.filter((v) => !(s.implantation && s.implantation.si) || v.tags.includes(s.implantation.si));
+      return {
+        id: s.id, nom: s.nom, emplacement: R.immobilier.emplacements[s.emplacement].nom,
+        cout: explique(euros(Math.round(total)), '€', [
+          ligne('Travaux et équipements', euros(s.construction.cout), '€'),
+          ...mat.map((x) => ligne(`${ressource(x.m).nom} : ${x.q} ${ressource(x.m).symbole} livrés sur le chantier, au prix moyen du moment`, euros(Math.round(x.q * x.prix)), '€', '+')),
+          ligne('Total (emplacement loué, loyer en plus chaque jour)', euros(Math.round(total)), '€', '='),
+        ], 'construire-un-site', `Coût d'entrée — ${s.nom}`),
+        villes: villes.map((v) => ({ id: v.id, nom: v.nom })),
+      };
+    };
+    return {
+      filieres: R.filieres.map((f) => ({
+        id: f.id, nom: f.nom, description: f.description,
+        produits: f.produits.map(produit),
+        debutant: f.debutant.map(siteDebutant),
+      })),
+    };
+  }
+
   ville(villeId, t) {
     const R = this.regles;
     const v = R.villeParId[villeId];
@@ -488,7 +596,7 @@ class Indicateurs {
       demande: R.ressourceParId[produit].consommation ? this.population(ville, t).besoins[produit] : null,
       acheteursPnj: this.acheteursPnj(ville, produit),
       categorie: p.categorie,
-      filieres: R.filieresDuProduit[produit] || [],
+      filieres: (R.filieresDuProduit[produit] || []).map((f) => ({ id: f, nom: R.filiereParId[f].nom })),
       reseau: p.conditionnement === 'reseau' ? this.reseau(ville) : null,
     };
     if (agent) {
@@ -500,7 +608,7 @@ class Indicateurs {
           tresorerie: this.app.vues.tresorerie(ent),
           quota: (() => { const q = ordres.quotaAchat(this.etat, R, ent, ville, produit); return { reste: Math.max(0, Math.floor(q.reste)), quota: Math.floor(q.quota), part: Math.round(R.parametres.entreprises.antiAccaparementPartDemande * 100), plancher: R.parametres.entreprises.antiAccaparementPlancher }; })(),
           lieux: [...ent.sites.map((sid) => this.etat.sites[sid]), ...ent.vehicules.map((vid) => this.etat.vehicules[vid])]
-            .filter((l) => l.ville === ville && (lieux.estVehicule(l) ? l.statut === 'parque' : l.statut === 'actif') && lieux.accepte(R, l, produit))
+            .filter((l) => l.ville === ville && (lieux.estVehicule(l) ? l.statut === 'parque' : l.statut === 'actif' || l.statut === 'chantier') && lieux.accepte(R, l, produit))
             .map((l) => ({ id: l.id, nom: l.nom, vehicule: lieux.estVehicule(l), disponible: Math.floor(lieux.disponible(l, produit) + 1e-9), placeLibre: Math.floor(lieux.quantiteQuiTient(R, l, produit)) })),
         })),
         ordres: ents.flatMap((ent) => ordres.ordresOuverts(this.etat, ent).filter((o) => o.ville === ville && o.produit === produit).map((o) => ({ ...this.ordreVue(o), entreprise: ent.nom, regle: o.regle || null }))),

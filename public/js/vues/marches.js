@@ -6,14 +6,14 @@ import { tableau, td, tableauOrdres, limiter } from './commun.js';
 import { graphique } from '../graphique.js';
 
 export async function vueMarches(conteneur, params, { contexte }) {
+  // Sans marché choisi : la liste filtrable de tous les marchés.
+  if (!params[0] || !params[1]) return vueEnsemble(conteneur);
   if (!contexte.monde) contexte.monde = await api.get('/api/monde');
   const monde = contexte.monde;
-  const villeDefaut = (monde.moi && monde.moi.villeDepart) || monde.villes[0].id;
   const ville = monde.villes.some((v) => v.id === params[0]) ? params[0] : null;
   const produit = monde.ressources.some((p) => p.id === params[1]) ? params[1] : null;
 
-  // Sans marché choisi : vue d'ensemble de tous les cours.
-  if (!ville || !produit) return vueEnsemble(conteneur, monde, villeDefaut);
+  if (!ville || !produit) return vueEnsemble(conteneur);
 
   let d = await api.get(`/api/marche/${ville}/${produit}`);
 
@@ -123,7 +123,12 @@ export async function vueMarches(conteneur, params, { contexte }) {
     h('button', { type: 'button', class: 'bouton secondaire mini', onclick: () => { const p = meilleurPrix(); if (p) { prix.value = p.toFixed(2); majApercu(); } } }, 'Meilleur prix du carnet')),
   apercu, erreur, bouton);
 
-  const zoneOrdre = h('section', { class: 'bloc s4' }, h('h2', {}, 'Passer un ordre', h('small', {}, h('a', { href: '#/wiki/marches-et-carnet' }, 'comment ça marche ?'))), formulaire, zonePosition);
+  // L'électricité (P4) ne s'achète pas au carnet : elle arrive par le réseau.
+  const zoneOrdre = d.reseau
+    ? h('section', { class: 'bloc s4' }, h('h2', {}, 'Électricité : pas de carnet'),
+      h('p', {}, "L'électricité ne se stocke pas et ne s'achète pas au carnet : vos sites sont raccordés au réseau et paient chaque heure ce qu'ils consomment, au prix rendu ci-dessous. Une centrale (parc solaire...) vend toute sa production au réseau, au prix de gros."),
+      h('p', {}, h('a', { href: '#/wiki/l-electricite' }, "L'électricité (wiki) →")))
+    : h('section', { class: 'bloc s4' }, h('h2', {}, 'Passer un ordre', h('small', {}, h('a', { href: '#/wiki/marches-et-carnet' }, 'comment ça marche ?'))), formulaire, zonePosition);
 
   // --- Dessin ------------------------------------------------------------------
   const dessiner = () => {
@@ -169,21 +174,30 @@ export async function vueMarches(conteneur, params, { contexte }) {
         'Aucun échange pour le moment.'));
 
     const p = d.producteur;
+    const r = d.reseau;
     vider(zoneActeurs, h('h2', {}, 'Qui fait ce marché ?'),
+      r ? [h('h3', {}, 'Le réseau électrique'),
+        h('div', { class: 'chiffres' },
+          h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Prix de gros (aux centrales)'), val(r.prixGros)),
+          h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Prix rendu (aux consommateurs)'), val(r.prixRendu)),
+          h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Raccordement de la ville'), val(r.capacite)),
+          h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Le réseau hier'), val(r.hier)))] : null,
+      d.vendeursPnj.length > 1 ? h('p', {}, h('strong', {}, 'Vendeurs PNJ ici : '), d.vendeursPnj.join(', ')) : null,
       p ? [h('h3', {}, `Vendeur PNJ : ${p.nom}`),
         h('div', { class: 'chiffres' },
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Coût de revient'), val(p.cout)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Prix demandé'), val(p.prixVente)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Stock'), val(p.stock)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Activité'), val(p.utilisation)))]
-        : h('p', { class: 'vide-texte' }, "Aucun producteur PNJ ne vend ce produit dans cette ville : seuls des joueurs peuvent en proposer."),
+        : r ? null : h('p', { class: 'vide-texte' }, "Aucun PNJ ne vend ce produit dans cette ville (ni établissement, ni négociant, ni port) : seuls des joueurs peuvent en proposer."),
       d.demande ? [h('h3', {}, `Acheteurs : les habitants de ${d.nomVille}`),
         h('div', { class: 'chiffres' },
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Besoin en ce moment'), val(d.demande.besoinMaintenant)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Prix max. accepté'), val(d.demande.prixMax)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Satisfaction'), val(d.demande.satisfaction)))] : null,
       d.acheteursPnj.length ? h('p', {}, h('strong', {}, 'Acheteurs PNJ : '), d.acheteursPnj.join(', ')) : null,
-      h('p', { class: 'petit' }, h('a', { href: `#/wiki/ressources/${produit}` }, `Fiche wiki : ${d.nomProduit}`), ' · ', h('a', { href: `#/carte/${ville}` }, `${d.nomVille} sur la carte`)));
+      h('p', { class: 'petit' }, h('a', { href: `#/wiki/ressources/${produit}` }, `Fiche wiki : ${d.nomProduit}`), ' · ', h('a', { href: `#/carte/${ville}` }, `${d.nomVille} sur la carte`),
+        d.filieres.length ? [' · Filière : ', d.filieres.map((f, i) => [i ? ', ' : '', h('a', { href: `#/filieres/${f.id}` }, f.nom)])] : null));
   };
 
   async function rafraichir() {
@@ -193,7 +207,7 @@ export async function vueMarches(conteneur, params, { contexte }) {
 
   vider(conteneur, zoneEntete, h('div', { class: 'grille' }, zoneGraphique, zoneOrdre, zoneCarnet, zoneMesOrdres, zoneEchanges, zoneActeurs));
   dessiner();
-  choisirSens('achat');
+  if (!d.reseau) choisirSens('achat');
 
   const recharger = limiter(() => rafraichir().catch(() => {}), 1000);
   return surMessage((m) => {
@@ -201,19 +215,114 @@ export async function vueMarches(conteneur, params, { contexte }) {
   });
 }
 
-// Tous les cours : une ligne par ville, une colonne par produit.
-async function vueEnsemble(conteneur, monde, villeDefaut) {
-  const dessiner = (m) => vider(conteneur,
-    h('div', { class: 'titre-page' }, h('h1', {}, 'Marchés'), h('span', { class: 'doux' }, 'Un marché par ville et par produit. Touchez un prix pour son détail, une ville pour ouvrir le marché.')),
-    h('section', { class: 'bloc' }, tableau(['Ville', ...m.ressources.map((p) => ({ texte: `${p.nom} (€/${p.symbole})`, classe: 'n' }))],
-      m.villes.map((v) => h('tr', {},
-        td(h('strong', {}, v.nom)),
-        m.ressources.map((p) => td(h('span', {}, val(v.prix[p.id], { texte: v.prix[p.id].v === null ? '—' : formater(v.prix[p.id].v, '') }), ' ',
-          h('a', { href: `#/marches/${v.id}/${p.id}`, 'aria-label': `Ouvrir le marché ${p.nom} à ${v.nom}` }, '→')), 'n')))))),
-    h('p', {}, h('a', { href: `#/marches/${villeDefaut}/pain` }, 'Ouvrir le marché du pain dans ma ville →')));
-  dessiner(monde);
+// ------------------------------------------------------------------ Tous les marchés (P4)
+// ~600 marchés (20 villes × 30 produits) : une liste filtrable, lisible sur un téléphone.
+// Filtres : ville, catégorie, filière, recherche, favoris (gardés dans ce navigateur).
+
+const CLE_FAVORIS = 'mdeb-marches-favoris';
+const CLE_FILTRES = 'mdeb-marches-filtres';
+const NOMS_VENDEURS = {
+  producteur: 'producteur PNJ', negociant: 'négociant PNJ', port: 'port / frontière', reseau: 'réseau électrique', joueur: 'joueur', concurrent: 'entreprise PNJ',
+};
+const PAR_PAGE = 60;
+
+function lireStockage(cle, defaut) {
+  try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; }
+}
+function ecrireStockage(cle, valeur) {
+  try { localStorage.setItem(cle, JSON.stringify(valeur)); } catch { /* navigateur privé : tant pis */ }
+}
+// Recherche sans accents ni majuscules.
+const simplifier = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+async function vueEnsemble(conteneur, monde) {
+  let d = await api.get('/api/marches');
+  const favoris = new Set(lireStockage(CLE_FAVORIS, []));
+  const f = { ville: d.villeDepart || '', categorie: '', filiere: '', texte: '', favoris: false, actifs: true, ...lireStockage(CLE_FILTRES, {}) };
+  let limite = PAR_PAGE;
+  const produitParId = Object.fromEntries(d.produits.map((p) => [p.id, p]));
+  const villeParId = Object.fromEntries(d.villes.map((v) => [v.id, v]));
+
+  const memoriser = () => { ecrireStockage(CLE_FILTRES, f); limite = PAR_PAGE; dessinerListe(); };
+  const choix = (valeur, options, libelleTous, champ) => h('select', { 'aria-label': libelleTous, onchange: (e) => { f[champ] = e.target.value; memoriser(); } },
+    h('option', { value: '' }, libelleTous), options.map((o) => h('option', { value: o.id, selected: o.id === valeur }, o.nom)));
+  const recherche = h('input', { type: 'search', placeholder: 'Rechercher un produit ou une ville…', value: f.texte, 'aria-label': 'Rechercher', oninput: (e) => { f.texte = e.target.value; memoriser(); } });
+  const caseFavoris = h('input', { type: 'checkbox', checked: f.favoris, onchange: (e) => { f.favoris = e.target.checked; memoriser(); } });
+  const caseActifs = h('input', { type: 'checkbox', checked: f.actifs, onchange: (e) => { f.actifs = e.target.checked; memoriser(); } });
+  const filtres = h('div', { class: 'filtres-marches' },
+    recherche,
+    choix(f.ville, d.villes, 'Toutes les villes', 'ville'),
+    choix(f.categorie, d.categories, 'Toutes les catégories', 'categorie'),
+    choix(f.filiere, d.filieres, 'Toutes les filières', 'filiere'),
+    h('label', { class: 'case' }, caseFavoris, ' ★ Mes favoris'),
+    h('label', { class: 'case' }, caseActifs, ' Avec un prix ou une offre'));
+  const compteur = h('p', { class: 'petit doux' });
+  const liste = h('div', { class: 'liste-marches' });
+  const plus = h('div');
+
+  function correspond(l) {
+    const p = produitParId[l.p];
+    if (f.ville && l.v !== f.ville) return false;
+    if (f.categorie && p.categorie !== f.categorie) return false;
+    if (f.filiere && !p.filieres.includes(f.filiere)) return false;
+    if (f.favoris && !favoris.has(`${l.v}|${l.p}`)) return false;
+    if (f.actifs && l.prix === null && l.offre === null) return false;
+    if (f.texte && !simplifier(`${p.nom} ${villeParId[l.v].nom}`).includes(simplifier(f.texte))) return false;
+    return true;
+  }
+
+  function ligneMarche(l) {
+    const p = produitParId[l.p];
+    const v = villeParId[l.v];
+    const cle = `${l.v}|${l.p}`;
+    const unite = `€/${p.symbole}`;
+    const prix = l.prix ?? l.offre;
+    const variation = l.prix !== null && l.releve ? (l.prix - l.releve) / l.releve : null;
+    const etoile = h('button', { type: 'button', class: `etoile${favoris.has(cle) ? ' active' : ''}`, 'aria-label': favoris.has(cle) ? 'Retirer des favoris' : 'Ajouter aux favoris', title: 'Favori',
+      onclick: (e) => {
+        e.preventDefault();
+        if (favoris.has(cle)) favoris.delete(cle); else favoris.add(cle);
+        ecrireStockage(CLE_FAVORIS, [...favoris]);
+        etoile.classList.toggle('active', favoris.has(cle));
+        if (f.favoris) dessinerListe();
+      } }, '★');
+    const explPrix = {
+      v: prix, u: unite, d: `${p.nom} à ${v.nom}`, w: 'origine-des-prix',
+      l: [
+        l.prix !== null ? { t: 'Prix du dernier échange', v: l.prix, u: unite } : { t: "Pas encore d'échange : meilleure offre de vente", v: l.offre, u: unite },
+        l.offre !== null ? { t: `Meilleure offre de vente (${NOMS_VENDEURS[l.vendeur] || 'vendeur'})`, v: l.offre, u: unite } : { t: 'Personne ne vend en ce moment.' },
+        l.demande !== null ? { t: "Meilleure offre d'achat", v: l.demande, u: unite } : { t: "Personne n'achète au carnet en ce moment." },
+        { t: 'Ouvrez le marché pour le carnet complet, le graphique et qui vend.' },
+      ],
+    };
+    const explVar = variation === null ? null : {
+      v: Math.round(variation * 1000) / 10, u: '%', d: 'Variation depuis le dernier relevé quotidien', w: 'origine-des-prix',
+      l: [{ t: 'Prix actuel', v: l.prix, u: unite }, { t: 'Prix au relevé quotidien (chronique du journal)', v: l.releve, u: unite }, { t: 'Variation', v: Math.round(variation * 1000) / 10, u: '%', o: '=' }],
+    };
+    return h('div', { class: 'ligne-marche' },
+      etoile,
+      h('a', { class: 'nom-marche', href: `#/marches/${l.v}/${l.p}` }, h('strong', {}, p.nom), h('span', { class: 'doux' }, ` · ${v.nom}`),
+        l.vendeur ? h('span', { class: `badge vendeur-${l.vendeur}` }, NOMS_VENDEURS[l.vendeur]) : h('span', { class: 'badge' }, 'aucun vendeur')),
+      h('span', { class: 'prix-marche' }, prix === null ? '—' : val(explPrix, { texte: formater(prix, unite) }),
+        explVar ? h('span', { class: variation >= 0 ? 'hausse petit' : 'baisse petit' }, ' ', val(explVar, { signe: true })) : null));
+  }
+
+  function dessinerListe() {
+    const choisies = d.lignes.filter(correspond)
+      // Favoris d'abord, puis par produit (ordre des règles : de l'amont vers l'aval), puis par ville.
+      .sort((a, b) => (favoris.has(`${b.v}|${b.p}`) - favoris.has(`${a.v}|${a.p}`)));
+    compteur.textContent = `${choisies.length} marché${choisies.length > 1 ? 's' : ''} sur ${d.lignes.length}`;
+    vider(liste, choisies.length ? choisies.slice(0, limite).map(ligneMarche) : h('p', { class: 'vide-texte' }, 'Aucun marché ne correspond à ces filtres.'));
+    vider(plus, choisies.length > limite ? h('button', { type: 'button', class: 'bouton secondaire', onclick: () => { limite += PAR_PAGE; dessinerListe(); } }, `Afficher ${Math.min(PAR_PAGE, choisies.length - limite)} de plus`) : null);
+  }
+
+  vider(conteneur,
+    h('div', { class: 'titre-page' }, h('h1', {}, 'Marchés'), h('span', { class: 'doux' }, 'Un marché par ville et par produit. Touchez un prix pour son détail, un nom pour ouvrir le marché. '),
+      h('a', { href: '#/filieres' }, 'Les filières →')),
+    h('section', { class: 'bloc' }, filtres, compteur, liste, plus));
+  dessinerListe();
   const recharger = limiter(async () => {
-    try { dessiner(await api.get('/api/monde')); } catch { /* rien */ }
-  }, 2000);
+    try { d = await api.get('/api/marches'); dessinerListe(); } catch { /* rien */ }
+  }, 5000);
   return surMessage((m) => { if (m.type === 'pas') recharger(); });
 }
