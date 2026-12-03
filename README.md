@@ -5,7 +5,9 @@ Le monde (12 villes françaises, 8 produits, 3 filières) tourne en continu, mê
 Les prix ne sont pas fixés par le jeu : ils naissent des ordres d'achat et de vente passés dans les carnets d'ordres, par les joueurs et par les producteurs/habitants simulés.
 **Chaque chiffre s'explique** : survolez-le (PC) ou touchez-le (mobile) pour voir d'où il vient.
 
-Jalon actuel : **P1 — Le monde et ses marchés** (pas encore d'entreprises ni de transport pour les joueurs).
+Jalon actuel : **P2 — Entreprendre et transporter**. Chaque joueur reçoit le même capital, fonde jusqu'à trois entreprises, loue ou achète des locaux et des terrains, construit des sites (boulangerie, moulin, scierie, entrepôt…), embauche, produit, achète des camions, livre pour la bourse de fret, automatise ses achats et ventes, et lit son compte de résultat.
+
+Une partie créée en P1 est **migrée automatiquement** au premier démarrage : le monde est conservé, les stocks « en compte » (sans lieu physique) disparaissent et chaque joueur reçoit le nouveau capital de départ.
 
 ---
 
@@ -57,6 +59,11 @@ Toutes les règles sont dans des fichiers texte du dossier `regles/` :
 
 Les pages du wiki sur les villes, produits et recettes sont **générées à partir de ces fichiers**, donc toujours à jour. Après une modification, relancez `start.bat` (et idéalement `npm test`, voir plus bas).
 
+## Administration
+
+Le premier compte créé est administrateur. Le capital de départ des joueurs se règle sans redémarrer :
+`GET /api/admin/conditions` pour le lire, `POST /api/admin/conditions` avec `{"capitalDepart": 150000}` (en euros) pour le changer. Une hausse complète la fortune des joueurs qui ont reçu moins, pour que tout le monde ait exactement les mêmes conditions de départ.
+
 ## Pour les développeurs
 
 Avec le Node portable installé par `start.bat` (ou un Node ≥ 22.13 déjà présent) :
@@ -65,6 +72,7 @@ Avec le Node portable installé par `start.bat` (ou un Node ≥ 22.13 déjà pr�
 |---|---|
 | `npm test` | tous les tests automatiques (environ 5 s, aucun serveur laissé en marche) |
 | `npm run simuler` | simule 30 jours sans joueur en quelques secondes et écrit `docs/RAPPORT-SIMULATION.md` |
+| `npm run simuler-p2` | simule 30 jours avec six joueurs-robots (boulanger, transporteur, spéculateur, passif, maladroit, accapareur) et écrit `docs/RAPPORT-SIMULATION-P2.md` (environ 10 s) |
 | `npm start` | démarre le serveur (ce que fait `start.bat`) |
 
 Les tests ne font jamais tourner le monde en temps réel : l'horloge est injectable et les jours sont simulés en accéléré.
@@ -75,5 +83,6 @@ Variables d'environnement utiles : `MDEB_PORT` (port, 3000 par défaut), `MDEB_H
 
 - `docs/ARCHITECTURE.md` — choix techniques et organisation du code.
 - `docs/DECISIONS.md` — décisions de conception prises pour ce jalon.
-- `docs/RAPPORT-SIMULATION.md` — rapport de la simulation accélérée de 30 jours.
+- `docs/RAPPORT-SIMULATION.md` — rapport de la simulation accélérée de 30 jours (monde sans joueur).
+- `docs/RAPPORT-SIMULATION-P2.md` — rapport de la simulation avec joueurs-robots.
 - `docs/wiki/` — pages du wiki du jeu (aussi lisibles dans le jeu, onglet **Wiki**).

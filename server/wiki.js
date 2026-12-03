@@ -228,7 +228,7 @@ function pageParametres(r) {
     `- Salaire d'un employé ou d'un manutentionnaire : ${eur(P.entreprises.salaireJourEmploye)} par jour (charges comprises)`,
     `- Main-d'œuvre disponible : ${nb(P.entreprises.partPopulationEmployable * 100, 1)} % des habitants de chaque ville`,
     `- Manutention (charger, décharger, transférer) : ${eur(P.entreprises.manutentionParTonne)} par tonne`,
-    `- Anti-accaparement : une entreprise achète au plus ${nb(P.entreprises.antiAccaparementPartDemande * 100)} % de la demande quotidienne d'un produit dans une ville (au moins ${P.entreprises.antiAccaparementPlancher} unités) par jour`, '',
+    `- Anti-accaparement : un joueur (toutes ses entreprises ensemble) achète au plus ${nb(P.entreprises.antiAccaparementPartDemande * 100)} % de la demande quotidienne d'un produit dans une ville (au moins ${P.entreprises.antiAccaparementPlancher} unités) par jour`, '',
     '## Le transport', '',
     `- Pause de ${nb(P.transport.pauseH * 60)} min toutes les ${nb(P.transport.conduiteAvantPauseH, 1)} h de conduite`,
     `- Au plus ${P.transport.conduiteMaxJourH} h de conduite par jour, puis ${P.transport.reposH} h de repos`,

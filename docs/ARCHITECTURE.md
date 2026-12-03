@@ -22,7 +22,7 @@
 
 ```
 start.bat / tunnel.bat / restore.bat   lanceurs (appellent les scripts PowerShell)
-scripts/        start.ps1, tunnel.ps1, restore.ps1, commun.ps1, simuler.js
+scripts/        start.ps1, tunnel.ps1, restore.ps1, commun.ps1, simuler.js, simuler-p2.js
 regles/         toutes les règles du jeu (JSON)
 server/         le serveur
   moteur/       le cœur de la simulation, sans aucune entrée/sortie
@@ -53,7 +53,16 @@ Le moteur est **pur** : il ne lit ni l'heure, ni le disque, ni le réseau. Il re
 | `producteurs.js` | producteurs PNJ : coût, prix demandé selon le stock, production, achats d'intrants, dividendes |
 | `population.js` | habitants : besoins selon l'heure et le jour, pouvoir d'achat, ordres d'achat par tranches |
 | `argent.js` | grand livre des sources et puits |
-| `simulation.js` | création du monde, enchaînement des pas, joueurs |
+| `simulation.js` | création du monde, enchaînement des pas, joueurs, migration d'une partie P1 (version 1 → 2) |
+| `entreprises.js` | entreprises de joueurs : capital, apports, dividendes, découvert, intérêts, cessation |
+| `lieux.js` | stock physique d'un site ou d'un véhicule (quantités, valeurs, réservations, capacité t/m³) |
+| `immobilier.js` | emplacements, achat/location, construction en temps réel |
+| `production.js` | production des sites (recettes, employés, salaires, énergie) |
+| `transport.js` | véhicules, trajets pas à pas, pauses et repos, carburant, usure, révisions, navettes |
+| `fret.js` | bourse de fret : offres PNJ et joueurs, acceptation, livraison, retards |
+| `automatisation.js` | règles permanentes d'achat/vente, ventes forcées en cessation |
+| `compta.js` | écritures comptables, postes, analytique (site, véhicule, produit), bilan |
+| `actions.js` | toutes les actions d'un joueur (point d'entrée unique, vérifie la propriété) |
 
 ## Le serveur (`server/`)
 
@@ -64,6 +73,13 @@ Le moteur est **pur** : il ne lit ni l'heure, ni le disque, ni le réseau. Il re
 - `comptes.js`, `securite.js` : comptes, sessions, limites.
 - `wiki.js`, `markdown.js` : wiki (pages écrites + pages générées depuis `regles/`), recherche.
 - `sauvegardes.js` : sauvegarde quotidienne et au démarrage, rotation.
+- `actions-api.js` : schéma de chaque action (types, bornes) — toute requête `POST /api/action` est validée ici avant d'atteindre le moteur.
+- `vues-entreprises.js` : écrans Entreprises, Logistique, Finances et carte, sous forme de valeurs expliquées.
+- `robots.js` : joueurs-robots pour les simulations ; ils passent par la même validation que le navigateur.
+
+### P2 : un seul point d'entrée pour agir
+
+Le navigateur envoie `POST /api/action` avec `{ action, ...paramètres }`. Le serveur valide le corps (schéma), applique la limite d'actions par minute, puis le moteur vérifie que l'entreprise, le site ou le véhicule visé **appartient au joueur** connecté. Aucune nouvelle dépendance : toujours Node, `node:sqlite` et `ws`.
 
 ### Format standard d'une valeur expliquée
 

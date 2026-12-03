@@ -27,7 +27,7 @@ Entre deux sites de la **même ville**. Entre deux villes, utilisez une **navett
 
 ## La règle anti-accaparement
 
-Une entreprise ne peut pas acheter, sur un marché, plus de **30 % de la demande quotidienne** de la ville pour ce produit (au moins 100 unités) par jour. Un joueur très riche ne peut donc pas vider durablement un marché pour faire monter les prix.
+Un joueur ne peut pas acheter, sur un marché, plus de **30 % de la demande quotidienne** de la ville pour ce produit (au moins 100 unités) par jour, **toutes ses entreprises ensemble**. Fonder plusieurs entreprises ne permet donc pas de contourner la limite, et un joueur très riche ne peut pas vider durablement un marché pour faire monter les prix.
 
 ## Les notifications
 
