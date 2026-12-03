@@ -160,7 +160,7 @@ class Indicateurs {
       prixVente: explique(euros(a.prixVente), u, [
         ligne('Coût de revient', euros(c.total), u),
         ligne(`Marge visée`, pct(P.margeCible), '%', '×'),
-        ligne(`Correction selon le stock (stock = ${pct(a.ratioStock || 1)} % de la cible)`, arrondi(a.facteurStock || 1, 3), '', '×'),
+        ligne(`Correction selon le stock (stock moyen des ${P.lissagePrixHeures || 0} dernières heures = ${pct(a.ratioStock || 1)} % de la cible)`, arrondi(a.facteurStock || 1, 3), '', '×'),
         ligne(`Borné entre ${P.plancherPrix} et ${P.plafondPrix} fois le coût de revient`),
         ligne('Prix demandé', euros(a.prixVente), u, '='),
       ], 'origine-des-prix', `Prix demandé — ${def.nom}`),

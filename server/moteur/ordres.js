@@ -72,7 +72,9 @@ function regler(ctx, achat, vente, q, prix) {
   // Argent : l'acheteur paie, le vendeur encaisse, les taxes sont détruites.
   argent.transferer(etat, acheteur, vendeur, montant, acheteur.type === 'population' ? 'achats_habitants' : null);
   argent.detruire(etat, 'taxe_transactions', acheteur, taxeA);
-  argent.detruire(etat, 'taxe_transactions', vendeur, taxeV);
+  // La taxe du vendeur est prise sur ce qu'il vient d'encaisser : toujours possible, même pour
+  // une entreprise au-delà de son découvert (ventes forcées d'une entreprise en cessation).
+  argent.detruire(etat, 'taxe_transactions', vendeur, taxeV, true);
 
   // Coût moyen pondéré des intrants d'un producteur PNJ (sert à calculer son coût de revient).
   if (acheteur.type === 'pnj') {
@@ -127,21 +129,28 @@ function reglerAcheteurEntreprise(ctx, ent, achat, q, montant, taxeA) {
 }
 
 /*
- * Anti-accaparement : quantité qu'une entreprise peut encore acheter aujourd'hui sur ce marché.
+ * Anti-accaparement : quantité qu'un JOUEUR peut encore acheter aujourd'hui sur ce marché,
+ * toutes ses entreprises confondues (sinon il suffirait de fonder trois entreprises pour
+ * tripler le plafond).
  * = part × consommation journalière de la ville (habitants + producteurs PNJ), avec un plancher,
- *   moins ce qu'elle a déjà acheté aujourd'hui et ce que ses ordres d'achat ouverts réservent.
+ *   moins ce que ses entreprises ont déjà acheté aujourd'hui et ce que leurs ordres d'achat ouverts réservent.
  */
 function quotaAchat(etat, regles, ent, ville, produit) {
   const E = regles.parametres.entreprises;
   const quota = Math.max(E.antiAccaparementPlancher, Math.floor(E.antiAccaparementPartDemande * (regles.demandeJour[ville][produit] || 0)));
   const cle = cleMarche(ville, produit);
   let ouvert = 0;
-  for (const [id, c] of Object.entries(ent.ordres)) {
-    if (c !== cle) continue;
-    const o = etat.marches[cle].achats.find((x) => x.id === Number(id));
-    if (o) ouvert += o.qte;
+  let deja = 0;
+  const soeurs = (etat.idsEntreprises || [ent.id]).map((id) => etat.agents[id]).filter((a) => a && a.compteId === ent.compteId);
+  for (const a of soeurs) {
+    deja += a.achatsJour[cle] || 0;
+    for (const [id, c] of Object.entries(a.ordres)) {
+      if (c !== cle) continue;
+      const o = etat.marches[cle].achats.find((x) => x.id === Number(id));
+      if (o) ouvert += o.qte;
+    }
   }
-  return { quota, deja: ent.achatsJour[cle] || 0, ouvert, reste: Math.max(0, quota - (ent.achatsJour[cle] || 0) - ouvert) };
+  return { quota, deja, ouvert, reste: Math.max(0, quota - deja - ouvert) };
 }
 
 // Vérifie qu'un lieu peut servir pour un ordre d'une entreprise sur ce marché.

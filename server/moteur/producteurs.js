@@ -115,7 +115,12 @@ function agirProducteur(ctx, agent, def) {
   // --- 3. Prix demandé ---------------------------------------------------------
   // coût + marge, corrigé selon le stock : stock vide → +sensibilité, stock double de la cible → −sensibilité.
   const stockSortie = ordres.stock(agent, ville, agent.produit);
-  const ratio = borner(stockSortie / Math.max(def.cibleStock, 1e-9), 0, 2);
+  // Le prix suit le stock LISSÉ sur quelques dizaines d'heures (paramètre lissagePrixHeures) :
+  // un commerçant ne change pas ses étiquettes toutes les cinq minutes, et un stock qui gonfle en
+  // semaine avant l'affluence du week-end ne justifie pas des soldes.
+  const ratioInstant = borner(stockSortie / Math.max(def.cibleStock, 1e-9), 0, 2);
+  const lissage = P.lissagePrixHeures ? 1 - Math.exp(-dtH / P.lissagePrixHeures) : 1;
+  const ratio = agent.ratioStock === undefined ? ratioInstant : agent.ratioStock + lissage * (ratioInstant - agent.ratioStock);
   agent.ratioStock = ratio;
   agent.facteurStock = 1 + P.sensibilitePrixStock * (1 - ratio);
   const prix = borner(cout.total * (1 + P.margeCible) * agent.facteurStock, cout.total * P.plancherPrix, cout.total * P.plafondPrix);
