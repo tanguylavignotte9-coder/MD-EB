@@ -93,7 +93,7 @@ class VuesPnj {
     const resultat = agents.reduce((s, a) => s + (a.argent || 0), 0);
     return {
       id: soc.id, nom: soc.nom, dirigeant: soc.dirigeant, annee: soc.annee, histoire: soc.histoire,
-      ville: soc.ville, nomVille: R.villeParId[soc.ville].nom, statut: soc.statut, metier: soc.metier, transport: soc.transport,
+      ville: soc.ville, nomVille: R.villeParId[soc.ville].nom, statut: soc.statut, metier: soc.metier,
       anciennete: Math.max(0, Math.floor((t - soc.creeT) / J)),
       temperament: tp ? {
         id: tp.id, nom: tp.nom, description: tp.description,

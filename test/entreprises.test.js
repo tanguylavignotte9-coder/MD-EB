@@ -304,8 +304,9 @@ test("une entreprise de joueur peut faire transporter sa marchandise par une aut
 
 test("cessation d'activité : sous le découvert, les sites s'arrêtent ; un apport relance l'entreprise", () => {
   const sim = nouveauMonde();
-  const ent = fonder(sim, 1, 6200000);
-  const b = site(sim, 1, ent, 'paris', 'boulangerie'); // 60 000 € de travaux + loyer
+  // Capital juste suffisant pour les travaux : la cessation arrive en 8 jours environ (test plus court).
+  const ent = fonder(sim, 1, 4550000);
+  const b = site(sim, 1, ent, 'paris', 'boulangerie'); // travaux + loyer
   avancer(sim, 10 * 60000);
   sim.action(1, 'employes', { site: b.id, nombre: 12 }, sim.etat.dernierPas);
   for (let i = 0; i < 4; i++) sim.action(1, 'acquerirVehicule', { entreprise: ent.id, type: 'semi-remorque', mode: 'location', ville: 'paris' }, sim.etat.dernierPas);
