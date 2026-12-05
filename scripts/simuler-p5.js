@@ -356,7 +356,7 @@ verif("Taille de l'état < 3 Mo, et croissance < 10 % sur les 30 derniers jours"
 
 // ------------------------------------------------------------------ Rapport
 const md = [];
-md.push(`# Rapport de simulation P4 — ${jours} jours, monde physique complet, 20 joueurs-robots`, '');
+md.push(`# Rapport de simulation P5 — ${jours} jours, monde physique complet, 20 joueurs-robots`, '');
 md.push(`Généré par \`npm run simuler-p5\` le ${new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}. Aucun serveur lancé : tout est calculé d'un coup.`, '');
 md.push(`- Période : ${jours} jours à partir du lundi 2 février 2026, 0 h (heure de Paris) — **${temps.pas.toLocaleString('fr-FR')} pas** de 5 minutes, calculés en **${(dureeMs / 1000).toFixed(0)} s**.`);
 md.push(`- Monde : ${regles.villes.length} villes, ${regles.ressources.length} produits, ${Object.keys(sim.etat.marches).length} marchés ; ${regles.etablissements.length} établissements PNJ, ${regles.distributeurs.length} négociants, ${regles.douanes.length} ports et postes frontière, ${regles.transporteurs.length} transporteurs PNJ, un réseau électrique.`);
