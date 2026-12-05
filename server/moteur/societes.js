@@ -387,15 +387,22 @@ function fermerSite(ctx, a, def, motif) {
   noter(ctx, soc, `${def.nom} (${regles.villeParId[a.ville].nom}) ferme : ${motif}.`, { titre: `${soc.nom} ferme ${def.nom}`, texte: `Motif : ${motif}. Le site sera proposé d'occasion.`, ville: a.ville });
 }
 
+// Tout ce qui reste en stock (dans n'importe quelle ville) est perdu : ferraille, péremption. La matière reste comptée.
+function perdreStocks(etat, a) {
+  for (const stocks of Object.values(a.stocks || {})) {
+    for (const [p, q] of Object.entries(stocks)) {
+      if (q > 0) { matiere.perdre(etat, p, q); stocks[p] = 0; }
+    }
+  }
+}
+
 // Fin de liquidation : caisse rendue aux habitants, site mis en vente d'occasion.
 function abandonnerSite(ctx, a, def) {
   const { etat, regles, t } = ctx;
   const pop = etat.agents[`pop:${a.ville}`];
   ordres.annulerTousLesOrdres(etat, a);
   // Intrants restants : perdus (ferraille, péremption), comptés comme pertes de matière.
-  for (const [p, q] of Object.entries(a.stocks[a.ville] || {})) {
-    if (q > 0) { matiere.perdre(etat, p, q); a.stocks[a.ville][p] = 0; }
-  }
+  perdreStocks(etat, a);
   const caisse = Math.max(0, a.argent - a.argentEngage);
   if (caisse > 0) argent.transferer(etat, a, pop, caisse, 'liquidations_pnj');
   a.statut = 'abandonne';
@@ -411,6 +418,8 @@ function demolirSite(ctx, a, def) {
   const { etat, regles } = ctx;
   const soc = etat.societes.liste[a.societe];
   cessions.retirerOffreSitePnj(etat, a.id);
+  ordres.annulerTousLesOrdres(etat, a);
+  perdreStocks(etat, a); // (une livraison tardive a pu arriver depuis l'abandon)
   zoneLiberer(etat, a.ville, regles.siteParId[def.siteType].emplacement);
   const pop = etat.agents[`pop:${a.ville}`];
   if (a.argent > 0) argent.transferer(etat, a, pop, a.argent, 'liquidations_pnj');
