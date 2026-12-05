@@ -49,7 +49,7 @@ Visible seulement par les administrateurs, et **chaque action est vérifiée par
 
 | Section | Ce qu'on y fait |
 |---|---|
-| **Santé du monde** | Masse monétaire et **écart comptable** (doit rester à **0 €** : sinon, c'est un bug, prévenez le développeur), temps d'un pas (normalement 1 à 3 ms), taille de l'état et de la base, connectés, nombre de joueurs, d'entreprises et de concurrents PNJ, sources et puits d'argent d'hier et d'aujourd'hui. |
+| **Santé du monde** | Masse monétaire et **écart comptable** (doit rester à **0 €** : sinon, c'est un bug, prévenez le développeur), temps d'un pas (normalement 2 à 6 ms ; un peu plus à chaque heure pile, quand négociants et transporteurs PNJ agissent), taille de l'état et de la base, connectés, nombre de joueurs, d'entreprises et de concurrents PNJ, sources et puits d'argent d'hier et d'aujourd'hui. Depuis P4, le volet **Monde physique** donne le prix de l'électricité, la production et les pertes du réseau d'hier, les convois PNJ en route, les lots des négociants en attente sur la bourse de fret et, si la partie a été migrée, le **rapport de migration**. |
 | **Événements** | Déclencher un événement tout de suite, le **programmer** dans N heures (avec ou sans rumeur dans le journal — vos rumeurs disent toujours vrai), choisir la ville et la durée, **annuler** un événement en cours. Pendant les 14 premiers jours d'un monde neuf, il n'y a pas d'événement aléatoire, mais vous pouvez en déclencher. |
 | **Réglages en direct** | Taxe, revenus des habitants, marge des PNJ, fréquence des événements, concurrents... Chaque valeur a des **bornes** (refus au-delà), le changement s'applique au **prochain pas** sans redémarrer, il est noté dans l'**historique** (qui, quand, avant, après, motif), et le bouton **Défaut** le défait. |
 | **Comptes** | Générer un **nouveau mot de passe** (à transmettre en privé ; les sessions du joueur sont fermées), **suspendre** / réactiver (le joueur ne peut plus se connecter ; ses entreprises continuent), **nommer** ou retirer un administrateur. Vous ne pouvez ni vous suspendre ni vous retirer vos propres droits. |
@@ -66,6 +66,7 @@ La restauration depuis `restore.bat` (serveur arrêté) marche toujours, comme a
 - **Base > 200 Mo** : anormal (le compactage devrait l'en empêcher).
 - **`PLANTAGE` dans `logs\serveur.log`** : notez la date et l'erreur.
 - Un joueur se plaint de messages désagréables : suspendez le compte, puis discutez-en.
+- **Une ville manque d'un produit essentiel** (prix très haut, plaintes) : regardez le marché dans *Marchés* (qui le vend : producteur, négociant, port ?) et les événements en cours (grève des dockers, arrêt de centrale...). Le réglage `fret` et les marges des négociants se règlent en direct.
 
 ## 5. Avant d'ouvrir le jeu aux joueurs
 

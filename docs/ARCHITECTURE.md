@@ -55,7 +55,7 @@ Le moteur est **pur** : il ne lit ni l'heure, ni le disque, ni le réseau. Il re
 | `producteurs.js` | producteurs PNJ : coût, prix demandé selon le stock, production, achats d'intrants, dividendes |
 | `population.js` | habitants : besoins selon l'heure et le jour, pouvoir d'achat, ordres d'achat par tranches |
 | `argent.js` | grand livre des sources et puits |
-| `simulation.js` | création du monde, enchaînement des pas, joueurs, migration d'une partie P1 (version 1 → 2) |
+| `simulation.js` | création du monde, enchaînement des pas, joueurs, migrations des parties (versions 1 → 4) |
 | `entreprises.js` | entreprises de joueurs : capital, apports, dividendes, découvert, intérêts, cessation |
 | `lieux.js` | stock physique d'un site ou d'un véhicule (quantités, valeurs, réservations, capacité t/m³) |
 | `immobilier.js` | emplacements, achat/location, construction en temps réel |
@@ -72,8 +72,18 @@ Le moteur est **pur** : il ne lit ni l'heure, ni le disque, ni le réseau. Il re
 | `liquidation.js` | P3 : faillite et fermeture (stocks vendus, biens revendus, dettes remboursées puis effacées) |
 | `cessions.js` | P3 : marché de l'occasion (revente à un PNJ ou à un joueur) |
 | `valorisation.js` | P3 : valeur prudente des stocks pour le patrimoine et le classement |
+| `distribution.js` | P4 : négociants PNJ (achat dans une autre ville, lots sur la bourse de fret, revente) |
+| `douanes.js` | P4 : ports et postes frontière, seul passage avec l'étranger (importations, exportations) |
+| `convois.js` | P4 : transporteurs PNJ (convois qui paient carburant, chauffeurs, location, durée réelle) |
+| `reseau.js` | P4 : réseau électrique (ordre d'appel des centrales, capacité par ville, pertes, prix horaire) |
+| `matiere.js` | P4 : bilan matière (stock initial + production + importations − consommation − exportations − pertes = stock final) |
+
+**P4 — le monde dérivé des règles.** `server/derivation.js` calcule une fois, au chargement de `regles/`, tout le monde PNJ : établissements de chaque ville (socle), leur production (demande nationale répartie, des produits finis vers l'amont), négociants des villes déficitaires et leurs sources, douanes, transporteurs, prix de départ. Ajouter une ville ou un produit = modifier les JSON. Les agents « horaires » (négociants, douanes, transporteurs) n'agissent qu'à l'heure pile : c'est ce qui garde un pas sous 5 ms malgré ~600 agents.
 
 ## Le serveur (`server/`)
+
+P4 : `indicateurs.js` fournit aussi `/api/marches` (les ~600 marchés en liste compacte, filtrée sur le téléphone) et `/api/filieres` (chaînes de produits et sites débutants, générés depuis les règles). Aucune nouvelle dépendance.
+
 
 - `application.js` assemble tout : charge la partie (ou la crée), rattrape le temps perdu, puis **programme un seul minuteur jusqu'au prochain pas** (pas de boucle active). Après chaque pas : écriture en base dans une transaction, diffusion d'un court message aux navigateurs connectés.
 - `stockage.js` : SQLite. L'état de la simulation est un document JSON ; l'historique (bougies horaires, échanges des joueurs, flux journaliers) est dans des tables.

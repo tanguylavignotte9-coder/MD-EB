@@ -1,15 +1,17 @@
 # MD$EB
 
 Jeu de gestion économique **multijoueur, persistant et en temps réel**, à jouer entre amis sur PC ou smartphone.
-Le monde (12 villes françaises, 8 produits, 3 filières) tourne en continu, même quand personne n'est connecté.
+Le monde (20 villes françaises, 30 produits, 12 filières) tourne en continu, même quand personne n'est connecté.
 Les prix ne sont pas fixés par le jeu : ils naissent des ordres d'achat et de vente passés dans les carnets d'ordres, par les joueurs et par les producteurs/habitants simulés.
 **Chaque chiffre s'explique** : survolez-le (PC) ou touchez-le (mobile) pour voir d'où il vient.
 
-Jalon actuel : **P3 — Le monde vivant et l'admin**. Le monde vit seul : saisons, événements annoncés par des rumeurs, concurrents PNJ, journal économique. Les entreprises peuvent faire faillite et être liquidées, les biens se revendent d'occasion, et les joueurs se comparent (classements prudents, profils, palmarès) et discutent (messagerie). L'administrateur a son écran, et le serveur tient des mois sans surveillance (historique compacté, journal borné, relance automatique).
+Jalon actuel : **P4 — Un monde entièrement physique et plus grand**. Tout est physique, pour les joueurs comme pour les PNJ : les producteurs PNJ sont de vrais établissements, leurs marchandises voyagent (par vous via la bourse de fret, sinon en convoi PNJ), l'étranger ne passe que par les ports et les frontières, l'électricité vient de centrales via un réseau, et un site se construit avec des matériaux livrés sur le chantier. L'écran *Marchés* liste les ~600 marchés (filtres, recherche, favoris), l'écran *Filières* montre chaque chaîne et son site débutant.
+
+Depuis P3 : Le monde vit seul : saisons, événements annoncés par des rumeurs, concurrents PNJ, journal économique. Les entreprises peuvent faire faillite et être liquidées, les biens se revendent d'occasion, et les joueurs se comparent (classements prudents, profils, palmarès) et discutent (messagerie). L'administrateur a son écran, et le serveur tient des mois sans surveillance (historique compacté, journal borné, relance automatique).
 
 Depuis P2, chaque joueur reçoit le même capital, fonde jusqu'à trois entreprises, loue ou achète des locaux et des terrains, construit des sites (boulangerie, moulin, scierie, entrepôt…), embauche, produit, achète des camions, livre pour la bourse de fret, automatise ses achats et ventes, et lit son compte de résultat.
 
-Une partie créée en P1 est **migrée automatiquement** au premier démarrage : le monde est conservé, les stocks « en compte » (sans lieu physique) disparaissent et chaque joueur reçoit le nouveau capital de départ.
+Une partie créée avec une version précédente est **migrée automatiquement** au premier démarrage. Pour une partie P3 : les comptes, entreprises, sites, véhicules, stocks et l'argent des joueurs sont gardés ; le monde PNJ est reconstruit sans créer d'argent (détails dans `docs/DECISIONS.md`, rapport dans *Admin → Santé*). Une remise à zéro depuis l'écran d'administration donne un monde P4 neuf, mieux équilibré.
 
 ---
 
@@ -71,10 +73,11 @@ Avec le Node portable installé par `start.bat` (ou un Node ≥ 22.13 déjà pr�
 
 | Commande | Effet |
 |---|---|
-| `npm test` | tous les tests automatiques (environ 30 s, aucun serveur laissé en marche) |
+| `npm test` | tous les tests automatiques (quelques minutes, aucun serveur laissé en marche) |
 | `npm run simuler` | simule 30 jours sans joueur en quelques secondes et écrit `docs/RAPPORT-SIMULATION.md` |
 | `npm run simuler-p2` | simule 30 jours avec six joueurs-robots (boulanger, transporteur, spéculateur, passif, maladroit, accapareur) et écrit `docs/RAPPORT-SIMULATION-P2.md` (environ 10 s) |
 | `npm run simuler-p3` | simule 90 jours avec vingt joueurs-robots (tous les métiers, événements, concurrents, faillite) et écrit `docs/RAPPORT-SIMULATION-P3.md` (environ 45 s) |
+| `npm run simuler-p4` | simule 90 jours du monde physique complet (20 villes, 30 produits) avec vingt joueurs-robots (un producteur débutant par filière, transporteurs, spéculateurs...) et écrit `docs/RAPPORT-SIMULATION-P4.md` (environ 2 min) |
 | `npm start` | démarre le serveur (ce que fait `start.bat`) |
 
 Les tests ne font jamais tourner le monde en temps réel : l'horloge est injectable et les jours sont simulés en accéléré.

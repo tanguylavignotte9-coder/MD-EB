@@ -19,8 +19,10 @@ L'interface est un **outil de travail diégétique** : « l'app » de l'entrepre
 
 ## 3. Le monde
 
-- La carte est **la France réelle** : de vraies villes (une douzaine au départ, extensible), avec des distances et durées de trajet réalistes. La route d'abord ; le rail, le fleuve et la mer plus tard.
-- Les ressources naturelles suivent la géographie, de façon plausible et simplifiée (céréales en Beauce, bois dans les Landes et les Vosges, pétrole importé par les ports…).
+- La carte est **la France réelle** : **20 vraies villes** (depuis P4, extensible), avec des distances routières réelles et des durées de trajet réalistes. Chaque ville a un **rôle** (grand marché de consommation, port pétrolier, poste frontière, bassin laitier, vignoble, sidérurgie...). La route d'abord ; le rail, le fleuve et la mer plus tard.
+- Les ressources naturelles suivent la géographie, de façon plausible et simplifiée (céréales en Beauce, bois dans les Landes et les Vosges, lait en Bretagne et en Normandie, vigne en Bourgogne et dans le Bordelais, fer en Lorraine, soleil dans le Sud, barrages dans les Alpes…). Une ville ne produit que ce que sa géographie permet : le reste **voyage** depuis une autre ville.
+- **L'étranger** n'est accessible que par **les ports** (Le Havre, Nantes, Bordeaux, Marseille, Dunkerque, Brest) et **les postes frontière** (Lille, Strasbourg, Metz, Nice) : pétrole, charbon, uranium et minerai y arrivent, les surplus en partent.
+- **Tout est physique, pour les joueurs comme pour les PNJ** : les producteurs PNJ sont de vrais établissements (stocks, salariés, électricité) ; leurs marchandises voyagent en camion (par un joueur via la bourse de fret, sinon par un convoi PNJ qui paie son carburant et met le temps réel) ; l'électricité passe par un réseau ; un bâtiment se construit avec des matériaux livrés sur le chantier ; les habitants n'achètent que dans leur ville. Ce qui reste abstrait est listé dans `docs/DECISIONS.md` (jalon P4).
 - Chaque ville a : une **population** (qui crée la demande), un **marché local**, des **terrains/bâtiments** disponibles, des **ressources naturelles** propres (céréales, bois, minerai, pétrole…).
 - **Temps réel strict : 1 minute réelle = 1 minute de jeu**, fuseau Europe/Paris. Un camion Paris→Lyon met environ 5 h réelles.
 - Si le serveur est éteint (PC redémarré, coupure), au redémarrage le monde **rattrape** le temps écoulé en calcul accéléré, pour que l'heure du jeu reste celle de Paris. Jour/nuit, jours de la semaine et saisons influencent la demande, la production et les horaires (ex. moins d'achats la nuit).
@@ -29,13 +31,17 @@ L'interface est un **outil de travail diégétique** : « l'app » de l'entrepre
 
 ### 4.1 Les flux
 Matières premières → transformation → produits finis → consommation par la population.
-On commence avec **2 ou 3 chaînes courtes qui se croisent**, par exemple :
-- Céréales → farine → pain
-- Bois → planches → meubles
-- Pétrole → carburant *(consommé par tous les transports : c'est la chaîne qui relie toutes les autres)*
+Depuis P4 : **une trentaine de produits en 12 filières qui se croisent** (liste complète dans le wiki, page « Les filières », et à l'écran *Filières*) :
+- Céréales → farine → pain ; Bois → planches → meubles ; Bois → pâte à papier → **emballages**
+- Pétrole (importé) → carburant *(consommé par tous les transports : la chaîne qui relie toutes les autres)* → plastique
+- Lait → fromage ; Bétail → viande ; Betterave → sucre ; Raisin + bouteilles → vin ; Sable + calcaire → bouteilles
+- Minerai + charbon → **acier** → électroménager (avec plastique et emballages) ; Calcaire + charbon → ciment → béton
+- Uranium, charbon, eau, soleil → **électricité**, distribuée par un réseau (capacité, pertes, prix qui varie dans la journée)
+
+Les intermédiaires (emballages, acier, plastique, électricité, carburant) sont **partagés** : les joueurs d'une filière sont clients d'une autre. Les matériaux de construction (béton, acier, planches) relient toutes les filières au BTP. Chaque filière a un **site débutant** à moins de 100 000 € matériaux compris ; l'industrie lourde (raffinerie, aciérie, cimenterie, centrales) demande d'avoir déjà réussi.
 
 ### 4.2 Les marchés
-- Un marché **par ville et par produit**, avec un **carnet d'ordres** (offres d'achat / de vente). Joueurs et PNJ y passent des ordres.
+- Un marché **par ville et par produit** (environ 600), avec un **carnet d'ordres** (offres d'achat / de vente). Joueurs et PNJ y passent des ordres. Les habitants n'achètent que sur le marché de leur ville ; des **négociants PNJ** comblent les manques en achetant ailleurs et en faisant transporter.
 - **Le jeu ne fixe pas les prix** : ils émergent des ordres. La population achète selon ses besoins et son pouvoir d'achat ; les producteurs PNJ vendent selon leurs coûts.
 - Les écarts de prix entre villes créent des **opportunités de transport et d'arbitrage**.
 - **Spéculer** = acheter, stocker (avec un coût de stockage, voire une péremption), revendre plus tard ou ailleurs.
@@ -96,15 +102,16 @@ Graphismes 3D, conduite de véhicules, combat, argent réel, application mobile 
 
 ## 11. Feuille de route
 
-Trois prompts, trois jalons. Chacun livre un jeu jouable.
+Un prompt par jalon. Chacun livre un jeu jouable.
 
 | Jalon | Contenu | Ce qu'on peut faire à la fin |
 |---|---|---|
 | **P1 · Le monde et ses marchés** | start.bat, tunnel.bat, serveur, comptes, app responsive, horloge Paris + rattrapage, moteur de simulation, explicabilité (infobulles), wiki (y compris pages générées), carte de France, 3 chaînes de production, marchés à carnet d'ordres, population PNJ, producteurs PNJ de base | Se connecter depuis son téléphone, voir les prix vivre dans chaque ville, comprendre chacun par l'infobulle, acheter et vendre sur les marchés |
 | **P2 · Entreprendre et transporter** | Entreprises, sites (achat/location), production, employés, stocks et entrepôts, comptabilité complète, véhicules, trajets en temps réel, coûts de transport, trajets récurrents et ordres permanents | Monter une boulangerie ou une société de transport, faire de l'arbitrage entre villes, lire son compte de résultat |
 | **P3 · Le monde vivant et l'admin** | Entreprises PNJ concurrentes, événements, fil d'actus, classement, messagerie, panneau admin (paramètres, événements, sauvegardes, reset manuel), équilibrage, finitions | Ouvrir le jeu aux ~20 joueurs et le laisser vivre |
+| **P4 · Un monde entièrement physique et plus grand** ✅ | 20 villes, ~30 produits en 12 filières, établissements PNJ réels, négociants et convois PNJ, ports et frontières, réseau électrique, chantiers à matériaux, citerne alimentaire et benne, écran Marchés filtrable, page Filières, nouveaux événements | Choisir sa filière et sa ville, vivre du fret des PNJ, construire avec des matériaux livrés, voir chaque marchandise venir de quelque part |
 
-Au-delà (sans date) : rail/fleuve/mer, nouvelles chaînes, contrats entre joueurs, crédit, rachats.
+Au-delà (sans date) : rail/fleuve/mer, contrats entre joueurs (approvisionnement régulier, fret à l'abonnement), crédit, rachats, épuisement des ressources naturelles.
 
 ## 12. Décisions tranchées
 

@@ -2,6 +2,129 @@
 
 Référence : `docs/VISION.md`. Chaque fois que rien n'était tranché, j'ai pris l'option la plus simple compatible avec les 5 piliers (tout est physique, tout est explicable, le monde vit sans nous, on gère sans cliquer, PvPvE). Tous les nombres ci-dessous sont **réglables** dans `regles/` sans toucher au code.
 
+# Jalon P4 — Un monde entièrement physique et plus grand
+
+## Les 20 villes et leurs raisons
+
+On garde les 12 villes de P3 et on ajoute 8 villes qui manquaient pour donner une **géographie** aux nouvelles filières. Pour chaque ville : population réelle arrondie, revenu relatif (pouvoir d'achat), ressources locales (`tags`) et **rôle**.
+
+| Ville | Pop. | Revenu | Ressources | Rôle |
+|---|---|---|---|---|
+| Paris | 2,1 M | 1,30 | céréales, betterave, sable, calcaire | le grand marché de consommation, cher et riche |
+| Lille | 236 k | 0,90 | céréales, betterave, sable, **frontière** | porte vers la Belgique, sucre du Nord |
+| Le Havre | 166 k | 0,85 | céréales, lait, calcaire, **port**, raffinerie, nucléaire | premier port pétrolier |
+| Strasbourg | 291 k | 1,00 | céréales, bois, vigne, sable, barrages, **frontière** | porte vers l'Allemagne, bois et papier |
+| Rennes | 227 k | 1,00 | céréales, lait, élevage | lait et viande de l'Ouest |
+| Nantes | 325 k | 1,00 | céréales, lait, sable, **port**, raffinerie | port de l'Ouest |
+| Bordeaux | 262 k | 1,05 | bois, vigne, sable, soleil, nucléaire, **port** | vin et bois (Landes) |
+| Toulouse | 504 k | 1,00 | céréales, élevage, sable, soleil, barrages, nucléaire | grand marché du Sud-Ouest |
+| Marseille | 873 k | 0,90 | calcaire, soleil, **port**, raffinerie | pétrole et chimie (Fos), deuxième marché |
+| Lyon | 522 k | 1,10 | vigne, calcaire, sable, raffinerie, nucléaire, barrages | carrefour industriel |
+| Clermont-Ferrand | 147 k | 0,95 | céréales, bois, lait, élevage, barrages | fromages et élevage d'Auvergne |
+| Dijon | 159 k | 0,95 | céréales, bois, élevage, vigne, calcaire | vins de Bourgogne |
+| **Dunkerque** | 87 k | 0,85 | betterave, **port**, nucléaire | sidérurgie (minerai et charbon importés) |
+| **Metz** | 120 k | 0,95 | minerai de fer, calcaire, nucléaire, **frontière** | la Lorraine du fer et de l'acier |
+| **Reims** | 180 k | 1,00 | céréales, betterave, vigne, calcaire | Champagne : vin et sucre |
+| **Grenoble** | 158 k | 1,05 | bois, lait, calcaire, barrages | hydroélectricité et ciment des Alpes |
+| **Montpellier** | 300 k | 0,95 | vigne, soleil | vin et soleil du Languedoc |
+| **Nice** | 342 k | 1,05 | soleil, barrages, **frontière** | porte vers l'Italie, ville de consommation |
+| **Brest** | 140 k | 0,95 | lait, élevage, **port** | port de l'Atlantique, élevage breton |
+| **Limoges** | 130 k | 0,90 | bois, élevage | bœuf du Limousin |
+
+Distances : routières réelles (`regles/distances.json`, les 190 paires). Chaque ville a des emplacements à louer ou acheter (petit, moyen, grand), en nombre proportionnel à sa taille.
+
+## Les 30 produits et leurs raisons
+
+On voulait des filières **qui se croisent** : un même intermédiaire sert plusieurs produits finis, pour que les joueurs d'une filière soient clients d'une autre.
+
+- **12 matières premières** : pétrole brut, charbon, combustible nucléaire, minerai de fer (les quatre surtout importés par les ports et les frontières), céréales, betterave, lait, bétail, raisin, bois, calcaire, sable.
+- **10 intermédiaires partagés** : carburant (tous les transports), électricité (toutes les usines), farine, planches (meubles et chantiers), pâte à papier, **emballages** (fromage, sucre, viande, électroménager), bouteilles (vin), **acier** (électroménager et chantiers), ciment (béton), plastique (électroménager).
+- **8 produits finis vendus aux habitants** : pain, viande, fromage, sucre, vin, meubles, électroménager, béton (acheté par le BTP de la ville et par les chantiers).
+
+Chaque produit a une catégorie, un **besoin** (essentiel, courant ou plaisir), une valeur perçue par tranche de revenu, une saison s'il le faut (raisin aux vendanges, lait au printemps, électricité en hiver...) et une géographie (les villes dont les ressources le permettent). Les 12 filières sont dans `regles/filieres.json`.
+
+## Tout est physique
+
+| Avant (P3) | Depuis P4 |
+|---|---|
+| Producteur PNJ « magique » qui vend en ville | **Établissement PNJ** réel (ferme, usine, centrale) : stocks d'intrants achetés au marché, salariés payés à la population, électricité tirée du réseau, pertes |
+| Chaque ville produisait de tout | Une ville ne produit que ce que ses ressources permettent ; un **négociant PNJ** achète ailleurs et fait **transporter** |
+| Importations sans lieu | Uniquement par **6 ports** (Le Havre, Nantes, Bordeaux, Marseille, Dunkerque, Brest) et **4 postes frontière** (Lille, Strasbourg, Metz, Nice). Délai : 72 h par bateau, 24 h par camion |
+| Électricité vendue au carnet | **Réseau** : centrales (nucléaire, charbon, barrage, solaire) appelées de la moins chère à la plus chère, capacité de raccordement par ville, 6 % de pertes, prix de gros horaire |
+| Site construit contre de l'argent | **Chantier** : les matériaux (béton, acier, planches...) doivent être livrés sur place, puis les travaux durent quelques jours |
+| Habitants servis par le marché national | Les habitants n'achètent **que dans leur ville** |
+
+**Règle d'allocation du socle** (`server/derivation.js`) : on calcule la demande **nationale** de chaque produit (habitants + intrants des autres établissements), en partant des produits finis et en remontant les filières. On la répartit ensuite entre les établissements qui le font, au prorata de leur poids (`villes.json`, `socle`). On garantit ainsi que la France produit ce qu'elle consomme, avec une géographie réaliste. Les villes déficitaires reçoivent un négociant par produit manquant ; les sources sont choisies par prix rendu (achat + fret).
+
+**Lots des négociants** : chaque lot (un camion) est publié sur la bourse de fret et **réservé aux joueurs pendant 4 h** (`transporteursPnj.delaiPublicationH`). Ensuite, le transporteur PNJ de la ville de départ l'emmène en convoi : il paie le carburant acheté au marché, les chauffeurs, la location et l'entretien, et le trajet dure le temps réel. La rémunération est exactement la même formule que celle d'un joueur.
+
+## Ce qui reste abstrait
+
+1. **L'étranger** n'est pas simulé : un prix mondial × un cours aléatoire. L'argent qui part en importation sort de l'économie, celui des exportations y entre. Les bateaux et camions étrangers ne sont qu'un délai.
+2. **Les habitants** sont une population par ville (une épargne, une demande par produit), pas des individus. Ils ne se déplacent pas.
+3. **Les salariés** sont des nombres (effectif × salaire), pas des personnes ; leurs salaires vont à la population de la ville.
+4. **Les établissements PNJ** existent dès le départ, dans des zones industrielles propres au monde : sans chantier, sans emplacement des joueurs, sans usure de leurs machines.
+5. **Les convois PNJ** n'ont pas de flotte individuelle : les véhicules sont loués à la journée, sans usure ni revente. En revanche, le carburant, les chauffeurs et la durée sont réels.
+6. **Le réseau électrique** n'a pas de lignes : une capacité de raccordement par ville et un taux de pertes national.
+7. **La nature** : les fermes, mines et carrières produisent à partir de rien (ni fertilité, ni épuisement).
+8. **Les pertes** (péremption, casse) sont des taux par jour.
+9. **L'État** (taxes) est un compte unique ; le BTP des villes (logements, voirie) est compté dans la demande des habitants.
+10. **Les concurrents PNJ** (P3) restent des investisseurs locaux sans personnalité.
+
+## Autres décisions
+
+- **Actionnaires nationaux** (`producteurs.partEpargneLocaleMax` = 10 %) : un très gros établissement (la raffinerie de Nantes) prélevait périodiquement toute l'épargne de sa ville pour se recapitaliser, et Nantes ne pouvait plus acheter de carburant. Désormais, quand sa trésorerie cible dépasse 10 % de l'épargne locale, ses dividendes et recapitalisations sont partagés entre toutes les villes, au prorata de leur poids économique. L'argent reste exactement conservé.
+- **Chantiers et anti-accaparement** : le plafond d'achat par joueur (P2) ne s'applique pas aux matériaux commandés pour un chantier. À la place, on ne peut commander que ce qui manque encore (requis − stock − ordres ouverts). Sans cette exception, une centrale à béton ne pouvait jamais recevoir son béton.
+- **Agents horaires dès le premier pas** : négociants, douanes et transporteurs agissent à chaque heure pile **et** au tout premier pas d'une partie. Sinon le monde passe sa première heure sans carburant.
+- **Site débutant** : chaque filière a un type de site marqué `debutant` qui coûte moins de 100 000 € avec ses matériaux, sur un emplacement loué. La page Filières et un test le vérifient.
+- **Électricité des joueurs** : les sites des joueurs tirent le réseau au **prix rendu** de l'heure. Les centrales des joueurs (parc solaire) sont payées au **prix de gros**. Il n'y a pas d'ordre au carnet pour l'électricité.
+- **Nouveaux véhicules** : citerne alimentaire (lait) et camion-benne (vrac : sable, calcaire, betterave, ciment, béton). Chaque produit a un conditionnement (`general`, `liquide`, `alimentaire`, `vrac`, `reseau`) et chaque véhicule la liste de ceux qu'il accepte.
+- **Écran Marchés** : 600 lignes, ce qui est trop pour une page. Le serveur envoie une liste compacte (≈ 70 Ko) ; le filtrage, la recherche et la pagination par 60 se font sur le téléphone, et les favoris et filtres sont mémorisés dans le navigateur.
+
+## Migration d'une partie P3 (v0.3 → v0.4)
+
+Gardés tels quels : comptes, joueurs, entreprises, sites, véhicules, stocks, ordres, argent, comptabilité, historique des prix.
+
+Reconstruits de façon documentée (rapport dans `etat.migrationP4`, visible à l'écran d'administration) :
+
+- Les anciens producteurs PNJ qui correspondent à un établissement du nouveau socle sont **gardés** (argent et stocks). Les autres sont **dissous** : leur argent va à un pot commun et leurs stocks sont **confiés au négociant** de leur ville, ou perdus s'il n'y en a pas (comptés comme pertes au bilan matière).
+- Les nouveaux établissements, négociants, douanes et transporteurs reçoivent leur trésorerie **depuis ce pot et l'épargne des anciennes villes**, jamais par création. Si cela ne suffit pas, chacun reçoit la même fraction de sa cible (`facteurTresorerie`, 0,43 sur la sauvegarde de test).
+- Les 8 nouvelles villes reçoivent leur population, leurs emplacements et leur épargne de référence.
+- Testé sur une vraie sauvegarde P3 (`test/fixtures/partie-v3.json.gz`) : argent identique au centime avant et après, comptes des joueurs inchangés.
+
+## Réglages modifiés pour l'équilibrage
+
+| Réglage | Avant | Après | Raison |
+|---|---|---|---|
+| `fret.tarifTkmBase` | 7 c/t·km | 7,5 c/t·km | Avec le carburant réellement payé et les lots PNJ, les transporteurs perdaient de l'argent à 7. À 9 c (ou avec un fixe de 80 €), ils gagnaient deux fois plus que les producteurs. |
+| `producteurs.partEpargneLocaleMax` | — | 0,1 | Nouveau, voir « Actionnaires nationaux ». |
+| Robot `cartonnier` | Le Havre | Strasbourg | Pas de bois au Havre : le site débutant de la filière papier n'y est pas rentable (comme pour un joueur humain). |
+
+## Vérifications et tests modifiés
+
+| Test ou vérification | Changement | Raison |
+|---|---|---|
+| `regles` : nombre de villes | 10–15 → 18–24 | Le jalon demande une vingtaine de villes. |
+| `regles` : route / vol d'oiseau | ≤ 1,6 → ≤ 1,7 | Grenoble–Nice traverse les Alpes (ratio 1,64). Les autres paires restent sous 1,6. |
+| `regles` : « chaque ville peut tout produire » | → « chaque ville est approvisionnée (production locale, négociant ou douane) » | La vraie géographie est l'objet du jalon. Le test est plus strict : il couvre tous les produits demandés au lieu de 7, et il exige un socle sans établissement inutile et des sources pour chaque négociant. |
+| `regles` : recherche wiki sans résultat | « electricite » → « xylophone » | L'électricité a maintenant sa page. |
+| `entreprises`, `monde-vivant` : outil `site()` | Le chantier reçoit ses matériaux puis passe en construction | Un site neuf est désormais un chantier. |
+| `entreprises` : salaires | Lus dans `flux.internesDuJour.salaires_entreprises` | Les salaires sont un mouvement interne (entreprise → population), pas un puits. |
+| `entreprises`, `monde-vivant` : version de migration | 3 → 4 | Nouvelle version de l'état. |
+| `monde-vivant` : concurrents | Observés sur 6 jours au lieu de 4 | Leur site passe d'abord par un chantier. |
+| `serveur` : construction par l'API | Matériaux livrés via l'API ; message d'erreur du chantier accepté | Idem. |
+| `serveur` : historique | Filtré sur le produit « Pain » | Il y a beaucoup plus de marchés. |
+| `simulation-acceleree` (simuler, simuler-p2/p3/p4) : prix bornés | Inclut les marchés tenus par un négociant | Plus strict : ces marchés existent depuis P4. |
+| `simulation-acceleree` : emballement | Les variations de plus de 30 % sur un marché **directement touché par un événement en cours** sont listées à part, avec leur explication | Avec 600 marchés et des événements par ville (grève des dockers, gel des vignes...), un choc voulu n'est pas un emballement. Tous les autres marchés gardent le seuil de 30 %. |
+| `simulation-acceleree` : bilan matière | Nouvelle vérification | Rien n'apparaît ni ne disparaît. |
+| `npm test` : délai par fichier | 120 s → 300 s | Le monde est presque deux fois plus grand ; `monde-vivant` dépassait 120 s. |
+
+Aucune vérification n'a été assouplie sur le fond. Nouveaux tests : `test/monde-physique.test.js` (9 tests). Nouvelle simulation : `npm run simuler-p4` (`docs/RAPPORT-SIMULATION-P4.md`).
+
+## Non vérifié dans l'environnement de développement
+
+Les lanceurs Windows (`start.bat`, `tunnel.bat`, `restore.bat`) n'ont pas changé, mais ils n'ont pas pu être exécutés sous Linux. L'interface a été contrôlée sur un écran de téléphone simulé (390 px) : carte, Marchés, Filières, bourse de fret, entreprises, administration, sans erreur.
+
 # Jalon P3 — Le monde vivant et l'admin
 
 ## Constats corrigés
