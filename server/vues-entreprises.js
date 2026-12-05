@@ -374,7 +374,7 @@ class VuesEntreprises {
     return {
       ville, nomVille: v.nom, tags: v.tags,
       emplacements,
-      typesSites: R.sites.map((s) => ({
+      typesSites: R.sites.filter((s) => !s.pnjSeulement).map((s) => ({
         id: s.id, nom: s.nom, emplacement: s.emplacement, categorie: s.categorie, possible: siteImplantable(s, v),
         condition: s.implantation && s.implantation.si ? s.implantation.si : null,
         cout: explique(euros(s.construction.cout), '€', [

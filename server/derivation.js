@@ -62,6 +62,60 @@ function fretUnitaire(r, produit, km) {
   return total / u;
 }
 
+
+/*
+ * Coût de revient d'une unité aux prix de départ (salaires + intrants + électricité + taxe), centimes.
+ * Sert à dimensionner la trésorerie d'un établissement PNJ, au départ du monde comme pour un
+ * établissement créé en cours de partie (P5).
+ */
+function coutRecetteDepart(r, rec, ville) {
+  const prix = r.prixDepart;
+  let c = rec.salaireParUnite + (rec.taxeParUnite || 0);
+  for (const [i, q] of Object.entries(rec.entrees)) c += q * prix[ville][i];
+  if (rec.electriciteKWh) c += rec.electriciteKWh / 1000 * prix[ville].electricite;
+  return c;
+}
+
+/*
+ * Définition d'un établissement PNJ : e = { ville, recette, jour (production visée par jour),
+ * taille (capacité nominale par jour, facultative), poids, local, id (facultatif) }.
+ * P5 : k = nombre de « sites de joueur » équivalents (production ÷ capacité d'un site du type
+ * correspondant) ; il sert à calculer le chantier, l'entretien et les frais fixes de l'établissement,
+ * qui suivent les règles des joueurs à l'échelle de sa taille. provisionParUnite = entretien moyen et
+ * frais fixes par unité produite, inclus dans son coût de revient (donc dans ses prix).
+ */
+function definirEtablissement(r, e) {
+  const P = r.parametres.producteurs;
+  const U = r.parametres.usure;
+  const pasJ = r.pasParJour;
+  const rec = r.recetteParId[e.recette];
+  const v = r.villeParId[e.ville];
+  const parJour = e.jour;
+  const facteur = rec.facteurCapacite || P.facteurCapacite;
+  const coutU = coutRecetteDepart(r, rec, e.ville);
+  const site = r.siteDeRecette[rec.id];
+  const k = Math.max(1, parJour / site.capaciteJour);
+  const usureJour = (U.parJourRepos + U.parJourActivite * U.utilisationTypique) * site.usureFacteur;
+  let remiseANeuf = site.construction.cout * U.coutPartConstruction;
+  for (const [m, q] of Object.entries(site.construction.materiaux || {})) remiseANeuf += q * U.materiauxPartConstruction * r.prixDepart[e.ville][m];
+  const entretienJour = k * usureJour * remiseANeuf;
+  const fraisFixesJour = k * site.construction.cout * r.parametres.pnj.fraisFixesParJour;
+  const def = {
+    id: e.id || `pnj:${e.ville}:${rec.id}`, genre: rec.centrale ? 'centrale' : 'etablissement', ville: e.ville, recette: rec.id, produit: rec.sortie,
+    nom: e.nom || `${rec.agent} de ${v.nom}`, poids: e.poids, local: Boolean(e.local),
+    siteType: site.id, k,
+    provisionParUnite: parJour > 0 ? (entretienJour + fraisFixesJour) / parJour : 0,
+    fraisFixesJour: Math.round(fraisFixesJour),
+    demandeJour: parJour,
+    capaciteParPas: ((e.taille || parJour) / pasJ) * facteur,
+    cibleStock: rec.centrale ? 0 : (parJour / 24) * (r.ressourceParId[rec.sortie].pertesParJour > 0.05 ? P.stockCibleHeuresPerissables : P.stockCibleHeures),
+    ciblesIntrants: {},
+    tresorerieCible: Math.round(parJour * (coutU + (parJour > 0 ? (entretienJour + fraisFixesJour) / parJour : 0)) * facteur * P.tresorerieJours),
+  };
+  for (const [i, q] of Object.entries(rec.entrees)) def.ciblesIntrants[i] = (parJour / 24) * P.intrantsCibleHeures * q;
+  return def;
+}
+
 function deriverMonde(r) {
   const P = r.parametres.producteurs;
   const X = r.parametres.exterieur;
@@ -84,22 +138,29 @@ function deriverMonde(r) {
   }
 
   // --- 2. Demande et production, de l'aval vers l'amont ---------------------------------------
+  // P5 : on calcule deux fois. La première passe donne la production de chaque établissement ; on
+  // en déduit les matériaux que leur ENTRETIEN consomme (usure.js), ajoutés à la demande de leur
+  // ville dans la seconde passe : le monde est dimensionné pour fournir aussi cette demande.
   const demande = {}; // demande[ville][produit] par jour
   const menages = {};
+  const entretienDemande = {}; // entretienDemande[ville][materiau] par jour
+  for (const v of r.villes) entretienDemande[v.id] = {};
+  const importations = {}; // importations[ville][produit] par jour (importateurs de masse)
+  const nationale = {};
+  const produitsAvalAmont = [...r.ressources].sort((a, b) => r.rang[b.id] - r.rang[a.id]);
+  for (let passe = 0; passe < 2; passe += 1) {
   for (const v of r.villes) {
     demande[v.id] = {};
     menages[v.id] = {};
+    importations[v.id] = {};
     for (const p of r.ressources) {
       const c = p.consommation;
       const q = c ? v.population * c.besoinParHabitantJour : 0;
-      demande[v.id][p.id] = q;
+      demande[v.id][p.id] = q + (entretienDemande[v.id][p.id] || 0);
       menages[v.id][p.id] = q;
     }
   }
-  const importations = {}; // importations[ville][produit] par jour (importateurs de masse)
-  for (const v of r.villes) importations[v.id] = {};
-  const nationale = {};
-  const produitsAvalAmont = [...r.ressources].sort((a, b) => r.rang[b.id] - r.rang[a.id]);
+  for (const e of etablissements) { e.jour = 0; e.taille = 0; }
   for (const p of produitsAvalAmont) {
     const tous = etablissements.filter((e) => e.produit === p.id);
     const total = r.villes.reduce((s, v) => s + demande[v.id][p.id], 0);
@@ -164,6 +225,22 @@ function deriverMonde(r) {
       if (rec.electriciteKWh) demande[e.ville].electricite += e.jour * rec.electriciteKWh / 1000;
     }
   }
+
+  // Matériaux d'entretien de la passe suivante : taille de chaque établissement × usure typique.
+  if (passe === 0) {
+    const U = r.parametres.usure;
+    for (const e of etablissements) {
+      const site = r.siteDeRecette[e.recette];
+      if (!site || !(e.jour > 0)) continue;
+      const k = Math.max(1, e.jour / site.capaciteJour);
+      const parAn = (U.parJourRepos + U.parJourActivite * U.utilisationTypique) * site.usureFacteur;
+      for (const [m, q] of Object.entries(site.construction.materiaux || {})) {
+        entretienDemande[e.ville][m] = (entretienDemande[e.ville][m] || 0) + k * q * U.materiauxPartConstruction * parAn;
+      }
+    }
+  }
+  }
+  r.entretienDemande = entretienDemande;
 
   // Établissements inutiles (aucune demande ne leur revient) : retirés du monde, et notés.
   r.socleInutile = etablissements.filter((e) => !(e.jour > 0)).map((e) => `${e.ville}:${e.recette}`);
@@ -273,21 +350,7 @@ function deriverMonde(r) {
     r.distributeursParVille[v.id] = [];
   }
   for (const e of etablissements) {
-    const rec = r.recetteParId[e.recette];
-    const v = r.villeParId[e.ville];
-    const parJour = e.jour;
-    const facteur = rec.facteurCapacite || P.facteurCapacite;
-    const coutU = coutRecette(rec, e.ville);
-    const def = {
-      id: `pnj:${e.ville}:${rec.id}`, genre: rec.centrale ? 'centrale' : 'etablissement', ville: e.ville, recette: rec.id, produit: rec.sortie,
-      nom: `${rec.agent} de ${v.nom}`, poids: e.poids, local: Boolean(e.local),
-      demandeJour: parJour,
-      capaciteParPas: ((e.taille || parJour) / pasJ) * facteur,
-      cibleStock: rec.centrale ? 0 : (parJour / 24) * (r.ressourceParId[rec.sortie].pertesParJour > 0.05 ? P.stockCibleHeuresPerissables : P.stockCibleHeures),
-      ciblesIntrants: {},
-      tresorerieCible: Math.round(parJour * coutU * facteur * P.tresorerieJours),
-    };
-    for (const [i, q] of Object.entries(rec.entrees)) def.ciblesIntrants[i] = (parJour / 24) * P.intrantsCibleHeures * q;
+    const def = definirEtablissement(r, e);
     r.etablissements.push(def);
     r.producteursParVille[e.ville].push(def);
     r.pnjParId[def.id] = def;
@@ -381,6 +444,134 @@ function deriverMonde(r) {
 
   // Compatibilité : ancien nom de l'index.
   r.producteurParId = r.pnjParId;
+
+  // P5 : flotte de départ des transporteurs, lignes électriques, besoins d'emplacements.
+  deriverFlottes(r);
+  deriverLignes(r);
+  deriverBesoinsEmplacements(r);
 }
 
-module.exports = { deriverMonde, villesCommerce, vehiculePnj, unitesParVehicule, fretUnitaire };
+// Durée d'un trajet en heures (même formule que transport.dureeTrajet, sans dépendre du moteur).
+function dureeHeures(r, typeId, km) {
+  const T = r.parametres.transport;
+  const type = r.vehiculeParId[typeId];
+  const conduite = km / type.vitesseKmH;
+  const repos = Math.max(0, Math.floor((conduite - 1e-9) / T.conduiteMaxJourH));
+  const pauses = Math.max(0, Math.floor((conduite - 1e-9) / T.conduiteAvantPauseH) - repos);
+  return conduite + pauses * T.pauseH + repos * T.reposH;
+}
+
+/*
+ * P5 — Flotte de départ de chaque transporteur PNJ : nombre de véhicules de chaque type qu'il lui
+ * faut pour emmener les lots des négociants au départ de sa ville (voyages par jour × durée
+ * aller-retour), à raison de flotte.flotteDepart de ce besoin. Le reste est loué, comme avant.
+ */
+function deriverFlottes(r) {
+  const F = r.parametres.flotte;
+  const besoin = {}; // besoin[ville][type] = véhicules occupés en moyenne
+  for (const d of r.distributeurs) {
+    const type = vehiculePnj(r, d.produit);
+    if (!type || !d.sources.length) continue;
+    const par = unitesParVehicule(r, type, d.produit);
+    for (const src of d.sources) {
+      const voyagesJour = d.demandeJour / d.sources.length / par;
+      const aller = dureeHeures(r, type.id, src.km);
+      const b = (besoin[src.ville] = besoin[src.ville] || {});
+      b[type.id] = (b[type.id] || 0) + voyagesJour * 2 * aller / 24;
+    }
+  }
+  for (const t of r.transporteurs) {
+    t.flotteDepart = {};
+    for (const [typeId, n] of Object.entries(besoin[t.ville] || {})) {
+      const k = Math.floor(n * 1.15 * F.flotteDepart);
+      if (k > 0) t.flotteDepart[typeId] = k;
+    }
+  }
+}
+
+/*
+ * P5 — Lignes à haute tension : chemins les plus courts entre villes (en km), pertes et péage le
+ * long du chemin, et capacité des lignes qui n'en ont pas (flux de la pointe du soir × marge).
+ */
+function deriverLignes(r) {
+  const R = r.parametres.reseau;
+  const ids = r.villes.map((v) => v.id);
+  const voisins = {};
+  for (const id of ids) voisins[id] = [];
+  r.lignes.forEach((l, i) => { voisins[l.de].push({ vers: l.vers, ligne: i }); voisins[l.vers].push({ vers: l.de, ligne: i }); });
+  // Dijkstra depuis chaque ville (20 villes : négligeable).
+  r.cheminsElec = {};
+  for (const a of ids) {
+    const dist = { [a]: 0 };
+    const prec = {};
+    const faits = new Set();
+    for (;;) {
+      let u = null;
+      for (const id of Object.keys(dist)) if (!faits.has(id) && (u === null || dist[id] < dist[u])) u = id;
+      if (u === null) break;
+      faits.add(u);
+      for (const { vers, ligne } of voisins[u]) {
+        const d = dist[u] + r.lignes[ligne].km;
+        if (dist[vers] === undefined || d < dist[vers] - 1e-9) { dist[vers] = d; prec[vers] = { de: u, ligne }; }
+      }
+    }
+    r.cheminsElec[a] = {};
+    for (const b of ids) {
+      const aretes = [];
+      for (let x = b; x !== a; x = prec[x].de) aretes.unshift(prec[x].ligne);
+      let garde = 1;
+      let peage = 0;
+      for (const i of aretes) {
+        garde *= 1 - R.pertesParCentKm * r.lignes[i].km / 100;
+        peage += R.peageParMWhCentKm * r.lignes[i].km / 100;
+      }
+      // pertes = part de l'énergie injectée perdue en route ; peage = centimes par MWh LIVRÉ
+      r.cheminsElec[a][b] = { km: dist[b], aretes, pertes: 1 - garde, peage };
+    }
+  }
+  // Capacité des lignes sans valeur : pointe du soir (19 h, sans soleil), centrales au mérite.
+  const plantes = r.etablissements.filter((e) => e.genre === 'centrale').map((e) => {
+    const rec = r.recetteParId[e.recette];
+    let cap = e.capaciteParPas * r.pasParHeure * (rec.profilCapacite ? r.profilsHoraires[rec.profilCapacite][19] : 1);
+    let cout = rec.salaireParUnite;
+    for (const [i, q] of Object.entries(rec.entrees)) cout += q * r.prixDepart[e.ville][i];
+    return { ville: e.ville, cap, cout };
+  }).filter((p) => p.cap > 0).sort((a, b) => a.cout - b.cout);
+  const flux = new Array(r.lignes.length).fill(0);
+  const villes = [...r.villes].sort((a, b) => r.demandeJour[b.id].electricite - r.demandeJour[a.id].electricite);
+  for (const v of villes) {
+    let reste = r.demandeJour[v.id].electricite / 24 * R.pointe;
+    for (const p of plantes) {
+      if (reste <= 1e-9) break;
+      if (p.cap <= 1e-9) continue;
+      const ch = r.cheminsElec[p.ville][v.id];
+      const q = Math.min(p.cap, reste / (1 - ch.pertes - R.pertes));
+      p.cap -= q;
+      reste -= q * (1 - ch.pertes - R.pertes);
+      for (const i of ch.aretes) flux[i] += q;
+    }
+  }
+  r.lignes.forEach((l, i) => {
+    l.fluxReferenceMW = flux[i];
+    l.capaciteMW = l.capaciteMW || Math.max(R.capaciteMinMW, Math.ceil(flux[i] * R.margeCapacite / 10) * 10);
+  });
+  r.ligneParId = Object.fromEntries(r.lignes.map((l, i) => [l.id, { ...l, index: i }]));
+}
+
+/*
+ * P5 — Emplacements occupés par les PNJ dans chaque ville (par taille) : un par établissement
+ * (taille de son type de site), plus un terrain pour le négoce, un pour la douane, un dépôt pour
+ * le transporteur, et le siège du gestionnaire du réseau. Sert à ajouter les zones industrielles.
+ */
+function deriverBesoinsEmplacements(r) {
+  const b = {};
+  for (const v of r.villes) b[v.id] = { local: 0, terrain: 0 };
+  for (const e of r.etablissements) b[e.ville][r.siteDeRecette[e.recette].emplacement] += 1;
+  for (const v of r.villes) if (r.distributeursParVille[v.id].length) b[v.id].terrain += 1;
+  for (const d of r.douanes) b[d.ville].terrain += 1;
+  for (const t of r.transporteurs) b[t.ville].terrain += 1;
+  b[r.identites.gestionnaireReseau.siege].local += 1;
+  r.besoinsEmplacementsPnj = b;
+}
+
+module.exports = { deriverMonde, villesCommerce, vehiculePnj, unitesParVehicule, fretUnitaire, definirEtablissement, coutRecetteDepart };

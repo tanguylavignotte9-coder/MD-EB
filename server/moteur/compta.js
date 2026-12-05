@@ -37,7 +37,7 @@ const POSTES = {
   carburant: { nom: 'Carburant acheté à la pompe', type: 'charge', description: 'Carburant acheté au marché local au départ d\'un trajet, quand l\'entreprise n\'en avait pas en stock.' },
   loyers: { nom: 'Loyers des emplacements', type: 'charge', description: 'Loyers des locaux et terrains loués, versés aux propriétaires (habitants).' },
   locations: { nom: 'Locations de véhicules', type: 'charge', description: 'Loyers des véhicules loués.' },
-  entretien: { nom: 'Entretien des véhicules', type: 'charge', description: 'Entretien au kilomètre et révisions.' },
+  entretien: { nom: 'Entretien des véhicules et des sites', type: 'charge', description: 'Entretien au kilomètre et révisions des véhicules ; main-d\'œuvre de l\'entretien des sites (les matériaux consommés, eux, sortent de vos stocks).' },
   manutention: { nom: 'Manutention', type: 'charge', description: 'Déplacements de marchandises entre deux de vos lieux dans la même ville.' },
   fret_paye: { nom: 'Transport sous-traité', type: 'charge', description: 'Missions de fret que vous avez publiées et qu\'un transporteur a livrées.' },
   interets: { nom: 'Intérêts du découvert', type: 'charge', description: 'Intérêts payés à la banque quand la trésorerie est négative.' },

@@ -19,6 +19,7 @@ const ordres = require('./ordres');
 const lieux = require('./lieux');
 const cessions = require('./cessions');
 const liquidation = require('./liquidation');
+const entretien = require('./entretien');
 
 function entrepriseDe(etat, compteId, id) {
   const ent = E.entreprise(etat, id);
@@ -68,6 +69,19 @@ const ACTIONS = {
   employes(ctx, joueur, p) {
     const { site, ent } = siteDe(ctx.etat, joueur.compteId, p.site);
     production.definirEmployes(ctx, ent, site, p.nombre);
+  },
+  // ---- P5 : usure et entretien des sites.
+  entretenirSite(ctx, joueur, p) {
+    const { site, ent } = siteDe(ctx.etat, joueur.compteId, p.site);
+    return entretien.entretenirSite(ctx, ent, site, p.part === undefined ? null : p.part);
+  },
+  programmerEntretien(ctx, joueur, p) {
+    const { site, ent } = siteDe(ctx.etat, joueur.compteId, p.site);
+    return { regles: entretien.programmerEntretien(ctx, ent, site) };
+  },
+  entretienAuto(ctx, joueur, p) {
+    const { site } = siteDe(ctx.etat, joueur.compteId, p.site);
+    site.entretienAuto = p.actif;
   },
   acquerirVehicule(ctx, joueur, p) {
     const v = transport.acquerirVehicule(ctx, entrepriseDe(ctx.etat, joueur.compteId, p.entreprise), p.type, p.mode, p.ville, p.nom || null);

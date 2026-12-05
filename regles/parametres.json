@@ -92,6 +92,62 @@
     "tresorerieJours": 4
   },
 
+  "usure": {
+    "_commentaire": "P5 : l'usure des sites (joueurs ET établissements PNJ), de 0 (neuf) à 1 (à l'arrêt). Elle monte chaque jour de parJourRepos, plus parJourActivite × le taux d'utilisation du site (production réelle ÷ capacité), le tout × le facteur du type de site (usureFacteur dans sites.json). Jusqu'à seuilGene, aucun effet. Au-delà, le rendement baisse en ligne droite jusqu'à rendementMin à 100 % ; à 100 % le site s'arrête. Un ENTRETIEN remet à neuf une part de l'usure : pour remettre un site tout à fait à neuf (1 → 0), il faut materiauxPartConstruction × les matériaux de sa construction (béton, acier, planches... livrés sur place) et coutPartConstruction × son coût de construction en main-d'œuvre (payée aux habitants de la ville). L'entretien automatique d'un site se déclenche dès que l'usure atteint seuilEntretienAuto, par tranches de partEntretien (si les matériaux sont en stock). alerte = seuil d'alerte affiché au joueur.",
+    "seuilGene": 0.35,
+    "rendementMin": 0.4,
+    "parJourRepos": 0.0012,
+    "parJourActivite": 0.0055,
+    "materiauxPartConstruction": 0.18,
+    "utilisationTypique": 0.65,
+    "coutPartConstruction": 0.03,
+    "seuilEntretienAuto": 0.3,
+    "partEntretien": 0.25,
+    "alerte": 0.6
+  },
+
+  "pnj": {
+    "_commentaire": "P5 : les entreprises PNJ d'approvisionnement (établissements) vivent comme celles des joueurs. Emplacements : chaque ville garde toujours reserveJoueursParTaille emplacements libres de chaque taille (local, terrain) pour les joueurs : un PNJ ne peut pas prendre l'un d'eux. À la création du monde, on ajoute des zones industrielles (zonesMarge emplacements de plus que les besoins des PNJ) pour que les joueurs aient toute la place. Investissement : une pénurie DURABLE d'un produit (la satisfaction des habitants moyenne passe sous tensionSatisfaction, ou le prix dépasse tensionPrix × le prix de départ, pendant au moins tensionJoursMin jours × le facteur du tempérament) pousse une société à investir : un nouveau site (chantier à matériaux livrés) ou l'agrandissement d'un site saturé (utilisation ≥ extensionUtilisationMin pendant extensionJours jours : +extensionPart de capacité). Un nouveau site couvre partDemandeNouveauSite de la demande nationale. Au plus un projet par produit tous les joursEntreProjets jours, et projetsMaxSimultanes en tout. Les investisseurs sont les habitants de la ville : ils apportent le capital (au plus partEpargneMax de leur épargne). Fermeture : un site qui perd plus de |fermetureMarge| de son chiffre d'affaires pendant patienceJours jours (selon le tempérament) est vendu ou fermé ; recapitalisationsMax = nombre de fois où les habitants renflouent une société qui a perdu de l'argent. Un site fermé est proposé d'occasion pendant offreSiteJours jours (prix = valeur nette × (1 − decoteSite)), puis démoli ; ses stocks sont liquidés pendant liquidationJours jours. Rumeurs : voir temperaments.json. fraisFixesParJour = frais fixes d'un établissement (assurances, taxes locales, versés aux habitants) en part de sa valeur de construction par jour.",
+    "fraisFixesParJour": 0.00008,
+    "reserveJoueursParTaille": 3,
+    "zonesMarge": 2,
+    "tensionSatisfaction": 0.93,
+    "tensionPrix": 1.3,
+    "tensionJoursMin": 4,
+    "partDemandeNouveauSite": 0.1,
+    "extensionPart": 0.25,
+    "extensionUtilisationMin": 0.92,
+    "extensionJours": 10,
+    "joursEntreProjets": 6,
+    "projetsMaxSimultanes": 6,
+    "heureRevue": 10,
+    "partEpargneMax": 0.05,
+    "fermetureMarge": -0.03,
+    "recapitalisationsMax": 2,
+    "offreSiteJours": 14,
+    "decoteSite": 0.35,
+    "liquidationJours": 3,
+    "journalGarde": 10,
+    "rivauxGardes": 6,
+    "oubliRivalJours": 60,
+    "capitalChantierJours": 5
+  },
+
+  "flotte": {
+    "_commentaire": "P5 : les flottes des transporteurs PNJ. Un transporteur PNJ possède des véhicules rangés par GROUPES de véhicules identiques (même type, même âge) : les coûts, l'usure, la durée de vie et le carburant sont ceux d'un véhicule de joueur, multipliés par le nombre de véhicules du groupe. vieKmRevisions = durée de vie d'un véhicule en nombre de révisions (vie en km = kmRevision × ce nombre) ; un groupe qui atteint reviseSeuil d'usure part en révision (par le moins usé... tous les véhicules garés), au prix et pour la durée du véhicule. Avant un trajet, un véhicule trop usé ne part pas. Renouvellement : à renouvellementPart de sa vie, un véhicule garé est remplacé par un neuf et le vieux est mis en vente sur le marché de l'occasion (décote = valeur résiduelle × (1 − decoteOccasion), pendant dureeOffreOccasionJours jours, au plus offresMaxParTransporteur), puis à la casse (ferraillePart du prix neuf, payé par les habitants). Achat : si les véhicules loués dépassent partLocationAchat des véhicules utilisés ces 7 derniers jours, il en achète (au plus achatMaxParJour par type et par jour) ; il loue seulement en dépannage, aux conditions des joueurs. Au départ du monde, flotteDepart est la part des véhicules nécessaires déjà possédée.",
+    "vieKmRevisions": 14,
+    "reviseSeuil": 0.85,
+    "dureeOffreOccasionJours": 21,
+    "decoteOccasion": 0.12,
+    "offresMaxParTransporteur": 6,
+    "ferraillePart": 0.1,
+    "partLocationAchat": 0.15,
+    "achatMaxParJour": 3,
+    "flotteDepart": 0.85,
+    "ageDepartMax": 0.6,
+    "revueHeure": 5
+  },
+
   "distribution": {
     "_commentaire": "Négociants PNJ. Dans chaque ville qui consomme plus d'un produit qu'elle n'en produit, un négociant l'achète dans une ville productrice ou un port (au plus sourcesMax sources, les plus proches), le fait transporter et le revend sur le marché de sa ville. Chaque heure, il choisit la source la moins chère, transport compris, et commande de quoi garder environ stockCibleHeures de ses ventes (en comptant ce qui est en route). Il expédie un lot dès qu'il en a au moins lotMinPartVehicule d'un camion, ou au bout de attenteMaxH heures. Prix = coût rendu (achat + transport) × (1 + marge), corrigé selon le stock comme les producteurs.",
     "marge": 0.06,
@@ -118,10 +174,29 @@
 
   "reseau": {
     "_commentaire": "Réseau électrique national. L'électricité ne se stocke pas et ne voyage pas en camion : à chaque instant, les centrales produisent exactement ce que les sites et les habitants tirent, plus les pertes en ligne (pertes). Les centrales des joueurs sont appelées en premier (elles vendent tout ce qu'elles produisent) ; puis les centrales PNJ par coût croissant (solaire, barrages, nucléaire, charbon). Prix de gros = coût de la centrale la plus chère appelée pendant l'heure précédente × (1 + marge) ; prix rendu = prix de gros ÷ (1 − pertes) + acheminement (lignes et taxes, versé aux habitants de la ville). Une ville ne peut pas tirer plus de raccordementFacteur × sa consommation moyenne : au-delà, délestage.",
-    "pertes": 0.06,
+    "pertes": 0.03,
     "acheminement": 6000,
     "marge": 0.12,
-    "raccordementFacteur": 2.2
+    "raccordementFacteur": 2.2,
+    "_commentaireLignes": "P5 : lignes à haute tension (regles/reseau-electrique.json). pertes = pertes de distribution locale ; pertesParCentKm = pertes en ligne par tranche de 100 km parcourue ; peageParMWhCentKm = péage payé au gestionnaire du réseau (centimes par MWh et par tranche de 100 km) ; margeCapacite et capaciteMinMW fixent la capacité des lignes qui n'en ont pas ; pointe = coefficient de la pointe du soir par rapport à la moyenne. Le gestionnaire entretient ses lignes (usure : usureJourParCentKm × charge), renforce celles qui sont saturées plus de seuilSaturation du temps (+renfortPart de capacité, il lui faut des matériaux) et garde tresorerieJours jours de dépenses en caisse. Une ligne usée au-delà de seuilUsure perd de la capacité (jusqu'à usurePerteMax).",
+    "pertesParCentKm": 0.008,
+    "peageParMWhCentKm": 150,
+    "margeCapacite": 1.3,
+    "capaciteMinMW": 120,
+    "pointe": 1.45,
+    "usureJour": 0.0009,
+    "usureChargeJour": 0.0016,
+    "seuilUsure": 0.5,
+    "usurePerteMax": 0.35,
+    "seuilEntretien": 0.35,
+    "entretienPart": 0.25,
+    "materiauxParMWKm": { "acier": 0.012, "beton": 0.03 },
+    "coutParMWKm": 14000,
+    "seuilSaturation": 0.06,
+    "renfortPart": 0.25,
+    "renfortJours": 20,
+    "tresorerieJours": 20,
+    "stockJoursMateriaux": 3
   },
 
   "groupesDemande": {

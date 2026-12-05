@@ -55,6 +55,14 @@ const INTERNES = {
   electricite: "Électricité achetée au réseau (puis payée aux centrales)",
   acheminement_electricite: "Acheminement de l'électricité (entretien des lignes, versé aux habitants)",
   fret_pnj: 'Transport des lots des négociants PNJ (joueurs et convois PNJ)',
+  // P5
+  entretien_sites: "Main-d'œuvre de l'entretien des sites, versée aux habitants",
+  peage_reseau: "Péage d'acheminement versé au gestionnaire du réseau électrique",
+  capital_societes: "Capital apporté aux sociétés PNJ par les habitants (nouveaux sites, renflouements)",
+  liquidations_pnj: "Caisse d'une société PNJ fermée, rendue aux habitants",
+  ferraille: 'Véhicules mis à la casse (payés par les habitants)',
+  vehicules_occasion: "Véhicules d'occasion achetés à un transporteur PNJ",
+  sites_occasion: "Sites PNJ fermés rachetés par des joueurs ou d'autres sociétés",
 };
 
 function creerGrandLivre() {

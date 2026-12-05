@@ -130,7 +130,7 @@ function construire(ctx, ent, id, typeId, nom = null) {
   const { etat, regles, t } = ctx;
   const e = emplacementDe(ctx, ent, id);
   const type = regles.siteParId[typeId];
-  if (!type) throw new Error('Type de site inconnu.');
+  if (!type || type.pnjSeulement) throw new Error('Type de site inconnu.');
   if (e.site) throw new Error('Il y a déjà un site sur cet emplacement.');
   if (type.emplacement !== e.taille) throw new Error(`Un site « ${type.nom} » demande un ${regles.immobilier.emplacements[type.emplacement].nom.toLowerCase()}.`);
   const ville = regles.villeParId[e.ville];
@@ -147,7 +147,7 @@ function construire(ctx, ent, id, typeId, nom = null) {
     id: sid, ent: ent.id, type: typeId, nom: nom || `${type.nom} de ${ville.nom}`, ville: e.ville, emplacement: id,
     statut: aMateriaux ? 'chantier' : 'construction', debutConstruction: t,
     finConstruction: aMateriaux ? null : t + type.construction.heures * 3600000,
-    employes: 0, etatProd: aMateriaux ? 'chantier' : 'construction',
+    employes: 0, etatProd: aMateriaux ? 'chantier' : 'construction', usure: 0, entretienAuto: true,
     ...lieux.nouveauStock(),
     valeurConstruction: cout, valeurAmortissable: 0, amortissementAns: type.amortissementAns || 10, amorti: 0,
     production: { pas: 0, jour: 0, hier: 0 }, restes: {},

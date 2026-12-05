@@ -70,8 +70,12 @@ function chargerRegles(options = {}) {
   const reglages = lireJson(dossier, 'reglages.json').reglages;
   // P4 : filières (affichage, wiki, rapport).
   const filieres = lireJson(dossier, 'filieres.json').filieres;
+  // P5 : tempéraments et identités des entreprises PNJ, lignes à haute tension.
+  const temperaments = lireJson(dossier, 'temperaments.json').temperaments;
+  const identites = lireJson(dossier, 'pnj-identites.json');
+  const reseauElectrique = lireJson(dossier, 'reseau-electrique.json');
 
-  const r = { parametres, villes, ressources, recettes, sites, vehicules, immobilier, evenements, saisons, actus, reglages, filieres };
+  const r = { parametres, villes, ressources, recettes, sites, vehicules, immobilier, evenements, saisons, actus, reglages, filieres, temperaments, identites, reseauElectrique };
 
   // --- Index ---------------------------------------------------------------
   r.villeParId = {};
@@ -186,6 +190,7 @@ function chargerRegles(options = {}) {
   for (const p of ressources) calculerRang(p.id);
 
   verifierEntreprises(r);
+  verifierPnj(r);
   deriverMonde(r);
   verifierMondeVivant(r);
   verifierFilieres(r);
@@ -208,11 +213,11 @@ function ecrireChemin(parametres, chemin, valeur) {
  * Règles du monde vivant (P3) : événements, saisons, réglages de l'administrateur.
  */
 function verifierMondeVivant(r) {
-  const EFFETS = ['production', 'cout', 'cours', 'demande', 'transport', 'concurrent', 'capacite', 'douane'];
+  const EFFETS = ['production', 'cout', 'cours', 'demande', 'transport', 'concurrent', 'capacite', 'douane', 'ligne'];
   r.evenementParId = {};
   for (const ev of r.evenements) {
     if (!/^[a-z0-9-]+$/.test(ev.id)) erreur(`identifiant d'événement incorrect « ${ev.id} »`);
-    if (!['ville', 'monde'].includes(ev.portee)) erreur(`portée inconnue pour l'événement ${ev.id}`);
+    if (!['ville', 'monde', 'ligne'].includes(ev.portee)) erreur(`portée inconnue pour l'événement ${ev.id}`);
     if (!Array.isArray(ev.dureeH) || !(ev.dureeH[0] > 0) || ev.dureeH[1] < ev.dureeH[0]) erreur(`durée incorrecte pour l'événement ${ev.id}`);
     if (!(ev.probaJour >= 0)) erreur(`probabilité incorrecte pour l'événement ${ev.id}`);
     if (!Array.isArray(ev.causes) || !ev.causes.length) erreur(`l'événement ${ev.id} doit avoir au moins une cause`);
@@ -222,7 +227,7 @@ function verifierMondeVivant(r) {
       if (e.produit && !r.ressourceParId[e.produit]) erreur(`produit inconnu « ${e.produit} » (événement ${ev.id})`);
       if (e.recette && !r.recetteParId[e.recette]) erreur(`recette inconnue « ${e.recette} » (événement ${ev.id})`);
       if (e.type === 'cours' && !(r.parametres.conjoncture[e.cours])) erreur(`cours mondial inconnu « ${e.cours} » (événement ${ev.id})`);
-      if (e.type === 'douane' ? !(e.facteur >= 0) : e.type !== 'concurrent' && !(e.facteur > 0)) erreur(`facteur manquant (événement ${ev.id})`);
+      if (e.type === 'douane' || e.type === 'ligne' ? !(e.facteur >= 0) : e.type !== 'concurrent' && !(e.facteur > 0)) erreur(`facteur manquant (événement ${ev.id})`);
       if (e.type === 'capacite' && !(e.recette && r.recetteParId[e.recette].centrale)) erreur(`l'effet « capacite » vise une centrale (événement ${ev.id})`);
     }
     ev.mois = ev.mois || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -275,6 +280,9 @@ function verifierEntreprises(r) {
     s.electriciteKWhM3Jour = s.electriciteKWhM3Jour || 0;
     s.centrale = Boolean(s.recette && r.recetteParId[s.recette].centrale);
     s.employesMax = s.employesMax || 0;
+    // P5 : usure (facteur du type de site) et sites réservés aux entreprises PNJ.
+    s.usureFacteur = s.usureFacteur === undefined ? 1 : s.usureFacteur;
+    s.pnjSeulement = Boolean(s.pnjSeulement);
     r.siteParId[s.id] = s;
   }
   r.vehiculeParId = {};
@@ -292,6 +300,49 @@ function verifierEntreprises(r) {
     if (nom.startsWith('_')) continue;
     if (!(e.prixAchat > 0 && e.loyerJour > 0 && e.min >= 0 && e.max >= e.min)) erreur(`emplacement « ${nom} » incorrect`);
   }
+}
+
+/*
+ * Règles des entreprises PNJ (P5) : tempéraments, identités, site de chaque recette.
+ */
+function verifierPnj(r) {
+  r.temperamentParId = {};
+  for (const t of r.temperaments) {
+    if (!/^[a-z0-9-]+$/.test(t.id)) erreur(`identifiant de tempérament incorrect « ${t.id} »`);
+    for (const c of ['marge', 'stock', 'delaiProjet', 'patienceJours', 'poids']) if (!(t[c] > 0)) erreur(`le tempérament ${t.id} doit avoir « ${c} » positif`);
+    if (!t.reaction || !['baisse', 'ailleurs', 'alliance', 'stock'].includes(t.reaction.type)) erreur(`réaction inconnue pour le tempérament ${t.id}`);
+    if (t.reaction.type === 'baisse' && !(t.reaction.baisse > 0 && t.reaction.dureeJours > 0 && t.reaction.plancher > 0)) erreur(`réaction « baisse » incomplète pour ${t.id}`);
+    if (!['stock', 'prix', 'rien'].includes(t.rumeur)) erreur(`réaction aux rumeurs inconnue pour ${t.id}`);
+    r.temperamentParId[t.id] = t;
+  }
+  if (!r.temperaments.length) erreur('aucun tempérament');
+  const I = r.identites;
+  for (const c of ['prenoms', 'noms', 'formes', 'metiers', 'debuts']) if (!Array.isArray(I[c]) || !I[c].length) erreur(`pnj-identites.json : « ${c} » manquant`);
+  // Le site (type de bâtiment) qui sert de modèle à chaque recette : coûts, matériaux, taille d'emplacement.
+  r.siteDeRecette = {};
+  for (const s of r.sites) if (s.recette && !r.siteDeRecette[s.recette]) r.siteDeRecette[s.recette] = s;
+  for (const rec of r.recettes) {
+    if (rec.type === 'import') continue;
+    if (!r.siteDeRecette[rec.id] && r.villes.some((v) => v.socle[rec.id] || rec.partout)) erreur(`aucun type de site pour la recette « ${rec.id} » (sites.json)`);
+  }
+  // Lignes électriques : villes connues, pas de doublon, réseau connexe.
+  const vus = new Set();
+  const voisins = {};
+  r.lignes = [];
+  for (const l of r.reseauElectrique.lignes) {
+    if (!r.villeParId[l.de] || !r.villeParId[l.vers]) erreur(`ligne électrique vers une ville inconnue (${l.de} – ${l.vers})`);
+    const id = `${l.de}~${l.vers}`;
+    const inverse = `${l.vers}~${l.de}`;
+    if (l.de === l.vers || vus.has(id) || vus.has(inverse)) erreur(`ligne électrique en double ou boucle (${id})`);
+    vus.add(id);
+    (voisins[l.de] = voisins[l.de] || []).push(l.vers);
+    (voisins[l.vers] = voisins[l.vers] || []).push(l.de);
+    r.lignes.push({ id, de: l.de, vers: l.vers, km: r.distances[l.de][l.vers], capaciteMW: l.capaciteMW || null });
+  }
+  const atteintes = new Set([r.villes[0].id]);
+  const pile = [r.villes[0].id];
+  while (pile.length) for (const v of voisins[pile.pop()] || []) if (!atteintes.has(v)) { atteintes.add(v); pile.push(v); }
+  if (atteintes.size !== r.villes.length) erreur(`le réseau électrique n'est pas connexe (${atteintes.size} villes sur ${r.villes.length})`);
 }
 
 // Une ville convient-elle à un type de site ?

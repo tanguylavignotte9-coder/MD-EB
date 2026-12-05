@@ -19,6 +19,8 @@ const lieux = require('./lieux');
 const E = require('./entreprises');
 const matiere = require('./matiere');
 const reseau = require('./reseau');
+const usure = require('./usure');
+const entretien = require('./entretien');
 
 const RAISONS = {
   actif: 'En production',
@@ -36,6 +38,8 @@ const RAISONS = {
   chantier: 'Chantier : en attente des matériaux',
   reseau_sature: 'En service : le réseau n\'a pas eu besoin de votre courant ce pas-ci',
   arret_nuit: 'En attente : pas de soleil (ou pas d\'eau) en ce moment',
+  arret_usure: 'À l\'arrêt : site complètement usé (entretien nécessaire)',
+  ralenti_usure: 'Ralenti : site usé (rendement réduit)',
 };
 
 // Coût hors simulation d'une unité (pétrole brut au cours mondial).
@@ -85,6 +89,14 @@ function pasSite(ctx, ent, site, dtJ) {
   const type = regles.siteParId[site.type];
   const pop = etat.agents[`pop:${site.ville}`];
   const active = ent.statut === 'active';
+  // P5 : usure du site (selon sa production du pas précédent), puis entretien automatique.
+  const utilisation = type.recette && type.capaciteJour > 0 ? site.production.pas / (type.capaciteJour * dtJ) : 0;
+  site.usure = Math.min(1, (site.usure || 0) + usure.usureDuPas(regles, type, utilisation, dtJ).total);
+  if (site.usure >= regles.parametres.usure.alerte && !site.alerteUsure) {
+    site.alerteUsure = true;
+    ctx.notifier(ent.compteId, { type: 'site', entreprise: ent.id, texte: `${site.nom} est usé à ${Math.round(site.usure * 100)} % : son rendement baisse. Entretenez-le (matériaux sur place).`, lien: `#/entreprises/${ent.id}/site/${site.id}` });
+  } else if (site.usure < regles.parametres.usure.seuilGene) site.alerteUsure = false;
+  entretien.entretienAuto(ctx, ent, site);
   site.production.pas = 0;
 
   // 1. Salaires (chômage technique en cessation d'activité).
@@ -111,7 +123,9 @@ function pasSite(ctx, ent, site, dtJ) {
   if (rec.centrale) return; // le réseau appelle la centrale (reseau.js)
   // Un événement (mauvaise récolte, pénurie...) peut réduire la capacité de tous les producteurs de la ville.
   const facteurMonde = ctx.effets ? ctx.effets.production(site.ville, rec.sortie) : 1;
-  const capacite = type.capaciteJour * (site.employes / type.employesMax) * dtJ * facteurMonde;
+  const rendementUsure = usure.rendement(regles, site.usure || 0);
+  const capacite = type.capaciteJour * (site.employes / type.employesMax) * dtJ * facteurMonde * rendementUsure;
+  if (rendementUsure <= 0) return notifierArret(ctx, ent, site, 'arret_usure');
   if (capacite <= 0) return notifierArret(ctx, ent, site, 'arret_personnel');
   let q = capacite;
   let raison = null;
@@ -160,6 +174,7 @@ function pasSite(ctx, ent, site, dtJ) {
     site.production.jour += q;
   }
   let etatProd = 'actif';
+  if (!raison && rendementUsure < 0.999) etatProd = 'ralenti_usure';
   if (raison && q < capacite * 0.999) etatProd = q <= capacite * 0.05 ? `arret_${raison}` : `ralenti_${raison === 'tresorerie' ? 'intrants' : raison}`;
   site.raison = raison;
   if (raison === 'tresorerie' && q <= capacite * 0.05) etatProd = 'arret_tresorerie';

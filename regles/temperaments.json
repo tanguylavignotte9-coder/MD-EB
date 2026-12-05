@@ -1,0 +1,29 @@
+{
+  "_commentaire": "Tempéraments des entreprises PNJ (P5). Chaque société PNJ en a un, tiré au sort à sa création (selon le poids) ; il guide ses décisions et se lit sur son profil public. Réglages : marge = facteur appliqué à la marge visée (0,5 = moitié moins chère que la normale) ; stock = facteur sur les stocks de sécurité (heures de ventes) ; delaiProjet = facteur sur le nombre de jours de pénurie durable avant d'investir (0,5 = investit deux fois plus vite) ; patienceJours = nombre de jours de pertes avant de fermer ou vendre un site ; reaction = ce que fait l'entreprise quand un concurrent (joueur ou PNJ) s'installe à côté : 'baisse' (baisse ciblée des prix de baisse × pendant dureeJours jours, jamais sous son coût de revient × plancher), 'ailleurs' (cherche un autre marché : son prochain projet évite cette ville), 'alliance' (s'allie à une société voisine, avec achats préférentiels), 'stock' (constitue du stock et ne change pas ses prix) ; rayonKm = distance maximale à sa ville d'origine pour ses nouveaux sites (null = aucune limite) ; specialiste = n'investit que dans sa propre filière ; rumeur = réaction à une rumeur d'événement : 'stock' (stocke davantage pendant rumeurDureeJours jours), 'prix' (monte ses prix de rumeurPrix), 'rien' ; fleet = pour les transporteurs : renouvellement (part de la durée de vie à partir de laquelle on remplace) et reserve (part de véhicules en plus du besoin moyen). poids = probabilité relative d'être attribué.",
+  "temperaments": [
+    { "id": "prudent", "nom": "Prudent", "poids": 3,
+      "description": "Garde de gros stocks, vise une marge confortable, n'investit qu'après une longue pénurie et ferme vite ce qui perd de l'argent.",
+      "marge": 1.15, "stock": 1.6, "delaiProjet": 1.6, "patienceJours": 14, "reaction": { "type": "stock" }, "rayonKm": 500, "specialiste": false,
+      "rumeur": "stock", "rumeurDureeJours": 6, "rumeurPrix": 0, "flotte": { "renouvellement": 0.75, "reserve": 0.15 } },
+    { "id": "agressif", "nom": "Agressif sur les prix", "poids": 2,
+      "description": "Rogne sa marge pour gagner des parts de marché et baisse ses prix dès qu'un concurrent s'installe dans sa ville.",
+      "marge": 0.55, "stock": 0.9, "delaiProjet": 1.0, "patienceJours": 35, "reaction": { "type": "baisse", "baisse": 0.08, "dureeJours": 30, "plancher": 0.96 }, "rayonKm": null, "specialiste": false,
+      "rumeur": "rien", "rumeurDureeJours": 0, "rumeurPrix": 0, "flotte": { "renouvellement": 0.9, "reserve": 0.05 } },
+    { "id": "batisseur", "nom": "Bâtisseur", "poids": 2,
+      "description": "Investit tôt et souvent, agrandit ses sites et supporte longtemps des pertes pour grandir.",
+      "marge": 1.0, "stock": 1.1, "delaiProjet": 0.5, "patienceJours": 70, "reaction": { "type": "stock" }, "rayonKm": null, "specialiste": false,
+      "rumeur": "stock", "rumeurDureeJours": 4, "rumeurPrix": 0, "flotte": { "renouvellement": 0.85, "reserve": 0.25 } },
+    { "id": "opportuniste", "nom": "Opportuniste", "poids": 2,
+      "description": "Suit les rumeurs, monte ses prix quand une pénurie se profile, change de marché dès qu'un concurrent arrive et ferme sans état d'âme.",
+      "marge": 1.05, "stock": 0.8, "delaiProjet": 0.7, "patienceJours": 10, "reaction": { "type": "ailleurs" }, "rayonKm": null, "specialiste": false,
+      "rumeur": "prix", "rumeurDureeJours": 4, "rumeurPrix": 0.06, "flotte": { "renouvellement": 0.95, "reserve": 0.0 } },
+    { "id": "local", "nom": "Local et fidèle", "poids": 2,
+      "description": "Reste près de chez lui, s'allie avec ses voisins (achats préférentiels) et ne cherche pas à écraser personne.",
+      "marge": 0.95, "stock": 1.25, "delaiProjet": 1.3, "patienceJours": 45, "reaction": { "type": "alliance" }, "rayonKm": 150, "specialiste": false,
+      "rumeur": "stock", "rumeurDureeJours": 4, "rumeurPrix": 0, "flotte": { "renouvellement": 0.8, "reserve": 0.2 } },
+    { "id": "specialiste", "nom": "Spécialiste d'une filière", "poids": 2,
+      "description": "Ne fait qu'un seul métier et le fait bien : investit dans sa filière, défend ses prix par petites baisses ciblées.",
+      "marge": 1.0, "stock": 1.15, "delaiProjet": 0.9, "patienceJours": 40, "reaction": { "type": "baisse", "baisse": 0.04, "dureeJours": 20, "plancher": 1.0 }, "rayonKm": null, "specialiste": true,
+      "rumeur": "stock", "rumeurDureeJours": 4, "rumeurPrix": 0, "flotte": { "renouvellement": 0.8, "reserve": 0.1 } }
+  ]
+}

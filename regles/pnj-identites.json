@@ -1,0 +1,35 @@
+{
+  "_commentaire": "Matériaux pour fabriquer l'identité des entreprises PNJ (P5) : nom, dirigeant fictif, histoire courte. Tout est tiré au sort par un générateur à graine : même monde, mêmes entreprises. Les noms, dirigeants et lieux sont fictifs. prefixes = début du nom de l'entreprise selon sa recette (ou son rôle), suivi d'un nom de famille ; formes = formes juridiques pour les noms sans nom de famille.",
+  "prenoms": ["Aurélien", "Béatrice", "Camille", "Damien", "Élodie", "Fabrice", "Gaëlle", "Hugo", "Isabelle", "Julien", "Karim", "Laure", "Mathieu", "Nadia", "Olivier", "Pascale", "Quentin", "Renée", "Sylvain", "Thérèse", "Urbain", "Valérie", "Xavier", "Yann", "Zoé", "Antoine", "Brigitte", "Clément", "Delphine", "Étienne", "Florence", "Gilles", "Hélène", "Ismaël", "Jocelyne", "Kévin", "Lucie", "Marc", "Noémie", "Patrice"],
+  "noms": ["Garnier", "Lefèvre", "Marchand", "Delmas", "Bouvier", "Perrin", "Roussel", "Vasseur", "Chevalier", "Brunet", "Maillard", "Colin", "Fabre", "Gaillard", "Hamon", "Jacquet", "Klein", "Lemaire", "Masson", "Nicolas", "Olivier", "Payet", "Quéré", "Rolland", "Schmitt", "Tessier", "Vidal", "Weber", "Barbier", "Carpentier", "Dubois", "Étienne", "Faure", "Giraud", "Huet", "Imbert", "Joly", "Lacroix", "Moreau", "Navarro", "Pelletier", "Renard", "Sauvage", "Thibault", "Vincent", "Aubry", "Blanchard", "Cordier", "Dumas", "Esnault"],
+  "prefixes": {
+    "meunerie": ["Moulins", "Minoterie"], "boulangerie": ["Boulangeries", "Fournils", "Maison"], "culture-cereales": ["Fermes", "Domaines", "Exploitations"],
+    "culture-betterave": ["Betteraves", "Plaines", "Exploitations"], "sucrerie": ["Sucreries", "Raffinerie sucrière"], "elevage-laitier": ["Fermes", "Laiteries", "Domaines"],
+    "fromagerie": ["Fromageries", "Maison", "Crémeries"], "elevage-bovin": ["Élevages", "Fermes", "Domaines"], "abattage": ["Abattoirs", "Viandes", "Boucheries"],
+    "viticulture": ["Vignobles", "Domaines", "Châteaux"], "vinification": ["Chais", "Caves", "Maison"], "verrerie": ["Verreries", "Cristalleries"],
+    "exploitation-forestiere": ["Forêts", "Bois", "Exploitations"], "sciage": ["Scieries", "Bois"], "ameublement": ["Meubles", "Ébénisteries", "Ateliers"],
+    "papeterie": ["Papeteries", "Papiers"], "cartonnerie": ["Cartonneries", "Emballages"], "carriere-calcaire": ["Carrières", "Chaux"],
+    "cimenterie": ["Ciments", "Cimenteries"], "centrale-beton": ["Bétons", "Bétons et Granulats"], "sabliere": ["Sablières", "Granulats"],
+    "mine-fer": ["Mines", "Minerais"], "siderurgie": ["Aciéries", "Forges"], "electromenager": ["Électroménager", "Ateliers"],
+    "raffinage": ["Raffineries", "Pétroles"], "plasturgie": ["Plastiques", "Plasturgie"], "centrale-nucleaire": ["Énergie Nucléaire", "Atome"],
+    "centrale-thermique": ["Énergie Thermique", "Charbon et Énergie"], "centrale-hydraulique": ["Hydro", "Énergie des Eaux"], "centrale-solaire": ["Solaire", "Énergie Soleil"],
+    "negoce": ["Négoce", "Comptoir", "Distribution"], "douane": ["Maritime", "Transit"], "transport": ["Transports", "Routiers", "Convois"]
+  },
+  "formes": ["SA", "SAS", "et Fils", "et Cie", "Frères", "Associés"],
+  "metiers": ["ancien ouvrier", "ancienne comptable", "fils d'agriculteur", "ancienne ingénieure", "ex-négociant", "héritière d'une entreprise familiale", "ancien commercial", "ingénieur", "ancienne cheffe d'équipe", "ex-banquier"],
+  "debuts": [
+    "Fondée en {annee} à {ville} par {dirigeant}, {metier}.",
+    "{dirigeant}, {metier}, lance l'entreprise en {annee} depuis {ville}.",
+    "Née en {annee} dans un atelier de {ville}, l'entreprise est dirigée par {dirigeant}, {metier}."
+  ],
+  "evolutions": {
+    "prudent": "Elle a toujours préféré la prudence : de gros stocks, des marges confortables, peu de dettes.",
+    "agressif": "Elle s'est fait un nom en cassant les prix et ne laisse aucun concurrent s'installer tranquille.",
+    "batisseur": "Elle ne cesse de grandir : chaque bénéfice finit en béton, en acier ou en camions.",
+    "opportuniste": "Elle change de métier et de ville au gré des prix et des rumeurs.",
+    "local": "Elle reste fidèle à sa région, à ses fournisseurs et à ses voisins.",
+    "specialiste": "Elle ne connaît qu'un métier et s'y tient."
+  },
+  "gestionnaireReseau": { "nom": "Haute Tension de France (HTF)", "dirigeant": "Aurélien Vasseur", "siege": "paris", "annee": 1999,
+    "histoire": "Fondée en 1999 à Paris, HTF construit et entretient les lignes à haute tension du pays. Elle ne produit ni ne vend de courant : elle encaisse un péage sur chaque mégawattheure transporté, entretient ses pylônes avec de l'acier et du béton, et renforce les lignes que la congestion étouffe." }
+}

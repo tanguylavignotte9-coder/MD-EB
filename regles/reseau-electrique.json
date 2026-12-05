@@ -1,0 +1,16 @@
+{
+  "_commentaire": "Lignes à haute tension entre les villes (P5). Chaque ligne relie deux villes ; sa longueur est la distance routière entre elles (regles/distances.json). Le courant va d'une centrale à une ville en suivant le chemin le plus court sur ces lignes. Une ligne a une capacité en MW (capaciteMW) : si elle est absente, elle est calculée au chargement des règles = le flux de la pointe du soir (sans soleil) × parametres.reseau.margeCapacite, avec au moins parametres.reseau.capaciteMinMW. Pertes = parametres.reseau.pertesParCentKm par tranche de 100 km, péage = parametres.reseau.peageParMWhCentKm (centimes par MWh et par tranche de 100 km) versé au gestionnaire du réseau. Ajouter une ligne = ajouter une ligne ici.",
+  "lignes": [
+    { "de": "paris", "vers": "reims" }, { "de": "paris", "vers": "lille" }, { "de": "paris", "vers": "le-havre" },
+    { "de": "paris", "vers": "dijon" }, { "de": "paris", "vers": "rennes" }, { "de": "paris", "vers": "limoges" },
+    { "de": "paris", "vers": "clermont-ferrand" }, { "de": "lille", "vers": "dunkerque" }, { "de": "lille", "vers": "reims" },
+    { "de": "reims", "vers": "metz" }, { "de": "metz", "vers": "strasbourg" }, { "de": "strasbourg", "vers": "dijon" },
+    { "de": "dijon", "vers": "lyon" }, { "de": "dijon", "vers": "reims" }, { "de": "lyon", "vers": "grenoble" },
+    { "de": "lyon", "vers": "clermont-ferrand" }, { "de": "lyon", "vers": "marseille" }, { "de": "grenoble", "vers": "marseille" },
+    { "de": "grenoble", "vers": "nice" }, { "de": "marseille", "vers": "nice" }, { "de": "marseille", "vers": "montpellier" },
+    { "de": "montpellier", "vers": "toulouse" }, { "de": "montpellier", "vers": "clermont-ferrand" }, { "de": "toulouse", "vers": "bordeaux" },
+    { "de": "toulouse", "vers": "limoges" }, { "de": "bordeaux", "vers": "limoges" }, { "de": "bordeaux", "vers": "nantes" },
+    { "de": "nantes", "vers": "rennes" }, { "de": "rennes", "vers": "brest" }, { "de": "le-havre", "vers": "rennes" },
+    { "de": "limoges", "vers": "clermont-ferrand" }, { "de": "nantes", "vers": "limoges" }, { "de": "le-havre", "vers": "lille" }
+  ]
+}
