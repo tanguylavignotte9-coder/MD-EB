@@ -21,6 +21,7 @@ const { spawn } = require('node:child_process');
 const cfg = require('./config');
 const orch = require('./orchestrateur');
 const { comparer, comparaisonMarkdown } = require('./comparaison');
+const bloc = require('./bloc');
 const { chargerRegles } = require('../regles');
 
 const PORT_DEFAUT = 3210;
@@ -150,6 +151,19 @@ function creerServeur({ port, racine = cfg.DOSSIER_RAPPORTS, portJeu, quitter } 
     if (req.headers['x-banc'] !== '1') return erreur(res, 403, 'en-tête X-Banc manquant');
     const corps = await lireCorps(req);
     if (chemin === '/api/valider') return json(res, resumeValidation(cfg.valider(corps.config || {})));
+    // Coller un bloc de configuration : vérifie, convertit et résume les changements ; ne lance JAMAIS rien.
+    if (chemin === '/api/importer') {
+      const passages = orch.listerPassages(racine);
+      const r = bloc.depuisBloc(corps.texte, { passages, coeurs: corps.actuelle ? corps.actuelle.coeurs : undefined });
+      if (!r.ok) return json(res, { ok: false, erreurs: r.erreurs, avertissements: r.avertissements || [] });
+      const changements = bloc.changements(corps.actuelle || {}, r.config, { comparerAvant: corps.comparerActuel, comparerApres: r.comparerAvec, passages });
+      return json(res, { ...r, changements });
+    }
+    // Copier la configuration en cours : le même format.
+    if (chemin === '/api/exporter') {
+      const passages = orch.listerPassages(racine);
+      return json(res, { texte: bloc.texteBloc(bloc.versBloc(corps.config || {}, { comparerAvec: corps.comparerAvec, passages })) });
+    }
     if (chemin === '/api/lancer') {
       if (enCours()) return erreur(res, 409, 'un passage est déjà en cours : arrêtez-le ou attendez sa fin');
       const v = cfg.valider(corps.config || {});

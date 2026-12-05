@@ -64,6 +64,7 @@ Le temps de calcul est payant.
 - **Aucune création d'argent cachée** : chaque source et chaque puits sont visibles, et l'identité « masse = sources − puits » doit tenir.
 - Les **robots** jouent comme des joueurs prévoyants ; leurs réglages (en tête des fichiers de `server/robots/`) servent à mesurer, ce ne sont pas des règles du jeu.
 - Chaque réglage modifié : entrée dans `docs/JOURNAL-EQUILIBRAGE.md` (valeur avant / après, raison, mesure) et décision dans `docs/DECISIONS.md`.
+- **À la fin de chaque tour d'équilibrage**, donner la configuration du prochain passage sous forme de **bloc `mdeb-banc`** (format : `server/banc/bloc.js`, `docs/EQUILIBRAGE.md`), dans un bloc de code, prêt à coller avec le bouton « Coller une configuration » du banc (ou `node scripts/banc.js --config bloc.json`). Le bloc nomme explicitement le passage et le passage à comparer (par son nom).
 - Un nettoyage ne change pas le jeu : **empreinte identique** (`npm run empreinte -- --comparer …`). Un écart d'empreinte est soit un bug, soit un changement voulu et expliqué.
 
 ## Ce qu'il faut rendre à la fin d'une tâche

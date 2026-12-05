@@ -169,6 +169,7 @@ Mode d'emploi : [EQUILIBRAGE.md](EQUILIBRAGE.md). Le banc fait tourner le **mêm
 | Module | Rôle |
 |---|---|
 | `config.js` | Configuration d'un passage : préréglages (`equilibrage/configs/`), vérification, estimation de durée, liste des scénarios |
+| `bloc.js` | Bloc de configuration à copier-coller (« mdeb-banc ») : bloc → configuration (clés inconnues refusées, passage à comparer donné par son nom), configuration → bloc, résumé des changements |
 | `monde.js` | Construit le monde d'une simulation (scénario, graine) : règles avec réglages d'essai, événements, robots |
 | `execution.js` | Exécute une simulation jour par jour et relève les mesures (fournit aussi l'empreinte de l'état final) |
 | `worker.js` | Un « cœur » : une simulation dans un fil d'exécution séparé |

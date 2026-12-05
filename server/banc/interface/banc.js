@@ -187,7 +187,7 @@
   async function lancer() {
     $('#lancer').disabled = true;
     const sel = $('#comparer-avec').value;
-    const r = await api('/api/lancer', { config, comparerAvec: sel === 'aucun' ? null : sel }).catch((e) => ({ erreur: e.message }));
+    const r = await api('/api/lancer', { config, comparerAvec: sel === 'aucun' || sel === '' ? null : sel }).catch((e) => ({ erreur: e.message }));
     if (r.lance) { $('#message-lancer').textContent = ''; montrer('suivre'); }
     else { $('#message-lancer').innerHTML = `<span class="erreur">${echapper(r.erreur || (r.erreurs || []).join(' '))}</span>`; $('#lancer').disabled = false; }
   }
@@ -197,6 +197,50 @@
     if (!titre) return;
     const r = await api('/api/enregistrer', { config, titre }).catch((e) => ({ erreur: e.message }));
     $('#message-lancer').textContent = r.fichier ? `Enregistrée dans ${r.fichier}.` : `Non enregistrée : ${r.erreur || (r.erreurs || []).join(' ')}`;
+  }
+
+  // ------------------------------------------------------------------ coller / copier un bloc de configuration
+  // Format : voir server/banc/bloc.js ({ "mdeb-banc": 1, ... }). Coller remplit le formulaire, ne lance jamais rien.
+  function choixComparaison() { const s = $('#comparer-avec').value; return s === 'aucun' ? null : s; }
+  function choisirComparaison(valeur) {
+    const sel = $('#comparer-avec');
+    const v = valeur === null ? 'aucun' : valeur;
+    if (![...sel.options].some((o) => o.value === v)) sel.insertAdjacentHTML('beforeend', v === '' ? '<option value="">(vide : aucune comparaison)</option>' : `<option value="${echapper(v)}">${echapper(v)}</option>`);
+    sel.value = v;
+  }
+  function ouvrirZoneCollage(aide, texte) {
+    $('#collage').hidden = false;
+    $('#collage-aide').textContent = aide;
+    $('#collage-texte').value = texte || '';
+    $('#collage-appliquer').hidden = Boolean(texte);
+    $('#collage-texte').focus();
+    if (texte) $('#collage-texte').select();
+  }
+  async function appliquerCollage(texte) {
+    const r = await api('/api/importer', { texte, actuelle: config, comparerActuel: choixComparaison() }).catch((e) => ({ ok: false, erreurs: [e.message] }));
+    if (!r.ok) {
+      $('#collage-message').innerHTML = `<p class="erreur"><strong>Configuration refusée</strong> (le formulaire n'a pas changé) :</p><ul class="erreur">${r.erreurs.map((x) => `<li>${echapper(x)}</li>`).join('')}</ul>`;
+      return;
+    }
+    chargerConfig(r.config);
+    choisirComparaison(r.comparerAvec);
+    $('#depart-description').textContent = 'Configuration collée.';
+    $('#collage').hidden = true;
+    const ch = r.changements.length ? `<ul>${r.changements.map((x) => `<li><code>${echapper(x)}</code></li>`).join('')}</ul>` : '<p class="doux">Aucun changement par rapport au formulaire.</p>';
+    const msg = [...r.messages].map((x) => `<p class="erreur">${echapper(x)}</p>`).join('');
+    $('#collage-message').innerHTML = `<p class="ok"><strong>Configuration collée : ${r.changements.length} changement(s).</strong> Rien n'est lancé : vérifiez, puis cliquez sur Lancer.</p>${msg}${ch}`;
+  }
+  async function collerConfig() {
+    let texte = null;
+    try { texte = await navigator.clipboard.readText(); } catch { texte = null; }
+    if (texte && texte.trim()) { $('#collage').hidden = true; await appliquerCollage(texte); return; }
+    ouvrirZoneCollage('Le navigateur n\'a pas donné accès au presse-papiers : collez le bloc ici (Ctrl+V), puis cliquez sur Appliquer.');
+  }
+  async function copierConfig() {
+    const r = await api('/api/exporter', { config, comparerAvec: choixComparaison() }).catch((e) => ({ erreur: e.message }));
+    if (!r.texte) { $('#collage-message').innerHTML = `<p class="erreur">${echapper(r.erreur || 'copie impossible')}</p>`; return; }
+    try { await navigator.clipboard.writeText(r.texte); $('#collage-message').innerHTML = '<p class="ok">Configuration copiée (bloc « mdeb-banc »).</p>'; $('#collage').hidden = true; }
+    catch { ouvrirZoneCollage('Copie refusée par le navigateur : le bloc est sélectionné ci-dessous, copiez-le avec Ctrl+C.', r.texte); }
   }
 
   // ------------------------------------------------------------------ écran SUIVRE
@@ -304,6 +348,10 @@
     for (const b of $$('.onglet')) b.addEventListener('click', () => montrer(b.dataset.ecran));
     $('#lancer').addEventListener('click', lancer);
     $('#enregistrer').addEventListener('click', enregistrer);
+    $('#coller-config').addEventListener('click', collerConfig);
+    $('#copier-config').addEventListener('click', copierConfig);
+    $('#collage-appliquer').addEventListener('click', () => appliquerCollage($('#collage-texte').value));
+    $('#collage-fermer').addEventListener('click', () => { $('#collage').hidden = true; });
     $('#arreter').addEventListener('click', async () => { if (confirm('Arrêter tous les calculs de ce passage ? (le rapport ne sera pas écrit)')) await api('/api/arreter', {}); });
     $('#voir-rapport').addEventListener('click', async () => { const e = await api('/api/suivi'); montrer('resultats'); await chargerPassages(); if (e.id) ouvrirPassage(e.id); });
     $('#liste-passages').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) ouvrirPassage(tr.dataset.id); });

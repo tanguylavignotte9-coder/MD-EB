@@ -4,7 +4,8 @@
  *
  *   node scripts/banc.js --interface                 ouvre la mini-interface (utilisé par banc.bat)
  *   node scripts/banc.js --prereglage rapide          lance un préréglage (rapide, standard, complet, reference, demo)
- *   node scripts/banc.js --config fichier.json        lance une configuration enregistrée
+ *   node scripts/banc.js --config fichier.json        lance une configuration enregistrée, ou un bloc
+ *                                                     « mdeb-banc » (celui du bouton « Copier la configuration »)
  *   node scripts/banc.js --config f.json --valider    vérifie seulement la configuration et estime la durée
  *
  * Options : --coeurs N (nombre de cœurs), --serie (une simulation après l'autre, dans ce processus),
@@ -15,6 +16,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const cfg = require('../server/banc/config');
+const bloc = require('../server/banc/bloc');
 
 function lireArgs(argv) {
   const a = {};
@@ -30,6 +32,7 @@ function lireArgs(argv) {
 
 function chargerConfig(args) {
   let c = {};
+  let comparerAvec;
   if (args.prereglage) {
     const p = cfg.prereglages().find((x) => x.config.prereglage === args.prereglage || x.fichier === `prereglage-${args.prereglage}.json`);
     if (!p) throw new Error(`Préréglage inconnu « ${args.prereglage} » (connus : ${cfg.prereglages().map((x) => x.config.prereglage).join(', ')}).`);
@@ -37,14 +40,26 @@ function chargerConfig(args) {
   }
   if (args.config && args.config !== true) {
     const f = path.resolve(args.config);
-    const brut = JSON.parse(fs.readFileSync(f, 'utf8'));
-    c = cfg.fusionner(c, brut.config || brut); // un préréglage ou une configuration simple
-    delete c._validation;
+    const texte = fs.readFileSync(f, 'utf8');
+    if (texte.includes(`"${bloc.MARQUEUR}"`)) {
+      // Un bloc de configuration (copié depuis le banc ou donné dans une discussion).
+      const { listerPassages } = require('../server/banc/orchestrateur');
+      const passages = listerPassages();
+      const r = bloc.depuisBloc(texte, { passages, coeurs: 0 });
+      if (!r.ok) throw new Error(`Bloc de configuration refusé :\n  - ${r.erreurs.join('\n  - ')}`);
+      for (const m of r.messages) console.log(`Attention : ${m}`);
+      c = r.config;
+      comparerAvec = r.comparerAvec === '' ? null : r.comparerAvec;
+    } else {
+      const brut = JSON.parse(texte);
+      c = cfg.fusionner(c, brut.config || brut); // un préréglage ou une configuration simple
+      delete c._validation;
+    }
   }
   if (args.coeurs) c.coeurs = Number(args.coeurs);
   if (args.nom) c.nom = String(args.nom);
   if (args.note) c.note = String(args.note);
-  return c;
+  return { config: c, comparerAvec };
 }
 
 async function main() {
@@ -59,7 +74,7 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const config = chargerConfig(args);
+  const { config, comparerAvec } = chargerConfig(args);
   const v = cfg.valider(config);
   for (const a of v.avertissements) console.log(`Attention : ${a}`);
   if (!v.ok) { for (const e of v.erreurs) console.error(`ERREUR : ${e}`); process.exitCode = 2; return; }
@@ -69,7 +84,7 @@ async function main() {
   let derniere = 0;
   const p = lancerPassage(config, {
     serie: Boolean(args.serie),
-    comparerAvec: args.comparer === 'aucun' ? null : args.comparer && args.comparer !== true ? args.comparer : 'precedent',
+    comparerAvec: args.comparer === 'aucun' ? null : args.comparer && args.comparer !== true ? args.comparer : comparerAvec !== undefined ? comparerAvec : 'precedent',
     surEvenement: (ev) => {
       if (ev.type !== 'progres' || Date.now() - derniere < 1000) return;
       derniere = Date.now();

@@ -17,6 +17,15 @@ Registre de **chaque** changement d'équilibrage, dans l'ordre. Règle : une hyp
 
 ## Registre
 
+### 2026-12-05 — Objectifs du banc : spéculateur et masse monétaire (décisions, pas de réglage du jeu)
+
+- **Spéculateur** : il est jugé seulement dans les scénarios **avec événements** (`metiersAvecEvenements`). Sans événement, son rendement est mesuré et affiché, mais il n'est pas évalué. Raison : sans événement, la spéculation n'a pas d'objet. Dans « complet test 1 », il faisait échouer les objectifs « métiers » de la référence sans événement.
+- **Masse monétaire** : l'objectif `masse.stabilite` est scindé en deux.
+  - `masse.derive` : pente sur l'année ≤ 3 % par 90 jours.
+  - `masse.saisonnalite` : amplitude des moyennes mensuelles ≤ 12 % de la moyenne de l'année.
+  - L'écart à une référence de janvier n'est plus un critère : une saison régulière n'est pas une instabilité.
+- Effet attendu : seuls les jugements changent, le monde simulé est le même. La comparaison avec « complet test 1 » signale ces objectifs comme « sans équivalent ».
+
 ### 2026-12-05 — Tour 1, cause A : démarrage instable (négociants sans stock « en route »)
 
 - Problème (rapport « complet test 1 ») : J4–J6, des prix hors bornes (jusqu'à ×4,13 et ×2,62 le prix de départ) ; pire jour des essentiels 55,9 % (pain à Rennes).

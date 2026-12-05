@@ -31,6 +31,19 @@
           <select id="depart"></select>
         </label>
         <p id="depart-description" class="doux"></p>
+        <div class="boutons">
+          <button type="button" id="coller-config">Coller une configuration</button>
+          <button type="button" id="copier-config">Copier la configuration</button>
+        </div>
+        <div id="collage" hidden>
+          <p id="collage-aide" class="doux"></p>
+          <textarea id="collage-texte" rows="8" spellcheck="false"></textarea>
+          <div class="boutons" id="collage-boutons">
+            <button type="button" id="collage-appliquer" class="principal">Appliquer</button>
+            <button type="button" id="collage-fermer">Fermer</button>
+          </div>
+        </div>
+        <div id="collage-message"></div>
         <div class="ligne">
           <label>Nom du passage <input type="text" data-cle="nom" maxlength="60"></label>
         </div>

@@ -17,9 +17,52 @@ Les résultats vont dans `equilibrage/rapports/<date>-<heure>-<nom>/` : `RAPPORT
 
 ## Les trois écrans
 
-1. **Configurer** — partir d'un préréglage, d'une configuration enregistrée ou de celle d'un passage précédent ; tout régler (voir ci-dessous) ; la vérification et l'**estimation de durée** se mettent à jour à chaque changement ; **Lancer** ; **Enregistrer la configuration** (dans `equilibrage/configs/`). Les objectifs sont affichés en lecture seule.
+1. **Configurer** — partir d'un préréglage, d'une configuration enregistrée, de celle d'un passage précédent ou d'un **bloc collé** (« Coller une configuration ») ; tout régler (voir ci-dessous) ; la vérification et l'**estimation de durée** se mettent à jour à chaque changement ; **Lancer** ; **Enregistrer la configuration** (dans `equilibrage/configs/`). Les objectifs sont affichés en lecture seule.
 2. **Suivre** — avancement global (jours simulés, écoulé, temps restant, vitesse totale et par cœur) et par simulation (scénario × graine : jour, ms par pas, statut) ; **Arrêter** stoppe tous les calculs (aucun rapport n'est écrit ; `config.json` reste, pour relancer).
 3. **Résultats** — liste des passages (nom, date, préréglage, statut, objectifs atteints, conservation) ; le rapport s'affiche dans la page ; **Comparer avec** un autre passage au choix ; **Copier le rapport** (Markdown, à coller dans une discussion) ; **Ouvrir le dossier** ; **Reprendre cette configuration** (relance à l'identique en un clic) ; **Annexe : diagnostics**.
+
+## Coller et copier une configuration (bloc « mdeb-banc »)
+
+Sur l'écran **Configurer** :
+
+- **Copier la configuration** met dans le presse-papiers un bloc JSON qui décrit tout le formulaire.
+- **Coller une configuration** lit un tel bloc, le vérifie avec les mêmes contrôles que le formulaire, **remplit** le formulaire et liste ce qui a changé.
+  - Coller **ne lance jamais** le passage : on vérifie, puis on clique sur Lancer.
+  - Si le navigateur refuse l'accès au presse-papiers, une zone de texte s'ouvre : on y colle le bloc (Ctrl+V), puis on clique sur Appliquer.
+
+En ligne de commande, le même bloc s'utilise avec `node scripts/banc.js --config bloc.json` (ajouter `--valider` pour seulement vérifier).
+
+```json
+{
+  "mdeb-banc": 1,
+  "nom": "tour 1 - demarrage reseau pnj",
+  "note": "hypothèse et effet attendu",
+  "prereglage": "complet",
+  "jours": 365,
+  "dateDepart": "2026-01-01",
+  "graines": [1, 2, 3, 4, 5],
+  "evenements": {"mode": "hasard", "types": [], "frequence": 1, "isoles": false, "isolesJour": 21, "isolesVille": null},
+  "saisons": true,
+  "robots": {"mode": "grille", "metiers": ["producteur", "transporteur"], "villes": ["paris", "lyon"], "parCase": 1, "filieres": [], "vehicules": ["semi-remorque"]},
+  "mecanismes": {"concurrents": true, "secours": true, "congestion": true},
+  "scenarios": {"sansEvenement": true, "sansConcurrents": false, "sansSecours": false, "sansCongestion": false},
+  "reglagesEssai": {},
+  "balayage": null,
+  "options": {"mesurerBase": false},
+  "comparerAvec": "complet test 1"
+}
+```
+
+Règles du format :
+
+- **Marqueur obligatoire** : `"mdeb-banc": 1`.
+- **Clés facultatives** : une clé absente prend la valeur du préréglage de base (`prereglage`), sinon la valeur par défaut du banc.
+- **Clé inconnue refusée** : le message nomme la clé et les clés possibles.
+- **Graines** : `graines` est une liste exacte, ou un nombre (`3` donne les graines 1, 2 et 3).
+- **Cœurs** : `coeurs` est facultatif. Absent, le banc garde le réglage de ce PC ; la copie ne le met pas.
+- **Comparaison** : `comparerAvec` est le **nom** d'un passage (le plus récent passage terminé de ce nom), `"precedent"`, ou `null` pour aucune comparaison. Si aucun passage de ce nom n'existe sur ce PC, le banc le dit et laisse le choix vide (aucune comparaison).
+
+**Consigne permanente** : à la fin de chaque tour d'équilibrage, Claude Code donne le bloc du prochain passage, prêt à coller, dans un bloc de code.
 
 ## Les options de configuration
 
