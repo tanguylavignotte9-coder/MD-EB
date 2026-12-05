@@ -117,6 +117,7 @@
     "plafondAchatMateriaux": 1.6,
     "tensionPrix": 1.3,
     "tensionJoursMin": 4,
+    "tensionPartRegionale": 0.2,
     "partDemandeNouveauSite": 0.1,
     "extensionPart": 0.25,
     "extensionUtilisationMin": 0.92,

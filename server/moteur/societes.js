@@ -313,6 +313,7 @@ function majTension(ctx) {
     let poids = 0;
     let sat = 0;
     let poidsSat = 0;
+    let poidsTendu = 0; // demande des villes où la pénurie est locale (une région en manque suffit à pousser un investissement)
     for (const v of regles.villes) {
       const m = etat.marches[ordres.cleMarche(v.id, p)];
       const base = regles.prixDepart[v.id][p];
@@ -320,11 +321,14 @@ function majTension(ctx) {
       if (m.dernierPrix && base && d > 0) { somme += d * m.dernierPrix / base; poids += d; }
       const pop = etat.agents[`pop:${v.id}`];
       if (pop.satisfaction && pop.satisfaction[p] !== undefined && d > 0) { sat += d * pop.satisfaction[p]; poidsSat += d; }
+      const satV = pop.satisfaction && pop.satisfaction[p];
+      if (d > 0 && ((satV !== undefined && satV < P.tensionSatisfaction - 0.05) || (m.dernierPrix && base && m.dernierPrix / base > P.tensionPrix))) poidsTendu += d;
     }
+    const partTendue = (regles.demandeTotale && regles.demandeTotale[p]) ? poidsTendu / regles.demandeTotale[p] : (poids > 0 ? poidsTendu / poids : 0);
     const t = etat.tension[p] || { j: 0, ratio: 1, sat: 1 };
     t.ratio = poids > 0 ? somme / poids : 1;
     t.sat = poidsSat > 0 ? sat / poidsSat : 1;
-    const tendu = t.sat < P.tensionSatisfaction || t.ratio > P.tensionPrix;
+    const tendu = t.sat < P.tensionSatisfaction || t.ratio > P.tensionPrix || partTendue >= (P.tensionPartRegionale || 0.2);
     t.j = tendu ? t.j + 1 : Math.max(0, t.j - 1);
     etat.tension[p] = t;
   }
