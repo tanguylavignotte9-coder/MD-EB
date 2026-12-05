@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MD$EB — banc d'équilibrage</title>
+<link rel="stylesheet" href="banc.css">
+<script src="banc.js" defer></script>
+</head>
+<body>
+<header class="entete">
+  <strong>MD$EB · banc d'équilibrage</strong>
+  <nav>
+    <button type="button" class="onglet" data-ecran="configurer">1. Configurer</button>
+    <button type="button" class="onglet" data-ecran="suivre">2. Suivre</button>
+    <button type="button" class="onglet" data-ecran="resultats">3. Résultats</button>
+  </nav>
+  <button type="button" id="quitter" class="discret">Quitter le banc</button>
+</header>
+
+<div id="alerte-jeu" class="alerte" hidden></div>
+
+<main>
+<!-- ===================================================== CONFIGURER -->
+<section id="ecran-configurer" class="ecran">
+  <div class="grille2">
+    <div>
+      <div class="carte">
+        <h2>Partir de…</h2>
+        <label>Préréglage ou configuration précédente
+          <select id="depart"></select>
+        </label>
+        <p id="depart-description" class="doux"></p>
+        <div class="ligne">
+          <label>Nom du passage <input type="text" data-cle="nom" maxlength="60"></label>
+        </div>
+        <label>Note (votre hypothèse, ce que vous testez)
+          <textarea data-cle="note" rows="2" maxlength="2000"></textarea>
+        </label>
+      </div>
+
+      <div class="carte">
+        <h2>Durée et graines</h2>
+        <div class="ligne">
+          <label>Durée (jours) <input type="number" data-cle="jours" data-type="nombre" min="1" max="1095"></label>
+          <label>Date de départ <input type="date" data-cle="dateDepart"></label>
+        </div>
+        <div class="ligne">
+          <label>Nombre de graines <input type="number" data-cle="grainesNombre" data-type="nombre" min="1" max="64"></label>
+          <label>… ou liste exacte (ex. 1, 4, 9) <input type="text" id="graines-liste" placeholder="vide = 1, 2, 3…"></label>
+        </div>
+        <label class="case"><input type="checkbox" data-cle="saisons" data-type="booleen"> Saisons (consommation et production saisonnières)</label>
+      </div>
+
+      <div class="carte">
+        <h2>Événements</h2>
+        <div class="choix">
+          <label class="case"><input type="radio" name="ev-mode" data-cle="evenements.mode" value="aucun"> Aucun</label>
+          <label class="case"><input type="radio" name="ev-mode" data-cle="evenements.mode" value="hasard"> Au hasard (comme en jeu)</label>
+          <label class="case"><input type="radio" name="ev-mode" data-cle="evenements.mode" value="coches"> Seulement ceux cochés</label>
+        </div>
+        <label>Multiplicateur de fréquence <input type="number" data-cle="evenements.frequence" data-type="nombre" min="0" max="10" step="0.1"></label>
+        <label class="case"><input type="checkbox" data-cle="evenements.isoles" data-type="booleen"> Événements isolés : chaque type coché est injecté seul, à date connue, dans un monde calme (un scénario par type)</label>
+        <div class="ligne" data-si="evenements.isoles">
+          <label>Jour d'injection <input type="number" data-cle="evenements.isolesJour" data-type="nombre" min="1"></label>
+          <label>Ville (événements locaux) <select data-cle="evenements.isolesVille" data-type="nul" id="isoles-ville"></select></label>
+        </div>
+        <details>
+          <summary>Types d'événements (<span id="nb-types">0</span> cochés)</summary>
+          <div id="types-evenements" class="colonnes"></div>
+        </details>
+      </div>
+
+      <div class="carte">
+        <h2>Robots (joueurs compétents simulés)</h2>
+        <div class="choix">
+          <label class="case"><input type="radio" name="rb-mode" data-cle="robots.mode" value="aucun"> Aucun</label>
+          <label class="case"><input type="radio" name="rb-mode" data-cle="robots.mode" value="standard"> Standard (ceux de la P5)</label>
+          <label class="case"><input type="radio" name="rb-mode" data-cle="robots.mode" value="grille"> Grille métiers × villes</label>
+        </div>
+        <div data-si="robots.mode=grille">
+          <div class="ligne"><label>Robots par case <input type="number" data-cle="robots.parCase" data-type="nombre" min="1" max="5"></label></div>
+          <h3>Métiers</h3><div id="rb-metiers" class="colonnes"></div>
+          <h3>Villes</h3><div id="rb-villes" class="colonnes"></div>
+          <details><summary>Filières des producteurs (aucune cochée = toutes)</summary><div id="rb-filieres" class="colonnes"></div></details>
+          <details><summary>Véhicules des transporteurs</summary><div id="rb-vehicules" class="colonnes"></div></details>
+          <p class="doux">Environ <strong id="rb-nombre">?</strong> robots.</p>
+        </div>
+      </div>
+
+      <div class="carte">
+        <h2>Mécanismes du monde</h2>
+        <label class="case"><input type="checkbox" data-cle="monde.concurrents" data-type="booleen"> Concurrents PNJ (créations, extensions, reprises)</label>
+        <label class="case"><input type="checkbox" data-cle="monde.secours" data-type="booleen"> Négociants de secours (part d'achat direct des distributeurs)</label>
+        <label class="case"><input type="checkbox" data-cle="monde.congestion" data-type="booleen"> Congestion électrique (capacité des lignes)</label>
+        <h3>Scénarios de comparaison (ajoutés au monde principal)</h3>
+        <label class="case"><input type="checkbox" data-cle="scenarios.sansEvenement" data-type="booleen"> Sans événement (monde de référence)</label>
+        <label class="case"><input type="checkbox" data-cle="scenarios.sansConcurrents" data-type="booleen"> Sans concurrents PNJ</label>
+        <label class="case"><input type="checkbox" data-cle="scenarios.sansSecours" data-type="booleen"> Sans négociants de secours</label>
+        <label class="case"><input type="checkbox" data-cle="scenarios.sansCongestion" data-type="booleen"> Sans congestion électrique</label>
+      </div>
+    </div>
+
+    <div>
+      <div class="carte">
+        <h2>Réglages d'essai</h2>
+        <p class="doux">Remplacent une valeur de <code>regles/parametres.json</code> pour ce passage seulement (le fichier n'est jamais modifié). Ils figurent dans l'empreinte et l'en-tête du rapport.</p>
+        <div id="essais-actifs"></div>
+        <label>Chercher un réglage <input type="search" id="recherche-reglage" placeholder="ex. accise, partSecours, capacite…"></label>
+        <div id="liste-reglages" class="liste-reglages"></div>
+      </div>
+
+      <div class="carte">
+        <h2>Balayage</h2>
+        <p class="doux">Un réglage, plusieurs valeurs : une variante du monde principal par valeur.</p>
+        <label>Réglage <input type="text" id="balayage-chemin" list="chemins-reglages" placeholder="vide = pas de balayage"></label>
+        <datalist id="chemins-reglages"></datalist>
+        <label>Valeurs (séparées par des virgules ou points-virgules) <input type="text" id="balayage-valeurs" placeholder="ex. 0.4 ; 0.6 ; 0.8"></label>
+      </div>
+
+      <div class="carte">
+        <h2>Calcul</h2>
+        <label>Cœurs <input type="number" data-cle="coeurs" data-type="nombre" min="0"></label>
+        <p class="doux" id="info-coeurs"></p>
+        <label class="case"><input type="checkbox" data-cle="options.mesurerBase" data-type="booleen"> Mesurer aussi la taille de la base de données (plus lent)</label>
+      </div>
+
+      <div class="carte" id="validation">
+        <h2>Vérification et estimation</h2>
+        <div id="validation-contenu" class="doux">…</div>
+        <label>Comparer le rapport avec
+          <select id="comparer-avec"></select>
+        </label>
+        <div class="boutons">
+          <button type="button" id="lancer" class="principal">Lancer</button>
+          <button type="button" id="enregistrer">Enregistrer la configuration</button>
+        </div>
+        <p id="message-lancer" class="doux"></p>
+      </div>
+
+      <div class="carte">
+        <details>
+          <summary><strong>Objectifs d'équilibrage</strong> (lecture seule : <code>regles/objectifs-equilibrage.json</code>)</summary>
+          <div id="objectifs"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== SUIVRE -->
+<section id="ecran-suivre" class="ecran" hidden>
+  <div class="carte">
+    <h2 id="suivi-titre">Aucun passage en cours</h2>
+    <div class="barre"><div id="suivi-barre"></div></div>
+    <p id="suivi-resume" class="doux"></p>
+    <div class="boutons">
+      <button type="button" id="arreter" class="danger">Arrêter</button>
+      <button type="button" id="voir-rapport" hidden class="principal">Voir le rapport</button>
+    </div>
+  </div>
+  <div class="carte">
+    <table class="tableau">
+      <thead><tr><th>Simulation</th><th>Scénario</th><th>Graine</th><th>Avancement</th><th>Jour</th><th>ms/pas</th><th>Statut</th></tr></thead>
+      <tbody id="suivi-simulations"></tbody>
+    </table>
+    <pre id="suivi-erreurs" class="erreurs" hidden></pre>
+  </div>
+</section>
+
+<!-- ===================================================== RÉSULTATS -->
+<section id="ecran-resultats" class="ecran" hidden>
+  <div class="carte">
+    <h2>Passages</h2>
+    <table class="tableau">
+      <thead><tr><th>Nom</th><th>Date</th><th>Préréglage</th><th>Durée × graines</th><th>Statut</th><th>Objectifs atteints</th><th>Conservation</th></tr></thead>
+      <tbody id="liste-passages"></tbody>
+    </table>
+    <div class="boutons"><button type="button" id="ouvrir-racine">Ouvrir le dossier des rapports</button></div>
+  </div>
+  <div class="carte" id="passage-detail" hidden>
+    <div class="boutons barre-outils">
+      <label>Comparer avec <select id="comparer-choix"></select></label>
+      <button type="button" id="copier">Copier le rapport</button>
+      <button type="button" id="ouvrir-dossier">Ouvrir le dossier</button>
+      <button type="button" id="relancer">Reprendre cette configuration</button>
+      <button type="button" id="voir-diagnostics">Annexe : diagnostics</button>
+      <span id="message-resultats" class="doux"></span>
+    </div>
+    <div id="comparaison" class="rapport encadre" hidden></div>
+    <article id="rapport" class="rapport"></article>
+  </div>
+</section>
+</main>
+</body>
+</html>
