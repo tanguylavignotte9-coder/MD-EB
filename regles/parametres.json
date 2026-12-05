@@ -171,7 +171,7 @@
     "margeImport": 0.08,
     "margeSecurite": 0.3,
     "stockCibleHeures": 96,
-    "stockSecuriteHeures": 12,
+    "stockSecuriteHeures": 36,
     "exportMaxPartDemande": 0.05,
     "villesPorts": ["le-havre", "nantes", "bordeaux", "marseille", "dunkerque", "brest"],
     "villesFrontieres": ["lille", "strasbourg", "metz", "nice"]
