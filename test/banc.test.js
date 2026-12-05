@@ -41,6 +41,7 @@ test('banc : validation de la configuration (erreurs, avertissements, scénarios
   assert.strictEqual(ok.simulations.length, 2);
   assert.ok(ok.avertissements.some((a) => a.includes('30 jours')));
   assert.ok(ok.estimation.secondes >= 0);
+  assert.strictEqual(ok.scenarios[1].mecanismes.evenements, true, 'un scénario isolé a bien un événement');
 
   const ko = cfg.valider({ jours: 0, dateDepart: '2026-13-40', evenements: { mode: 'coches', types: ['inconnu'] }, reglagesEssai: { 'monde.graine': 3, 'argent.taxeTransaction': 0.9, 'nexiste.pas': 1, 'serveur.port': 80 } });
   assert.strictEqual(ko.ok, false);

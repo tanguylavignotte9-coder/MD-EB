@@ -333,7 +333,7 @@ function sectionsDetaillees(donnees, R) {
   md.push('### Performance', '');
   const pf = donnees.simulationsDetail.map((r) => r.perf);
   md.push(`Pas moyen ${num(quantile(pf.map((x) => x.msParPas), 0.5), 2)} ms (pire simulation ${num(Math.max(...pf.map((x) => x.msParPas)), 2)} ms ; pas le plus long ${num(Math.max(...pf.map((x) => x.msParPasMax)), 0)} ms) ; état ${num(quantile(pf.map((x) => x.octetsEtat), 0.5) / 1024)} Ko ; ${num(quantile(pf.map((x) => x.joursParSeconde), 0.5), 2)} jour simulé/s par simulation ; décisions des robots ${num(quantile(pf.map((x) => x.robotsMs), 0.5) / 1000, 1)} s par simulation.${pf.some((x) => x.lignesBase) ? ` Base : ${num(quantile(pf.map((x) => x.lignesBase), 0.5))} lignes en fin, projection ${num(quantile(pf.map((x) => x.projectionLignesAn), 0.5))} lignes/an.` : ' Base non mesurée (option « mesurer la base » décochée).'}`, '');
-  md.push(`Estimation pour le préréglage « standard » (365 jours × 8 graines, robots standard) à la vitesse mesurée ici : **${dureeLisible(donnees.vitesse.standard8)}** sur un PC de 8 cœurs (7 utilisés), **${dureeLisible(donnees.vitesse.standard16)}** sur 16 cœurs (15 utilisés).`, '');
+  md.push(`Estimation pour le préréglage « standard » (365 jours × 8 graines, robots standard) à la vitesse mesurée ici : **${dureeLisible(donnees.vitesse.standard8)}** sur un PC de 8 cœurs (7 utilisés), **${dureeLisible(donnees.vitesse.standard16)}** sur 16 cœurs (8 utilisés : une simulation par graine ; une simulation ne se partage pas entre cœurs).`, '');
   return md;
 }
 

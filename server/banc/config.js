@@ -305,7 +305,8 @@ function construireScenarios(c, regles) {
     const s = fusionner(base, modif);
     s.id = id; s.nom = nom; s.description = description;
     s.mecanismes = {
-      evenements: s.evenements.mode !== 'aucun' && (s.evenements.frequence > 0 || Boolean(s.evenements.injection)),
+      // un événement injecté (scénario isolé) compte, même dans un monde sans tirage au sort
+      evenements: Boolean(s.evenements.injection) || (s.evenements.mode !== 'aucun' && s.evenements.frequence > 0),
       robots: s.robots.mode !== 'aucun', saisons: s.saisons, ...s.monde,
     };
     res.push(s);
@@ -342,7 +343,9 @@ function estimer(c, scenarios, graines) {
   const coeurs = Math.max(1, Math.min(c.coeursEffectifs || 1, n));
   // Plusieurs calculs en même temps se partagent la mémoire : on compte ~15 % de perte par cœur ajouté (plafonné).
   const efficacite = coeurs > 1 ? Math.max(0.6, 1 - 0.03 * (coeurs - 1)) : 1;
-  const secondes = joursCoeur / (v.joursParSecondeParCoeur * coeurs * efficacite);
+  // Une simulation ne se partage pas entre cœurs : le passage dure au moins autant que la plus longue.
+  const plusLongue = Math.max(0, ...scenarios.map((s) => c.jours * facteurRobots(s)));
+  const secondes = Math.max(joursCoeur / (v.joursParSecondeParCoeur * coeurs * efficacite), plusLongue / (v.joursParSecondeParCoeur * efficacite));
   return { simulations: n, joursSimules: c.jours * n, coeurs, secondes: Math.round(secondes), vitesse: v };
 }
 

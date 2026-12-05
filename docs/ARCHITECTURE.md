@@ -21,12 +21,14 @@
 ## Organisation des dossiers
 
 ```
-start.bat / tunnel.bat / restore.bat   lanceurs (appellent les scripts PowerShell)
+start.bat / tunnel.bat / restore.bat / banc.bat   lanceurs (appellent les scripts PowerShell)
 scripts/        start.ps1 (relance après plantage), tunnel.ps1 (rapide ou fixe), restore.ps1, commun.ps1,
                 simuler.js, simuler-p2.js, simuler-p3.js
 regles/         toutes les règles du jeu (JSON)
 server/         le serveur
   moteur/       le cœur de la simulation, sans aucune entrée/sortie
+  banc/         le banc d'équilibrage (P6) : configuration, exécution parallèle, analyse, rapport, interface locale
+equilibrage/    configs/ (préréglages versionnés) ; rapports/ et configurations personnelles — non versionnés
 public/         l'application web (HTML, CSS, modules JS)
 docs/wiki/      pages du wiki écrites à la main (Markdown)
 test/           tests automatiques

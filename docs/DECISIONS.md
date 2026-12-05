@@ -2,6 +2,53 @@
 
 Référence : `docs/VISION.md`. Chaque fois que rien n'était tranché, j'ai pris l'option la plus simple compatible avec les 5 piliers (tout est physique, tout est explicable, le monde vit sans nous, on gère sans cliquer, PvPvE). Tous les nombres ci-dessous sont **réglables** dans `regles/` sans toucher au code.
 
+# Jalon P6 — Le banc d'équilibrage
+
+Le banc mesure ; il ne corrige rien. Aucune valeur de `regles/` n'a été changée (seul ajout : `regles/objectifs-equilibrage.json`). Mode d'emploi et méthode : `docs/EQUILIBRAGE.md` ; registre : `docs/JOURNAL-EQUILIBRAGE.md`.
+
+## Mesure
+
+| Décision | Raison |
+|---|---|
+| Le banc utilise **le moteur du jeu tel quel** (`Simulation`, robots P4/P5), sans sauvegarde, sans compaction ni WebSocket ; les tampons d'écriture sont vidés chaque jour ; la base SQLite (en mémoire) n'est utilisée que si l'option « mesurer la base » est cochée | Même moteur = mêmes résultats que le jeu ; le reste ne fait que ralentir. |
+| Une **simulation = un fil d'exécution** (`worker_threads`), une par cœur ; « 0 cœur » = tous sauf un | Intégré à Node, rien à installer ; une simulation ne se partage pas, on parallélise les graines et les scénarios. |
+| Graine du monde = `monde.graine + n × 7919`, comme `simuler-p5` ; aucun `Math.random` | Déterminisme : même commit + règles + configuration + graine = même état final, bit pour bit, en série comme en parallèle (testé). |
+| Mesures **une fois par jour** (minuit de Paris) : part servie = `consoHier / besoinHier` des habitants, prix, masse, flux, lignes ; les échanges sont agrégés par jour via `sim.surEchange` | Assez fin pour tous les objectifs, sans coût notable. |
+| Rendement annuel d'un robot = rendement de la période × 365 / jours (**linéaire**, pas composé) ; non évalué sous 30 jours | Lisible ; le composé exagère sur 90 jours. |
+| Prix de référence = **prix de départ calculé par les règles** (option : moyenne J7–J14) ; masse de référence = **moyenne J14–J21** | Le départ est le prix « juste » des règles ; la masse est encore en mise en place les deux premières semaines. |
+| Période de chauffe : les 2 premiers jours ne comptent pas pour les essentiels hors événement | Le monde neuf se met en place (premiers lots en route). |
+| Un objectif sans sens dans un scénario est **non évalué**, avec la raison (mécanisme absent, durée trop courte, aucune donnée) | Un « atteint » sans mesure serait un mensonge. |
+| Résultats = **distributions sur les graines** (médiane, p10, p90, pire) ; chaque objectif dit quelle statistique décide | Une graine chanceuse ne doit pas cacher un problème. |
+
+## Événements
+
+| Décision | Raison |
+|---|---|
+| Étiquette par (ville, produit, jour) : direct > indirect > récupération > hors ; règle de propagation dans `regles/objectifs-equilibrage.json` (aval sur 2 étages, électricité comprise ; villes à moins de 250 km ; amont désactivé ; récupération 14 jours) | Séparer le structurel de l'accidentel, avec une règle visible et réglable. |
+| Événements non cochés : `probaJour = 0` (et non retirés) ; mode « aucun » : `evenements.frequence = 0` ; isolé : `evenements.declencher` au jour choisi dans un monde sans tirage | Le tirage aléatoire garde la même suite ; aucun code du jeu modifié. |
+| Mécanismes désactivables par les règles seules : concurrents (`concurrents.max = 0`), secours (`distribution.partSecours = 0`), congestion (capacité des lignes illimitée), saisons (coefficients à 1) | Les scénarios de comparaison restent le même moteur. |
+
+## Rapport et interface
+
+| Décision | Raison |
+|---|---|
+| Diagnostic **capturé au moment** où un problème apparaît (premier jour et pire jour) : offres, échanges du jour, stocks par catégorie d'acteur, négociant et lots en route, lignes électriques | La cause se lit sur la chaîne au bon moment, pas en fin de passage. |
+| Gravité d'un problème = poids de l'objectif × ampleur × part des graines (× 0,7 scénario de comparaison, × 0,4 événement isolé) ; problèmes liés = même ville ou produit, jours proches | Les 5 premiers sont ceux qui comptent. |
+| Empreinte = commit (lu dans `.git`, sans binaire git), sha des fichiers de `regles/`, du code de `server/`, de la configuration canonique | Comparaison fiable et « non comparable » dit clairement. |
+| Interface : serveur `http` intégré sur **127.0.0.1:3210** (ou suivant), en-tête Host contrôlé, en-tête `X-Banc` exigé pour toute action, CSP stricte, un passage à la fois | Rien d'accessible par le tunnel ni par un autre site ; pas de dépendance. |
+| Réglages d'essai bornés par `regles/reglages.json` quand le réglage y est, sinon ≤ 100 × la valeur actuelle ; sections techniques exclues ; `monde.graine` interdit | Éviter les fautes de frappe qui donneraient un monde absurde. |
+
+## Corrections
+
+| Correction | Effet |
+|---|---|
+| **Bug prouvé** dans `server/robots-p5.js` : l'entretien des robots lisait `rb.etat.t` (toujours indéfini) au lieu de `rb.t` | L'entretien était reprogrammé chaque heure au lieu de chaque semaine. Les résultats des robots standard peuvent différer légèrement de `docs/RAPPORT-SIMULATION-P5.md`. |
+
+## Non vérifié dans l'environnement de développement
+
+`banc.bat` / `scripts/banc.ps1` (Windows) n'ont pas pu être exécutés sous Linux. `test/monde-vivant.test.js` (inchangé depuis P5) dépasse ici sa limite de 120 s (162 s seul dans ce conteneur) ; il n'utilise rien de ce que la P6 a modifié.
+
+
 # Jalon P5 — Des PNJ qui sont de vraies entreprises
 
 Choix non tranchés par `docs/VISION.md`, pris seul en suivant les cinq piliers (le plus simple qui les respecte).

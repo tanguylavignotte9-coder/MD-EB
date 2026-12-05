@@ -199,7 +199,12 @@ function construireDonnees({ id, config, validation, objectifs, resultats, erreu
   const vitesses = resultats.map((r) => r.perf.joursParSeconde).filter((x) => x > 0).sort((a, b) => a - b);
   const v = vitesses.length ? vitesses[Math.floor(vitesses.length / 2)] : cfg.vitesseMesuree().joursParSecondeParCoeur;
   // Estimation du préréglage standard (365 jours × 8 graines) sur 8 et 16 cœurs (un laissé libre).
-  const est = (coeurs) => { const eff = Math.max(0.6, 1 - 0.03 * (coeurs - 1)); return Math.round((365 * 8) / (v * Math.min(8, coeurs) * eff)); };
+  // Une simulation ne se partage pas entre cœurs : 8 simulations sur 7 cœurs = 2 vagues ; au-delà de 8 cœurs, on ne gagne
+  // plus rien. La vitesse mesurée l'a été avec config.coeursEffectifs calculs en même temps : on la corrige par le rapport
+  // des efficacités (mémoire partagée, ~3 % de perte par calcul simultané en plus).
+  const eff = (n) => Math.max(0.6, 1 - 0.03 * (n - 1));
+  const enMeme = Math.min(config.coeursEffectifs, resultats.length) || 1;
+  const est = (coeurs) => { const n = Math.min(8, coeurs); return Math.round((Math.ceil(8 / n) * 365) / (v * (eff(n) / eff(enMeme)))); };
   const conservationKO = resultats.filter((r) => !r.conservation.ok);
   const oEss = objectifs.objectifs.find((o) => o.id === 'essentiels.horsEvenement') || {};
   const oM = objectifs.objectifs.find((o) => o.id === 'masse.stabilite') || {};

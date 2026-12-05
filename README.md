@@ -63,6 +63,10 @@ Toutes les règles sont dans des fichiers texte du dossier `regles/` :
 
 Les pages du wiki sur les villes, produits et recettes sont **générées à partir de ces fichiers**, donc toujours à jour. Après une modification, relancez `start.bat` (et idéalement `npm test`, voir plus bas).
 
+## Banc d'équilibrage : `banc.bat`
+
+Double-cliquer sur **`banc.bat`** ouvre, sur ce PC seulement, une petite interface pour faire tourner le monde en accéléré sur plusieurs graines et scénarios (avec ou sans événements, robots, réglages d'essai, balayage), suivre les calculs et lire un **rapport** : objectifs atteints ou non, hors événement / pendant / récupération, diagnostic de chaque problème, comparaison avec le passage précédent. Le banc ne touche ni à la partie, ni aux sauvegardes, ni à `regles/` ; il peut tourner pendant le jeu (laissez-lui des cœurs libres). Résultats dans `equilibrage/rapports/`. En ligne de commande : `node scripts/banc.js --prereglage rapide` (ou `--config fichier.json`). Mode d'emploi et méthode : **`docs/EQUILIBRAGE.md`** ; exemple de rapport : `docs/RAPPORT-BANC-DEMO.md`.
+
 ## Administration
 
 Le premier compte créé est administrateur ; il voit le menu **Admin** (utilisable sur smartphone) : santé du monde, réglages en direct, événements, comptes, sauvegardes et restauration, annonce, remise à zéro. Le serveur se relance seul après un plantage, et son journal est dans `logs\serveur.log` (taille bornée). Tout est expliqué dans **`docs/ADMIN.md`**, y compris l'adresse fixe facultative pour `tunnel.bat`.
@@ -79,6 +83,7 @@ Avec le Node portable installé par `start.bat` (ou un Node ≥ 22.13 déjà pr�
 | `npm run simuler-p3` | simule 90 jours avec vingt joueurs-robots (tous les métiers, événements, concurrents, faillite) et écrit `docs/RAPPORT-SIMULATION-P3.md` (environ 45 s) |
 | `npm run simuler-p5` | simule **un an** (365 jours, toutes les saisons) du monde complet avec vingt joueurs-robots et écrit `docs/RAPPORT-SIMULATION-P5.md` (une dizaine de minutes ; `npm run simuler-p5 -- 90` pour 90 jours, `-- 365 2` pour une autre graine) |
 | `npm run simuler-p4` | simule 90 jours du monde physique complet (20 villes, 30 produits) avec vingt joueurs-robots (un producteur débutant par filière, transporteurs, spéculateurs...) et écrit `docs/RAPPORT-SIMULATION-P4.md` (environ 2 min) |
+| `npm run banc -- --prereglage rapide` | banc d'équilibrage en ligne de commande (voir `docs/EQUILIBRAGE.md`) ; `banc.bat` ouvre son interface |
 | `npm start` | démarre le serveur (ce que fait `start.bat`) |
 
 Les tests ne font jamais tourner le monde en temps réel : l'horloge est injectable et les jours sont simulés en accéléré.
@@ -92,5 +97,6 @@ Variables d'environnement utiles : `MDEB_PORT` (port, 3000 par défaut), `MDEB_H
 - `docs/RAPPORT-SIMULATION.md` — rapport de la simulation accélérée de 30 jours (monde sans joueur).
 - `docs/RAPPORT-SIMULATION-P2.md` — rapport de la simulation avec joueurs-robots.
 - `docs/RAPPORT-SIMULATION-P3.md` — rapport de la simulation de 90 jours avec 20 robots (équilibrage).
+- `docs/EQUILIBRAGE.md` — le banc d'équilibrage : utilisation et méthode ; `docs/JOURNAL-EQUILIBRAGE.md` — registre des changements d'équilibrage et inventaire des rustines.
 - `docs/ADMIN.md` — guide de l'administrateur (faire tourner le jeu des mois, écran Admin).
 - `docs/wiki/` — pages du wiki du jeu (aussi lisibles dans le jeu, onglet **Wiki**).

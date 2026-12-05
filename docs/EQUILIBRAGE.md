@@ -72,4 +72,6 @@ Chaque mesure (ville × produit × jour) est étiquetée : **direct** (l'événe
 
 ## Vitesse
 
-Mesurée à chaque passage (fichier `equilibrage/vitesse-mesuree.json`, utilisé pour les estimations suivantes) et indiquée dans le rapport, avec l'estimation du préréglage standard sur 8 et 16 cœurs. Ordre de grandeur mesuré en développement : **0,55 à 0,65 jour simulé par seconde et par cœur** (≈ 5,5 ms par pas de 5 minutes, sans robots ou avec les 20 robots standard) ; le standard (8 × 365 jours) prend alors environ **1 h 10 sur 8 cœurs** (7 utilisés) et **45 min à 1 h sur 16 cœurs** (8 simulations seulement : au-delà de 8 cœurs, le standard ne va pas plus vite ; le complet, lui, en profite).
+Mesurée à chaque passage (fichier `equilibrage/vitesse-mesuree.json`, utilisé pour les estimations suivantes) et indiquée dans le rapport, avec l'estimation du préréglage standard sur 8 et 16 cœurs.
+
+Mesuré en développement (4 cœurs, 3 calculs en même temps, 20 robots standard) : **0,45 à 0,55 jour simulé par seconde et par cœur** (≈ 7,6 ms par pas de 5 minutes ; ≈ 0,6 sans robots). Une simulation de 365 jours prend donc 11 à 13 min sur un cœur, et **une simulation ne se partage pas entre cœurs** : le standard (8 simulations) demande 2 vagues sur 8 cœurs (7 utilisés), soit **environ 26 min**, et une seule vague sur 16 cœurs, soit **environ 13 min** (au-delà de 8 cœurs, le standard ne va pas plus vite ; le complet, 80 simulations, en profite pleinement : environ 1 h 30 à 2 h sur 16 cœurs).
