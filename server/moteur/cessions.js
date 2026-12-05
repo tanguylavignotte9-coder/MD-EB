@@ -24,6 +24,8 @@ const E = require('./entreprises');
 const lieux = require('./lieux');
 const matiere = require('./matiere');
 const ordres = require('./ordres');
+// (chargé à l'usage : immobilier dépend lui aussi de ce module)
+const immobilier = () => require('./immobilier');
 
 const J = 86400000;
 
@@ -199,14 +201,22 @@ function accepter(ctx, acheteur, id) {
   if (E.argentDisponible(acheteur) < o.prix) throw new Error('Trésorerie insuffisante (découvert compris).');
   const nomV = regles.villeParId;
   let libelle;
-  if (o.genre === 'vehicule') {
+  if (o.genre === 'site-pnj') {
+    const def = regles.pnjParId[vendeur.id];
+    const type = regles.siteParId[def.siteType];
+    if (def.k > 1.0001) throw new Error("Ce site est bien trop grand pour un joueur : il ne peut être repris que par une société.");
+    argent.transferer(etat, acheteur, etat.agents[`pop:${vendeur.ville}`], o.prix, 'sites_occasion');
+    immobilier().creerSiteOccasion(ctx, acheteur, type, vendeur.ville, vendeur.usure || 0, o.prix, def.nom);
+    require('./societes').retirerSiteVendu(ctx, vendeur);
+    libelle = def.nom;
+  } else if (o.genre === 'vehicule') {
     const v = etat.vehicules[o.bien];
     verifierVehicule(etat, vendeur, v);
-    argent.transferer(etat, acheteur, vendeur, o.prix, 'cessions_joueurs');
-    compta.ceder(vendeur, o.prix, vncVehicule(v), `Vente de ${v.nom} à ${acheteur.nom}`, t);
-    compta.investir(acheteur, o.prix, `Achat d'occasion : ${v.nom} (à ${vendeur.nom})`, t);
+    argent.transferer(etat, acheteur, vendeur, o.prix, vendeur.type === 'pnj' ? 'vehicules_occasion' : 'cessions_joueurs');
+    if (vendeur.type === 'entreprise') compta.ceder(vendeur, o.prix, vncVehicule(v), `Vente de ${v.nom} à ${acheteur.nom}`, t);
+    compta.investir(acheteur, o.prix, `Achat d'occasion : ${v.nom} (à ${vendeur.nom || vendeur.id})`, t);
     retirerVehicule(etat, vendeur, v);
-    Object.assign(v, { ent: acheteur.id, valeurAchat: o.prix, valeurAmortissable: o.prix, amorti: 0, restes: {}, revisionAuto: true });
+    Object.assign(v, { ent: acheteur.id, valeurAchat: o.prix, valeurAmortissable: o.prix, amorti: 0, restes: {}, revisionAuto: true, pnj: false });
     etat.vehicules[v.id] = v;
     acheteur.vehicules.push(v.id);
     libelle = v.nom;
@@ -233,10 +243,28 @@ function accepter(ctx, acheteur, id) {
     libelle = `emplacement n°${e.numero} à ${nomV[e.ville].nom}${s ? ` (${s.nom})` : ''}`;
   }
   etat.cessions.offres = etat.cessions.offres.filter((x) => x !== o);
-  ctx.notifier(vendeur.compteId, { type: 'cession', entreprise: vendeur.id, texte: `${acheteur.nom} a acheté ${libelle} pour ${(o.prix / 100).toFixed(2)} €.`, lien: `#/finances/${vendeur.id}` });
+  if (vendeur.type === 'entreprise') {
+    ctx.notifier(vendeur.compteId, { type: 'cession', entreprise: vendeur.id, texte: `${acheteur.nom} a acheté ${libelle} pour ${(o.prix / 100).toFixed(2)} €.`, lien: `#/finances/${vendeur.id}` });
+    E.verifierSante(ctx, vendeur);
+  }
   E.verifierSante(ctx, acheteur);
-  E.verifierSante(ctx, vendeur);
   return { genre: o.genre, bien: o.bien };
+}
+
+// ------------------------------------------------------------------ P5 : sites PNJ fermés, vendus d'occasion
+
+/** Un établissement PNJ fermé est proposé d'occasion (aux joueurs, ou à une autre société PNJ). */
+function proposerSitePnj(ctx, a) {
+  const { etat, regles, t } = ctx;
+  etat.cessions.seq += 1;
+  etat.cessions.offres.push({
+    id: `c${etat.cessions.seq}`, vendeur: a.id, compteVendeur: null, genre: 'site-pnj', bien: a.id, prix: a.prixOccasion,
+    acheteur: null, publieT: t, expireT: t + regles.parametres.pnj.offreSiteJours * J,
+  });
+}
+
+function retirerOffreSitePnj(etat, id) {
+  etat.cessions.offres = etat.cessions.offres.filter((o) => !(o.genre === 'site-pnj' && o.bien === id));
 }
 
 function retirerOffresDe(etat, ent) {
@@ -251,5 +279,5 @@ function pasHoraire(ctx) {
 
 module.exports = {
   vncVehicule, vncSite, prixPnjVehicule, prixPnjEmplacement, offrePnj, vendreVehiculePnj, vendreEmplacementPnj,
-  liquiderVehicule, liquiderEmplacement, proposer, annuler, accepter, retirerOffresDe, pasHoraire,
+  liquiderVehicule, liquiderEmplacement, proposerSitePnj, retirerOffreSitePnj, proposer, annuler, accepter, retirerOffresDe, pasHoraire,
 };

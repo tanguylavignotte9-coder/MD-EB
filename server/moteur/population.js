@@ -162,7 +162,7 @@ function agirPopulation(ctx, pop) {
  */
 function tirerReseau(ctx, pop, id, quantite, budget, dtH) {
   const { etat, regles } = ctx;
-  const prix = etat.reseau.prixDetail;
+  const prix = reseau.prixDetailVille(regles, etat, pop.ville);
   let voulu = 0;
   for (const tr of tranchesDemande(regles, id, quantite, pop.pouvoirAchat)) if (tr.prix >= prix) voulu += tr.qte;
   voulu = Math.min(voulu, Math.floor(Math.max(0, budget) / (prix + 1)));

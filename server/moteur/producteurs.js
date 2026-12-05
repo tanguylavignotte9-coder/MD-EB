@@ -32,8 +32,12 @@ const argent = require('./argent');
 const ordres = require('./ordres');
 const matiere = require('./matiere');
 const reseau = require('./reseau');
+const sites = require('./pnj-sites');
 
 const borner = (x, min, max) => Math.min(max, Math.max(min, x));
+
+// Tempérament « neutre » (établissements sans société : monde migré, tests).
+const TEMPERAMENT_NEUTRE = { marge: 1, stock: 1, rumeur: 'rien', rumeurPrix: 0 };
 
 // Petite comptabilité des PNJ : montants du jour (et de la veille), pour les infobulles.
 function compter(agent, poste, montant) {
@@ -49,7 +53,7 @@ function nouveauJourPnj(agent) {
 
 function agentPnjVide(def) {
   return {
-    id: def.id, type: 'pnj', genre: def.genre, ville: def.ville,
+    id: def.id, type: 'pnj', genre: def.genre, ville: def.ville, nom: def.nom,
     argent: 0, argentEngage: 0, stocks: { [def.ville]: {} }, engages: {}, ordres: {},
     prixAchat: {}, prixMoyenAchat: {}, ventesPas: 0, achatsPas: {}, restes: {}, compte: { jour: {}, hier: {} },
   };
@@ -67,6 +71,8 @@ function creerProducteur(regles, def) {
     venteMoyenne: def.demandeJour / regles.pasParJour,
     productionPas: 0,
     coutUnitaire: 0,
+    // P5 : vie d'un vrai site (usure, agrandissements, société propriétaire, tempérament).
+    statut: 'actif', usure: 0, echelle: 1, societe: null, temp: null,
   };
   if (!rec.centrale) agent.stocks[def.ville][def.produit] = def.cibleStock;
   for (const [e] of Object.entries(rec.entrees)) {
@@ -84,8 +90,9 @@ function salaireUnitaire(rec, def, ef = null) {
 }
 
 // Prix de l'électricité rendue (centimes par MWh) : celui du réseau, ou celui du départ.
-function prixElectricite(regles, etat) {
-  return etat && etat.reseau ? etat.reseau.prixDetail : (regles.reseauDepart ? regles.reseauDepart.prixDetail : 0);
+function prixElectricite(regles, etat, ville = null) {
+  if (etat && etat.reseau) return ville ? reseau.prixDetailVille(regles, etat, ville) : etat.reseau.prixDetail;
+  return regles.reseauDepart ? regles.reseauDepart.prixDetail : 0;
 }
 
 /*
@@ -101,10 +108,12 @@ function coutUnitaire(regles, agent, def, etat = null, ef = null) {
     postes.push({ nom: `${regles.ressourceParId[e].nom}`, montant: q * (agent.prixMoyenAchat[e] || 0), intrant: e, quantite: q, prixUnitaire: agent.prixMoyenAchat[e] || 0 });
   }
   if (rec.electriciteKWh) {
-    const pe = prixElectricite(regles, etat);
+    const pe = prixElectricite(regles, etat, def.ville);
     postes.push({ nom: `Électricité (${rec.electriciteKWh} kWh × ${(pe / 100000).toFixed(3)} €/kWh, réseau)`, montant: rec.electriciteKWh / 1000 * pe, electricite: true });
   }
   if (rec.taxeParUnite) postes.push({ nom: rec.nomTaxe || 'Taxe', montant: rec.taxeParUnite, taxe: true });
+  // P5 : entretien du site (béton, acier, planches, main-d'œuvre) et frais fixes, en moyenne par unité.
+  if (def.provisionParUnite > 0) postes.push({ nom: "Entretien du site et frais fixes (provision)", montant: def.provisionParUnite, provision: true });
   const total = postes.reduce((s, p) => s + p.montant, 0);
   return { postes, total };
 }
@@ -172,7 +181,10 @@ function gererTresorerie(ctx, agent, tresorerieCible, dtH) {
         apportTotal += apport;
       }
     }
-    if (apportTotal > 0) compter(agent, 'recapitalisations', apportTotal);
+    if (apportTotal > 0) {
+      compter(agent, 'recapitalisations', apportTotal);
+      agent.recapCumul = (agent.recapCumul || 0) + apportTotal;
+    }
   }
 }
 
@@ -186,7 +198,7 @@ function acheterIntrants(ctx, agent, def, rec, plan, cout, prixReference) {
   for (const [e, q] of Object.entries(rec.entrees)) {
     const marcheE = etat.marches[ordres.cleMarche(ville, e)];
     const stockE = Math.max(0, ordres.stock(agent, ville, e));
-    const cible = def.ciblesIntrants[e];
+    const cible = def.ciblesIntrants[e] * sites.echelle(agent);
     const autres = cout.postes.filter((p) => p.intrant && p.intrant !== e).reduce((s, p) => s + p.montant, 0);
     const maxPayable = Math.max(1, ((prixReference - coutDirect - autres) / q) * 0.98);
     const meilleure = marcheE.ventes[0];
@@ -226,12 +238,22 @@ function agirProducteur(ctx, agent, def) {
   agent.achatsPas = {};
   appliquerPertesPnj(etat, regles, agent, ville, dtH / 24);
 
+  // --- 1 bis. P5 : chantier, liquidation, abandon, agrandissement -----------------------------
+  const statut = agent.statut || 'actif';
+  const ech = sites.echelle(agent);
+  if (statut === 'chantier') { agent.productionPas = 0; agent.utilisation = 0; sites.pasChantier(ctx, agent, def); return; }
+  if (statut === 'abandonne') { agent.productionPas = 0; agent.utilisation = 0; return; }
+  if (statut === 'liquidation') { agent.productionPas = 0; agent.utilisation = 0; sites.pasLiquidation(ctx, agent, def); sites.fraisFixes(ctx, agent, def); return; }
+  if (agent.projet) sites.pasChantier(ctx, agent, def);
+  const tp = regles.temperamentParId && regles.temperamentParId[agent.temp] ? regles.temperamentParId[agent.temp] : TEMPERAMENT_NEUTRE;
+
   // --- 2. Coût de revient ----------------------------------------------------
   const ef = ctx.effets || null;
   const cout = coutUnitaire(regles, agent, def, etat, ef);
   agent.coutUnitaire = cout.total;
-  // Capacité du moment : un événement (mauvaise récolte, grève...) peut la réduire.
-  const capaciteParPas = def.capaciteParPas * (ef ? ef.production(ville, agent.produit) : 1);
+  // Capacité du moment : un événement (mauvaise récolte, grève...) peut la réduire ; l'usure aussi (P5).
+  agent.rendement = sites.rendement(regles, agent);
+  const capaciteParPas = def.capaciteParPas * ech * agent.rendement * (ef ? ef.production(ville, agent.produit) : 1);
 
   // --- 3. Prix demandé ---------------------------------------------------------
   // coût + marge, corrigé selon le stock LISSÉ sur quelques dizaines d'heures : un commerçant ne
@@ -239,15 +261,27 @@ function agirProducteur(ctx, agent, def) {
   const stockSortie = ordres.stock(agent, ville, agent.produit);
   // Stock visé : stockCibleHeures de ventes, d'après les ventes RÉELLES (moyenne glissante), au
   // moins la moitié de la cible de départ. Les négociants achètent par gros lots : il faut de la réserve.
-  const heuresStock = regles.ressourceParId[agent.produit].pertesParJour > 0.05 ? P.stockCibleHeuresPerissables : P.stockCibleHeures;
-  const cibleStock = Math.max(def.cibleStock * 0.5, agent.venteLente * regles.pasParHeure * heuresStock);
+  const rumeur = rumeurEnCours(etat, ville);
+  agent.facteurRumeur = rumeur && tp.rumeur === 'stock' ? 1.5 : 1;
+  const heuresStock = (regles.ressourceParId[agent.produit].pertesParJour > 0.05 ? P.stockCibleHeuresPerissables : P.stockCibleHeures) * tp.stock * agent.facteurRumeur * (agent.stockJusquaT > ctx.t ? 1.4 : 1);
+  const cibleStock = Math.max(def.cibleStock * ech * 0.5, agent.venteLente * regles.pasParHeure * heuresStock);
   agent.cibleStock = cibleStock;
   const ratioInstant = borner(stockSortie / Math.max(cibleStock, 1e-9), 0, 2);
   const lissage = P.lissagePrixHeures ? 1 - Math.exp(-dtH / P.lissagePrixHeures) : 1;
   const ratio = agent.ratioStock === undefined ? ratioInstant : agent.ratioStock + lissage * (ratioInstant - agent.ratioStock);
   agent.ratioStock = ratio;
   agent.facteurStock = 1 + P.sensibilitePrixStock * (1 - ratio);
-  const prix = borner(cout.total * (1 + P.margeCible) * agent.facteurStock, cout.total * P.plancherPrix, cout.total * P.plafondPrix);
+  // P5 : le tempérament module la marge visée, une baisse ciblée (réaction à un voisin) et la rumeur.
+  let facteurTemperament = 1;
+  agent.baisseEnCours = 0;
+  if (agent.baisse && agent.baisse.jusquaT > ctx.t) { facteurTemperament *= 1 - agent.baisse.taux; agent.baisseEnCours = agent.baisse.taux; }
+  else if (agent.baisse) agent.baisse = null;
+  if (rumeur && tp.rumeur === 'prix') facteurTemperament *= 1 + (tp.rumeurPrix || 0);
+  if (agent.prixAmi) facteurTemperament *= agent.prixAmi;
+  agent.facteurTemperament = facteurTemperament;
+  const brut = cout.total * (1 + P.margeCible * tp.marge) * agent.facteurStock * facteurTemperament;
+  const plancher = cout.total * (agent.baisse ? Math.min(P.plancherPrix, agent.baisse.plancher || P.plancherPrix) : P.plancherPrix);
+  const prix = borner(brut, plancher, cout.total * P.plafondPrix);
   agent.prixVente = Math.max(1, Math.round(prix));
 
   // --- 4. Plan de production ---------------------------------------------------
@@ -255,7 +289,7 @@ function agirProducteur(ctx, agent, def) {
   // Production au rythme des ventes des derniers jours (le stock absorbe les creux du week-end).
   let plan = borner(agent.venteLente + correction, 0, capaciteParPas);
   if (agent.prixVente < cout.total) plan *= 0.5; // vendre à perte : on ralentit
-  agent.utilisation = plan / def.capaciteParPas;
+  agent.utilisation = plan / (def.capaciteParPas * ech);
 
   // --- 5. Achat des intrants ----------------------------------------------------
   acheterIntrants(ctx, agent, def, rec, plan, cout, agent.prixVente);
@@ -270,7 +304,7 @@ function agirProducteur(ctx, agent, def) {
   // Coûts payés en argent à chaque unité produite (hors intrants déjà achetés).
   const salaire = salaireUnitaire(rec, def, ef);
   const taxeU = rec.taxeParUnite;
-  const elecU = rec.electriciteKWh / 1000 * prixElectricite(regles, etat);
+  const elecU = rec.electriciteKWh / 1000 * prixElectricite(regles, etat, def.ville);
   const parUnite = salaire + taxeU + elecU;
   if (parUnite > 0) {
     const possible = Math.max(0, ordres.argentDisponible(agent)) / parUnite;
@@ -319,8 +353,25 @@ function agirProducteur(ctx, agent, def) {
     }
   }
 
+  // --- 6 bis. P5 : usure, entretien, frais fixes ---------------------------------------------
+  sites.vieillir(ctx, agent, def);
+  sites.entretenir(ctx, agent, def);
+  sites.fraisFixes(ctx, agent, def);
+
   // --- 7. Trésorerie ----------------------------------------------------------
-  gererTresorerie(ctx, agent, def.tresorerieCible, dtH);
+  gererTresorerie(ctx, agent, cibleTresorerie(agent, def), dtH);
+}
+
+// Trésorerie visée : celle du site (× son échelle) + ce que coûte le projet en cours (chantier, agrandissement).
+function cibleTresorerie(agent, def) {
+  return Math.round(def.tresorerieCible * sites.echelle(agent)) + (agent.projet ? agent.projet.budget || 0 : 0);
+}
+
+// Une rumeur d'événement (pas encore démentie ni confirmée) vise-t-elle cette ville ?
+function rumeurEnCours(etat, ville) {
+  const liste = etat.evenements ? etat.evenements.liste : [];
+  for (const e of liste) if (e.statut === 'rumeur' && (!e.villes.length || e.villes.includes(ville))) return true;
+  return false;
 }
 
 /*
@@ -334,6 +385,11 @@ function agirCentrale(ctx, agent, def) {
   agent.venteMoyenne += alpha * (agent.ventesPas - agent.venteMoyenne);
   agent.ventesPas = 0;
   agent.achatsPas = {};
+  const statut = agent.statut || 'actif';
+  if (statut === 'chantier') { agent.productionPas = 0; sites.pasChantier(ctx, agent, def); return; }
+  if (statut === 'abandonne' || statut === 'liquidation') { agent.productionPas = 0; agent.utilisation = 0; return; }
+  if (agent.projet) sites.pasChantier(ctx, agent, def);
+  agent.rendement = sites.rendement(regles, agent);
   const ef = ctx.effets || null;
   const cout = coutUnitaire(regles, agent, def, etat, ef);
   agent.coutUnitaire = cout.total;
@@ -344,10 +400,13 @@ function agirCentrale(ctx, agent, def) {
     const reference = Math.max(etat.reseau.prixGros, cout.total * (1 + regles.parametres.producteurs.margeCible));
     acheterIntrants(ctx, agent, def, rec, agent.venteMoyenne, cout, reference);
   }
-  gererTresorerie(ctx, agent, def.tresorerieCible, dtH);
+  sites.vieillir(ctx, agent, def);
+  sites.entretenir(ctx, agent, def);
+  sites.fraisFixes(ctx, agent, def);
+  gererTresorerie(ctx, agent, cibleTresorerie(agent, def), dtH);
 }
 
 module.exports = {
   creerProducteur, agirProducteur, agirCentrale, coutUnitaire, salaireUnitaire, agentPnjVide,
-  appliquerPertesPnj, gererTresorerie, compter, nouveauJourPnj, prixElectricite,
+  appliquerPertesPnj, gererTresorerie, compter, nouveauJourPnj, prixElectricite, rumeurEnCours, cibleTresorerie, TEMPERAMENT_NEUTRE,
 };

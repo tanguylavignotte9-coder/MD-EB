@@ -22,6 +22,7 @@
  * pendant la période calme d'un monde neuf (evenements.joursCalmeDebut).
  */
 const argent = require('./argent');
+const reseau = require('./reseau');
 const compta = require('./compta');
 const E = require('./entreprises');
 const immobilier = require('./immobilier');
@@ -87,7 +88,7 @@ function estimer(ctx, ville, typeId) {
   const loyer = libres[0].loyerJour;
   const fixesJour = employes * P.entreprises.salaireJourEmploye + loyer;
   // Électricité (P4) : au prix rendu du réseau.
-  const electricite = (type.electriciteKWh || 0) / 1000 * (etat.reseau ? etat.reseau.prixDetail : 0);
+  const electricite = (type.electriciteKWh || 0) / 1000 * (etat.reseau ? reseau.prixDetailVille(regles, etat, ville) : 0);
   // Matériaux du chantier (P4), au prix du marché de la ville.
   let materiaux = 0;
   for (const [m, q] of Object.entries(type.construction.materiaux || {})) {

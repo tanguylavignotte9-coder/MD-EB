@@ -142,7 +142,7 @@ function pasSite(ctx, ent, site, dtJ) {
     if (possible < q) { q = possible; raison = 'place'; }
   }
   const externe = coutExterne(etat, rec);
-  const elecU = rec.electriciteKWh / 1000 * reseau.cout(etat, regles, 1).total;
+  const elecU = rec.electriciteKWh / 1000 * reseau.cout(etat, regles, 1, site.ville).total;
   const parUnite = elecU + externe + rec.taxeParUnite;
   if (parUnite > 0) {
     const possible = Math.max(0, E.argentDisponible(ent)) / parUnite;
@@ -155,7 +155,7 @@ function pasSite(ctx, ent, site, dtJ) {
     const voulu = q * rec.electriciteKWh / 1000;
     const livre = reseau.fournir(ctx, site.ville, voulu);
     if (livre < voulu - 1e-12) { q *= livre / voulu; raison = 'energie'; }
-    coutElec = reseau.cout(etat, regles, livre).total;
+    coutElec = reseau.cout(etat, regles, livre, site.ville).total;
     reseau.payerEntreprise(ctx, ent, site, livre);
   }
   if (q > 1e-9) {

@@ -88,7 +88,10 @@ function regler(ctx, achat, vente, q, prix) {
       acheteur.valeurExport[marche.produit] = (acheteur.valeurExport[marche.produit] || 0) + montant;
     }
   }
-  if (vendeur.type === 'pnj' && vendeur.compte) vendeur.compte.jour.ventes = (vendeur.compte.jour.ventes || 0) + montant - taxeV;
+  if (vendeur.type === 'pnj' && vendeur.compte) {
+    vendeur.compte.jour.ventes = (vendeur.compte.jour.ventes || 0) + montant - taxeV;
+    vendeur.compte.jour.qVendue = (vendeur.compte.jour.qVendue || 0) + q;
+  }
 
   // Marchandise.
   if (vendeur.type === 'entreprise') reglerVendeurEntreprise(ctx, vendeur, vente, q, montant, taxeV);

@@ -158,6 +158,35 @@ function construire(ctx, ent, id, typeId, nom = null) {
   return site;
 }
 
+/*
+ * P5 : un joueur rachète un site PNJ fermé. La zone industrielle libérée devient un emplacement
+ * du joueur dans la même ville (un de plus que ceux de départ) ; le site garde son usure.
+ * `prix` couvre le terrain (au plus son prix de marché) et le bâtiment, comme une vente entre joueurs.
+ */
+function creerSiteOccasion(ctx, ent, type, villeId, usure, prix, nom) {
+  const { etat, regles, t } = ctx;
+  const ville = regles.villeParId[villeId];
+  const numero = Object.values(etat.emplacements).filter((e) => e.ville === villeId && e.taille === type.emplacement).reduce((m, e) => Math.max(m, e.numero), 0) + 1;
+  const p = prixEmplacement(regles, ville, type.emplacement, numero);
+  etat.seq.emplacement += 1;
+  const eid = `m${etat.seq.emplacement}`;
+  etat.seq.site += 1;
+  const sid = `s${etat.seq.site}`;
+  const terrain = Math.min(prix, p.prixAchat);
+  etat.emplacements[eid] = { id: eid, ville: villeId, taille: type.emplacement, numero, prixAchat: p.prixAchat, loyerJour: p.loyerJour, ent: ent.id, mode: 'achat', site: sid, valeurAchat: terrain, depuis: t };
+  etat.sites[sid] = {
+    id: sid, ent: ent.id, type: type.id, nom: nom || `${type.nom} de ${ville.nom}`, ville: villeId, emplacement: eid, statut: 'actif',
+    debutConstruction: t, finConstruction: t, employes: 0, etatProd: 'actif', usure, entretienAuto: true,
+    ...lieux.nouveauStock(),
+    valeurConstruction: prix - terrain, valeurAmortissable: prix - terrain, amortissementAns: type.amortissementAns || 10, amorti: 0,
+    production: { pas: 0, jour: 0, hier: 0 }, restes: {},
+  };
+  ent.emplacements.push(eid);
+  ent.sites.push(sid);
+  compta.investir(ent, prix, `Achat d'occasion : ${nom || type.nom} à ${ville.nom}`, t);
+  return etat.sites[sid];
+}
+
 /** Matériaux qui manquent encore sur un chantier : { produit: { requis, presents, manque } }. */
 function materiauxManquants(regles, site) {
   const res = {};
@@ -210,4 +239,4 @@ function pasImmobilier(ctx, ent, dtJ) {
   }
 }
 
-module.exports = { prixEmplacement, nombreEmplacements, creerEmplacements, acquerir, liberer, construire, pasImmobilier, materiauxManquants };
+module.exports = { prixEmplacement, nombreEmplacements, creerEmplacements, acquerir, liberer, construire, creerSiteOccasion, pasImmobilier, materiauxManquants };

@@ -10,6 +10,7 @@
  *   transport(ville)            rémunération du fret au départ de la ville (événements)
  *   capacite(ville, recette)    puissance des centrales électriques (saisons + événements)
  *   douane(ville)               arrivées et départs au port ou à la frontière (grève des dockers)
+ *   ligne(id)                   capacité d'une ligne à haute tension (panne, travaux) — P5
  *
  * Un facteur vaut 1 quand rien ne se passe. Chaque facteur peut être EXPLIQUÉ : la fonction
  * `explication` renvoie la liste des causes (saison du mois, événement en cours) pour les infobulles.
@@ -56,7 +57,7 @@ function saison(regles, t) {
  * Pour une portée « monde », la clé de ville est '*'.
  */
 function recalculer(etat) {
-  const ef = { production: {}, cout: {}, cours: {}, demande: {}, transport: {}, capacite: {}, douane: {} };
+  const ef = { production: {}, cout: {}, cours: {}, demande: {}, transport: {}, capacite: {}, douane: {}, ligne: {} };
   const mult = (table, cle, f) => { table[cle] = (table[cle] || 1) * f; };
   for (const ev of etat.evenements.liste) {
     if (ev.statut !== 'actif') continue;
@@ -70,6 +71,7 @@ function recalculer(etat) {
         else if (e.type === 'capacite') mult(ef.capacite, `${v}|${e.recette}`, e.facteur);
         else if (e.type === 'douane') mult(ef.douane, v, e.facteur);
       }
+      if (e.type === 'ligne' && ev.ligne) mult(ef.ligne, ev.ligne, e.facteur);
       if (e.type === 'cours') mult(ef.cours, e.cours, e.facteur);
     }
   }
@@ -81,7 +83,7 @@ function recalculer(etat) {
  * Les fonctions renvoient 1 quand rien ne s'applique.
  */
 function facteurs(regles, etat, t) {
-  const vide = { production: {}, cout: {}, cours: {}, demande: {}, transport: {}, capacite: {}, douane: {} };
+  const vide = { production: {}, cout: {}, cours: {}, demande: {}, transport: {}, capacite: {}, douane: {}, ligne: {} };
   const ef = { ...vide, ...(etat.effets || {}) };
   const s = saison(regles, t);
   const lire = (table, ville, cle) => (table[`${ville}|${cle}`] || 1) * (table[`*|${cle}`] || 1);
@@ -94,6 +96,8 @@ function facteurs(regles, etat, t) {
     transport: (ville) => (ef.transport[ville] || 1) * (ef.transport['*'] || 1),
     capacite: (ville, recette) => lire(ef.capacite, ville, recette) * (s.capacite[recette] || 1),
     douane: (ville) => (ef.douane[ville] ?? 1) * (ef.douane['*'] ?? 1),
+    // P5 : facteur de capacité d'une ligne à haute tension (panne = 0, travaux = 0,5).
+    ligne: (id) => ef.ligne[id] ?? 1,
   };
 }
 
@@ -116,7 +120,7 @@ function explication(regles, etat, t, genre, ville, cle) {
   }
   for (const ev of (etat.evenements && etat.evenements.liste) || []) {
     if (ev.statut !== 'actif') continue;
-    if (ev.villes.length && ville && !ev.villes.includes(ville)) continue;
+    if (ev.villes.length && ville && !ev.villes.includes(ville) && genre !== 'ligne') continue;
     for (const e of ev.effets) {
       const ok = (genre === 'demande' && e.type === 'demande' && e.produit === cle)
         || (genre === 'production' && e.type === 'production' && e.produit === cle)
@@ -124,7 +128,8 @@ function explication(regles, etat, t, genre, ville, cle) {
         || (genre === 'cours' && e.type === 'cours' && e.cours === cle)
         || (genre === 'transport' && e.type === 'transport')
         || (genre === 'capacite' && e.type === 'capacite' && e.recette === cle)
-        || (genre === 'douane' && e.type === 'douane');
+        || (genre === 'douane' && e.type === 'douane')
+        || (genre === 'ligne' && e.type === 'ligne' && ev.ligne === cle);
       if (ok) res.push({ texte: `${ev.nom}${ev.villes.length ? ` (${ev.villes.map((v) => regles.villeParId[v].nom).join(', ')})` : ''}`, facteur: e.facteur, wiki: `evenements/${ev.type}`, evenement: ev.id });
     }
   }

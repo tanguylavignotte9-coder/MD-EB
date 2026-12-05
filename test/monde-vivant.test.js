@@ -302,7 +302,7 @@ test("migration d'une partie P2 (état v2) : rien n'est perdu, les structures P3
   etat.version = 2;
   const sim2 = new Simulation(R, etat);
   // (P4 : la migration continue jusqu'à la version 4 ; on attend donc 4 au lieu de 3.)
-  assert.equal(sim2.etat.version, 4);
+  assert.equal(sim2.etat.version, 5);
   assert.ok(sim2.etat.evenements && Array.isArray(sim2.etat.actus) && sim2.etat.cessions);
   assert.equal(sim2.etat.agents[ent.id].argent, ent.argent);
   avancer(sim2, JOUR);

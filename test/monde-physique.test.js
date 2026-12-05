@@ -80,7 +80,7 @@ test('négociants : lots publiés sur la bourse de fret, pris par un joueur ou e
   // Un convoi PNJ coûte exactement ce que coûteraient ses camions à un joueur (aller-retour à vide).
   const convoi = sim.etat.convois[0];
   assert.ok(convoi, 'des convois PNJ sont en route');
-  const c = coutConvoi(R, convoi.type, convoi.vehicules, convoi.km);
+  const c = coutConvoi(R, convoi.type, convoi.vehicules, convoi.km, convoi.loues, convoi.usureMoy);
   assert.ok(Math.abs(c.carburantHL - convoi.carburantHL) < 0.01, 'carburant aller-retour');
   assert.equal(convoi.arriveeT - convoi.departT, Math.round(dureeTrajet(R, convoi.type, convoi.km).heures * HEURE), 'durée de trajet d\'un camion de joueur');
   // Un lot ouvert : réservé aux joueurs pendant fretPnj.delaiPublicationH heures.
@@ -149,7 +149,9 @@ test('réseau électrique : produit = livré + pertes, capacité de raccordement
   const h = sim.etat.reseau.hier;
   assert.ok(h && h.produit > 0, 'les centrales ont produit hier');
   assert.ok(Math.abs(h.produit - h.livre - h.pertes) < 1e-6 * h.produit, 'produit = livré + pertes');
-  assert.ok(Math.abs(h.pertes / h.produit - R.parametres.reseau.pertes) < 1e-9, 'pertes en ligne au taux du réseau');
+  // P5 : pertes = pertes dans les lignes à haute tension (selon la distance) + pertes de distribution locale (au taux du réseau).
+  assert.ok(h.pertesLignes > 0, 'les lignes à haute tension perdent de l\'énergie');
+  assert.ok(Math.abs((h.pertes - h.pertesLignes) / (h.produit - h.pertesLignes) - R.parametres.reseau.pertes) < 1e-9, 'pertes de distribution au taux du réseau');
   assert.ok(h.prixMax > h.prixMin, 'le prix de l\'électricité varie au fil de la journée');
   // Une ville ne peut pas tirer plus que son raccordement pendant un pas.
   const ctx = sim.contexte(sim.etat.dernierPas);
@@ -211,7 +213,7 @@ test('migration d\'une partie v0.3.0 : comptes, entreprises, sites, véhicules e
   const vehicules = Object.keys(etat.vehicules).sort();
   const emplacements = Object.keys(etat.emplacements).length;
   const sim = new Simulation(R, etat);
-  assert.equal(sim.etat.version, 4);
+  assert.equal(sim.etat.version, 5);
   assert.equal(somme(sim.etat), avant, 'pas un centime créé ni détruit');
   assert.equal(argent.masseMonetaire(sim.etat), masseAvant);
   assert.equal(argent.soldeTheorique(sim.etat), soldeAvant, 'aucune écriture de création ou destruction');
@@ -219,7 +221,10 @@ test('migration d\'une partie v0.3.0 : comptes, entreprises, sites, véhicules e
     assert.equal(sim.etat.agents[id].argent, m, `${id} garde son argent`);
     assert.equal(JSON.stringify(sim.etat.agents[id].stocks || {}), stocks);
   }
-  assert.equal(JSON.stringify(sim.etat.sites), sites, 'sites intacts');
+  // P5 : la migration ajoute seulement l'usure (0) et l'entretien automatique à chaque site ; tout le reste est identique.
+  const sansP5 = JSON.parse(JSON.stringify(sim.etat.sites));
+  for (const s of Object.values(sansP5)) { assert.equal(s.usure, 0); assert.equal(s.entretienAuto, true); delete s.usure; delete s.entretienAuto; }
+  assert.equal(JSON.stringify(sansP5), sites, 'sites intacts');
   assert.deepEqual(Object.keys(sim.etat.vehicules).sort(), vehicules, 'véhicules intacts');
   assert.ok(Object.keys(sim.etat.emplacements).length > emplacements, 'emplacements ajoutés pour les nouvelles villes seulement');
   const rapport = sim.etat.migrationP4;

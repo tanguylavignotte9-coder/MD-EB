@@ -45,9 +45,10 @@ const actus = require('./actus');
 const concurrents = require('./concurrents');
 const liquidation = require('./liquidation');
 const cessions = require('./cessions');
+const societes = require('./societes');
 const { lireChemin, ecrireChemin } = require('../regles');
 
-const VERSION_ETAT = 4;
+const VERSION_ETAT = 5;
 
 // Structures ajoutées en P2 (création d'un monde, ou migration d'un monde de P1).
 function ajouterStructuresP2(regles, etat) {
@@ -209,7 +210,7 @@ function migrerV3(regles, etat) {
     rapport.dissous += 1;
   }
   // 3. Nouveaux PNJ (le réseau électrique, s'il n'existe pas déjà).
-  if (!etat.agents.reseau) reseau.creer(regles, etat);
+  if (!etat.agents.reseau) reseau.creer(regles, etat, false);
   // Les habitants des nouvelles villes reçoivent leur épargne de départ de la même façon.
   const nouveaux = [
     ...rapport.nouvellesVilles.map((id) => ({ id: `pop:${id}`, tresorerieCible: epargneReference(regles, regles.villeParId[id]), existe: true })),
@@ -270,6 +271,32 @@ function migrerV3(regles, etat) {
 }
 
 /*
+ * Migration d'une partie de P4 (version 4) vers P5 (version 5). Rien n'est créé ni détruit :
+ *   - chaque établissement PNJ existant est rattaché à une SOCIÉTÉ (identité et tempérament tirés
+ *     au sort avec la graine du monde, métiers voisins regroupés), il devient un site neuf
+ *     (usure 0, échelle 1) ; les transporteurs PNJ aussi ;
+ *   - les zones industrielles des villes sont créées d'après les établissements présents ;
+ *   - les comptes, entreprises, sites, véhicules, emplacements, prix et stocks sont gardés tels quels ;
+ *   - les sites des joueurs repartent à l'usure 0 (ils n'en avaient pas) ;
+ *   - la flotte des transporteurs PNJ est reconstruite par groupes de véhicules identiques à partir
+ *     de leurs véhicules loués d'avant (voir convois.js).
+ */
+function migrerV4(regles, etat) {
+  societes.creerSocietes(regles, etat);
+  for (const def of regles.etablissements) {
+    const a = etat.agents[def.id];
+    if (!a) continue;
+    for (const [k, v] of Object.entries({ statut: 'actif', usure: 0, echelle: 1 })) if (a[k] === undefined) a[k] = v;
+    a.nom = def.nom;
+  }
+  for (const s of Object.values(etat.sites)) if (s.usure === undefined) { s.usure = 0; s.entretienAuto = true; }
+  convois.migrerFlottes(regles, etat);
+  if (reseau.migrerV5) reseau.migrerV5(regles, etat);
+  etat.migrationP5 = { societes: Object.keys(etat.societes.liste).length };
+  etat.version = 5;
+}
+
+/*
  * Réglages de l'administrateur (regles/reglages.json) : les valeurs modifiées en jeu sont gardées
  * dans etat.reglages et appliquées par-dessus regles/parametres.json. On repart toujours des
  * valeurs du fichier, pour qu'un réglage annulé revienne bien à sa valeur d'origine.
@@ -294,6 +321,9 @@ class Simulation {
     if (this.etat.version === 1) migrerV1(regles, this.etat);
     if (this.etat.version === 2) migrerV2(regles, this.etat);
     if (this.etat.version === 3) migrerV3(regles, this.etat);
+    if (this.etat.version === 4) migrerV4(regles, this.etat);
+    // P5 : les sociétés PNJ ajoutent et retirent des établissements en cours de partie : ce monde a sa propre copie des listes.
+    this.regles = societes.reglesDuMonde(regles, this.etat);
     if (this.etat.version !== VERSION_ETAT) throw new Error(`Version de sauvegarde inconnue (${this.etat.version})`);
     // Ce qui doit être écrit en base à la prochaine sauvegarde.
     this.aEcrire = { bougies: [], echangesJoueurs: [], journees: [], comptaJours: [], notifications: [], actus: [] };
@@ -339,6 +369,8 @@ class Simulation {
     ajouterStructuresP2(regles, etat);
     ajouterStructuresP3(regles, etat);
     ajouterStructuresP4(regles, etat);
+    societes.creerSocietes(regles, etat);
+    convois.initFlottes(regles, etat);
     matiere.creer(etat, regles);
     return etat;
   }
@@ -426,6 +458,8 @@ class Simulation {
       liquidation.pasHoraire(ctx);
       cessions.pasHoraire(ctx);
       if (h.heure === regles.parametres.actus.heureChronique) actus.chronique(ctx, h.jourSemaine);
+      if (h.heure === regles.parametres.pnj.heureRevue) societes.revueQuotidienne(ctx);
+      if (h.heure === 3) reseau.revueJour(ctx);
     }
 
     // Phase 0 : les cours mondiaux évoluent un peu.
@@ -456,6 +490,7 @@ class Simulation {
       for (const def of regles.douanes) douanes.agirDouane(ctx, etat.agents[def.id], def);
       for (const def of regles.distributeurs) distribution.agirDistributeur(ctx, etat.agents[def.id], def);
       for (const def of regles.transporteurs) convois.agirTransporteur(ctx, etat.agents[def.id], def);
+      reseau.agirGestionnaire(ctx);
     }
     // Les habitants achètent ce qui est en vente dans LEUR ville (et tirent leur électricité).
     for (const v of regles.villes) agirPopulation(ctx, etat.agents[`pop:${v.id}`]);
