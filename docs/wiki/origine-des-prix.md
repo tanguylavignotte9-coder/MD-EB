@@ -40,7 +40,7 @@ Le prix demandé reste toujours entre 0,85 et 3 fois le coût de revient.
 - **La géographie** : une ville sans terres à blé fait venir ses céréales de la région céréalière la plus proche et paie le transport. Une ville sans raffinerie fait venir son carburant par camion-citerne.
 - **Le pouvoir d'achat** : des habitants plus riches acceptent de payer plus.
 
-Sans transport, ces écarts ne peuvent pas encore être exploités en déplaçant des marchandises : ce sera le cœur de la prochaine étape du jeu.
+Ces écarts font vivre le commerce : acheter là où c'est moins cher et transporter la marchandise là où elle manque (voir [Le transport](wiki:le-transport), [La bourse de fret](wiki:la-bourse-de-fret) et [La spéculation](wiki:la-speculation)). Les négociants PNJ font de même.
 
 ## Lire un prix
 

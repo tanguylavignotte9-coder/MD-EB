@@ -27,4 +27,4 @@ Spéculer, c'est **acheter, stocker, puis revendre plus tard ou ailleurs** — p
 
 Le prix peut baisser au lieu de monter, la rumeur peut être fausse, un concurrent peut vendre avant vous. Dans le [classement](wiki:le-classement), votre stock est compté au **prix prudent** (ce que vous en tireriez en le vendant tout de suite), pas au prix payé : une spéculation ratée se voit tout de suite.
 
-D'après la simulation de 90 jours du jalon P3 (20 joueurs-robots), un spéculateur qui joue les événements gagne **autant qu'un producteur ou un transporteur en moyenne, mais avec bien plus de hauts et de bas**.
+Lors des essais de la version 0.3 (simulation de 90 jours, 20 joueurs-robots), un spéculateur qui joue les événements gagne **autant qu'un producteur ou un transporteur en moyenne, mais avec bien plus de hauts et de bas**.

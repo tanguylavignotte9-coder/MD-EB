@@ -20,7 +20,7 @@ Ils emploient au plus {{pct:concurrents.partEffectifMax}} de l'effectif maximum 
 
 ## Et s'ils perdent de l'argent ?
 
-Après {{concurrents.joursAvantBilan}} jours d'existence, un concurrent dont le résultat des 14 derniers jours est inférieur à {{pct:concurrents.seuilRetrait}} de son capital **se retire** : il est liquidé comme n'importe quelle entreprise, et ses emplacements redeviennent libres. Un concurrent qui gagne bien verse des dividendes aux habitants de sa ville.
+Après {{concurrents.joursAvantBilan}} jours d'existence, un concurrent dont le résultat des {{concurrents.joursPertesBilan}} derniers jours est inférieur à {{pct:concurrents.seuilRetrait}} de son capital **se retire** : il est liquidé comme n'importe quelle entreprise, et ses emplacements redeviennent libres. Un concurrent qui gagne bien verse des dividendes aux habitants de sa ville.
 
 Autrement dit : si vous tenez un marché avec de bons prix, aucun concurrent ne viendra ; si vous laissez une marge énorme sur la table, quelqu'un viendra la prendre.
 

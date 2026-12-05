@@ -1,5 +1,18 @@
 # Nouveautés
 
+## Version 1.0 — « Version stable »
+
+Le jeu est le même qu'en 0.6 : **aucune règle n'a changé**, à configuration égale le monde évolue exactement comme avant (vérifié au bit près).
+
+- **Toutes les règles sont dans les fichiers de règles** : une centaine de constantes qui étaient écrites dans le programme sont désormais visibles (et réglables) dans [les paramètres](wiki:parametres). Le serveur refuse de démarrer si un paramètre manque.
+- **Quatre nouveaux réglages** pour l'administrateur : réserves des producteurs PNJ pendant une rumeur, patience d'un PNJ inactif, prix limite des matériaux d'entretien, vitesse de référence du fret.
+- **Le wiki ne peut plus se tromper de chiffres** : les nombres qui viennent des règles (et le nombre de villes, de produits, de filières, de marchés) sont lus directement dans les règles.
+- Pages du wiki remises à jour (marchés, temps, transport, immobilier, population, premiers pas).
+
+## Version 0.6 — « Le banc d'équilibrage »
+
+Pour l'administrateur : un **banc d'essai** (banc.bat) qui fait jouer des robots dans des copies du monde, en accéléré, et mesure si l'économie atteint ses objectifs (rendement des métiers, prix, masse monétaire, approvisionnement...). Rien ne change pour les joueurs.
+
 ## Version 0.5 — « Des PNJ qui sont de vraies entreprises »
 
 - **Les entreprises PNJ ont une vie** : nom, dirigeante ou dirigeant fictif, histoire, **tempérament** (prudent, agressif, bâtisseur, opportuniste, local, spécialiste). Elles investissent, agrandissent, ferment, se font racheter, font faillite. Voir [Les entreprises PNJ et leurs tempéraments](wiki:les-entreprises-pnj-et-leurs-temperaments) et le menu **PNJ**.
@@ -8,7 +21,7 @@
 - **Un vrai réseau électrique** à haute tension : capacité des lignes, pertes selon la distance, péage, congestion, pannes et travaux. Voir [Le réseau électrique et la congestion](wiki:le-reseau-electrique-et-la-congestion) et le menu **Réseau**.
 - **Emplacements réservés** : chaque ville garde des emplacements libres pour les joueurs.
 - **Filtres** « joueurs / PNJ » dans le classement et sur la carte.
-- **Équilibrage** : masse monétaire stabilisée (l'État reverse une partie de l'accise), marge plafonnée sur les essentiels, historique des prix aminci au-delà d'un an, entrée accessible sous 100 000 € dans chaque filière.
+- **Équilibrage** : l'État reverse une partie de l'accise pour freiner la fuite de la masse monétaire (elle n'est pas encore stable : c'est un objectif du banc d'équilibrage) ; marge plafonnée sur les essentiels, historique des prix aminci au-delà d'un an, entrée accessible sous 100 000 € dans chaque filière.
 
 ## Version 0.4 — « Un monde entièrement physique et plus grand »
 

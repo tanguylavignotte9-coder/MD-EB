@@ -2,7 +2,7 @@
 
 ## Un marché par ville et par produit
 
-Chaque ville a un marché pour chacun des huit produits : 12 villes × 8 produits = 96 marchés. Les marchés sont **indépendants** : le pain de Lyon n'est pas le pain de Paris (on ne peut pas encore transporter les marchandises).
+Chaque ville a un marché pour chacun des produits : {{structure.villes}} villes × {{structure.produits}} produits = {{structure.marches}} marchés. Les marchés sont **indépendants** : le pain de Lyon n'est pas le pain de Paris : pour profiter d'un écart de prix entre deux villes, il faut transporter la marchandise soi-même ([Le transport](wiki:le-transport)) ou la confier à un transporteur ([La bourse de fret](wiki:la-bourse-de-fret)).
 
 ## Le carnet d'ordres
 
@@ -40,14 +40,14 @@ Annuler l'ordre libère tout. Si l'achat se fait moins cher que prévu, la diff�
 
 ## La taxe sur les transactions
 
-Chaque échange est taxé (0,3 % par défaut), **une fois côté acheteur et une fois côté vendeur**. Cet argent est détruit (c'est un « puits », voir [L'argent : sources et puits](wiki:argent-sources-puits)).
+Chaque échange est taxé ({{pct:argent.taxeTransaction}} actuellement), **une fois côté acheteur et une fois côté vendeur**. Cet argent est détruit (c'est un « puits », voir [L'argent : sources et puits](wiki:argent-sources-puits)).
 
 ## Les acteurs non-joueurs
 
 - Les **producteurs PNJ** vendent leur production et achètent leurs intrants (un moulin achète des céréales, une boulangerie de la farine...).
 - Les **habitants** achètent pain, carburant et meubles.
 
-Ils retirent et replacent leurs ordres à chaque pas de 5 minutes. Entre deux pas, leurs ordres restent dans le carnet : **vous pouvez vendre directement aux habitants** si votre prix est meilleur que celui des producteurs !
+Ils retirent et replacent leurs ordres à chaque pas de {{temps.pasMinutes}} minutes. Entre deux pas, leurs ordres restent dans le carnet : **vous pouvez vendre directement aux habitants** si votre prix est meilleur que celui des producteurs !
 
 ## Le graphique et les derniers échanges
 

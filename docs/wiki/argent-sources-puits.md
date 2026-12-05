@@ -29,7 +29,7 @@ Le tableau de bord affiche cette égalité ; si un écart apparaissait, un avert
 
 - **Salaires** : les producteurs paient les habitants de leur ville pour chaque unité produite.
 - **Achats des habitants** : les habitants paient les producteurs.
-- **Dividendes** : une entreprise PNJ qui a plus que sa trésorerie visée (3 jours de coûts) reverse le surplus aux habitants.
+- **Dividendes** : une entreprise PNJ qui a plus que sa trésorerie visée ({{producteurs.tresorerieJours}} jours de coûts pour un producteur) reverse le surplus aux habitants.
 - **Recapitalisations** : une entreprise PNJ presque à sec est renflouée par les habitants.
 
 ## Pourquoi l'économie ne s'emballe pas

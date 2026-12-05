@@ -14,7 +14,7 @@ Pour chaque produit, le besoin est :
 | Carburant | 0,015 hL (1,5 litre) |
 | Meubles | 0,0015 meuble (environ un tous les deux ans) |
 
-Les **profils** décrivent les rythmes de vie : beaucoup de pain le matin, du carburant aux heures de trajet, des meubles seulement quand les magasins sont ouverts (surtout le samedi, presque rien le dimanche). Sur une journée, le total est toujours égal au besoin journalier. Un peu de hasard (±5 %) s'y ajoute à chaque pas.
+Les **profils** décrivent les rythmes de vie : beaucoup de pain le matin, du carburant aux heures de trajet, des meubles seulement quand les magasins sont ouverts (surtout le samedi, presque rien le dimanche). Sur une journée, le total est toujours égal au besoin journalier. Un peu de hasard (±{{pct:population.bruitDemande}}) s'y ajoute à chaque pas.
 
 Les valeurs exactes sont dans les fiches des [produits](wiki:ressources).
 
@@ -24,17 +24,17 @@ Chaque produit a une **valeur perçue** : le prix qu'un habitant au pouvoir d'ac
 
 | Pain | Part du besoin | Prix maximum |
 |---|---|---|
-| Essentiel | 60 % | 1,4 × valeur perçue |
-| Normal | 30 % | 1,1 × valeur perçue |
-| Si c'est bon marché | 10 % | 0,85 × valeur perçue |
+| Essentiel | {{pct:groupesDemande.essentiel.tranches.0.part}} | {{groupesDemande.essentiel.tranches.0.prix}} × valeur perçue |
+| Normal | {{pct:groupesDemande.essentiel.tranches.1.part}} | {{groupesDemande.essentiel.tranches.1.prix}} × valeur perçue |
+| Si c'est bon marché | {{pct:groupesDemande.essentiel.tranches.2.part}} | {{groupesDemande.essentiel.tranches.2.prix}} × valeur perçue |
 
 Chaque prix maximum est multiplié par le **pouvoir d'achat** de la ville. Les meubles ont des tranches plus serrées : c'est un achat qu'on reporte facilement si le prix monte.
 
 ## Le pouvoir d'achat
 
-> pouvoir d'achat = racine carrée de (épargne des habitants ÷ épargne de référence), entre 0,6 et 1,4
+> pouvoir d'achat = racine carrée de (épargne des habitants ÷ épargne de référence), entre {{argent.pouvoirAchatMin}} et {{argent.pouvoirAchatMax}}
 
-L'**épargne de référence** vaut 20 € par habitant, multipliés par le niveau de revenu de la ville (Paris 1,3 ; Le Havre 0,85...). Des habitants plus riches que d'habitude acceptent de payer un peu plus ; plus pauvres, un peu moins.
+L'**épargne de référence** vaut {{eur:argent.epargneReferenceParHabitant}} par habitant, multipliés par le niveau de revenu de la ville (Paris 1,3 ; Le Havre 0,85...). Des habitants plus riches que d'habitude acceptent de payer un peu plus ; plus pauvres, un peu moins.
 
 ## D'où vient leur argent, où va-t-il
 

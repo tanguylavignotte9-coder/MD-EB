@@ -6,7 +6,7 @@ Depuis la version 0.5, les établissements PNJ (moulins, scieries, raffineries, 
 
 Nom, **dirigeant·e fictif·ve**, ville d'origine, date de création et une courte histoire sont tirés au sort au début du monde, avec la graine du monde : *même monde, mêmes sociétés*. Une société regroupe un à trois sites d'un même métier dans des villes voisines.
 
-## Six tempéraments
+## Les {{structure.temperaments}} tempéraments
 
 Définis dans `regles/temperaments.json` (modifiables sans toucher au code). Ils influencent les **prix** (marge visée), les **stocks** (réserves), la **patience** avant de fermer un site qui perd de l'argent, le **délai** avant d'investir face à une pénurie, la **réaction** à un voisin et la **flotte** d'un transporteur :
 
@@ -21,7 +21,7 @@ Définis dans `regles/temperaments.json` (modifiables sans toucher au code). Ils
 
 ## Mémoire et réactions
 
-- **Un voisin s'installe** (un joueur ou un autre PNJ du même métier) : selon son tempérament, la société **baisse ses prix** dans la ville pendant quelques jours (jamais sous son coût de revient), se **constitue des réserves**, **cherche un autre marché** ou **s'allie** à un fournisseur (prix d'ami : 1,5 % de moins sur leurs échanges).
+- **Un voisin s'installe** (un joueur ou un autre PNJ du même métier) : selon son tempérament, la société **baisse ses prix** dans la ville pendant quelques jours (jamais sous son coût de revient), se **constitue des réserves**, **cherche un autre marché** ou **s'allie** à un fournisseur (prix d'ami : {{pct:pnj.prixAmi}} du prix sur leurs échanges).
 - **Elle se souvient** : une ville où elle a perdu de l'argent est évitée un moment.
 - Les décisions marquantes (ouverture, agrandissement, fermeture, reprise, faillite) sont écrites dans le **journal** de la société et, pour les plus importantes, dans le [journal du monde](#/journal).
 

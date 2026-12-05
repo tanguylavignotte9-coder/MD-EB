@@ -2,7 +2,7 @@
 
 ## À l'inscription
 
-Vous recevez un **capital de départ** (100 000 € par défaut), exactement le même que tous les autres joueurs, quel que soit le moment où vous arrivez. Il n'y a **pas de stock de départ**.
+Vous recevez un **capital de départ** ({{eur:argent.capitalDepartJoueur}} actuellement), exactement le même que tous les autres joueurs, quel que soit le moment où vous arrivez. Il n'y a **pas de stock de départ**.
 
 Le premier compte créé sur le serveur est **administrateur** : il peut ajuster le capital de départ (tous les joueurs sont alors mis à égalité) et lancer une sauvegarde.
 
@@ -13,7 +13,7 @@ Le premier compte créé sur le serveur est **administrateur** : il peut ajuster
 
 ## Les marchandises
 
-Depuis la version P2, il n'y a plus de stock « en compte » : chaque marchandise est **physiquement quelque part**, dans un site (entrepôt, boulangerie...) ou dans un véhicule. On l'achète en choisissant le lieu de livraison, on la vend depuis le lieu où elle se trouve. Pour la vendre dans une autre ville, il faut la [transporter](wiki:le-transport).
+Depuis la version 0.2, il n'y a plus de stock « en compte » : chaque marchandise est **physiquement quelque part**, dans un site (entrepôt, boulangerie...) ou dans un véhicule. On l'achète en choisissant le lieu de livraison, on la vend depuis le lieu où elle se trouve. Pour la vendre dans une autre ville, il faut la [transporter](wiki:le-transport).
 
 Une marchandise mise en vente est **réservée** jusqu'à ce que l'ordre soit exécuté ou annulé ; un ordre d'achat réserve l'argent (prix × quantité + taxe) et la place dans le lieu.
 

@@ -18,7 +18,7 @@ Une hausse du prix de l'électricité ou du carburant se répercute donc sur tou
 
 ## Par où commencer ?
 
-Chaque filière a au moins un **site débutant** : moins de 100 000 € de travaux et de matériaux, sur un emplacement loué. Par exemple une boulangerie (farine → pain), une menuiserie (planches → meubles), une fromagerie (lait → fromage), un chai (raisin → vin) ou une petite centrale à béton.
+Chaque filière a au moins un **site débutant** : moins de 100 000 € de travaux et de matériaux (le capital de départ d'un joueur est de {{eur:argent.capitalDepartJoueur}}), sur un emplacement loué. Par exemple une boulangerie (farine → pain), une menuiserie (planches → meubles), une fromagerie (lait → fromage), un chai (raisin → vin) ou une petite centrale à béton.
 
 Les gros sites (raffinerie, terminal pétrolier, aciérie, cimenterie, papeterie, sucrerie, mine de fer) relèvent de l'**industrie lourde** : chers, longs à construire, gourmands en matériaux et en électricité. C'est un choix assumé : on y vient après avoir fait ses preuves, éventuellement en s'associant à plusieurs entreprises.
 

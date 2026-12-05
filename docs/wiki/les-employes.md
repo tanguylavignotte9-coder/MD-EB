@@ -8,7 +8,7 @@ Chaque véhicule a aussi son **chauffeur**, rattaché à la ville où le véhicu
 
 ## Les salaires
 
-Un employé coûte **110 € par jour** (salaire et charges), un chauffeur un peu plus. C'est payé **en continu**, à chaque pas de 5 minutes, que le site produise ou non : un employé est payé même quand il attend la farine.
+Un employé coûte **{{eur:entreprises.salaireJourEmploye}} par jour** (salaire et charges), un chauffeur un peu plus. C'est payé **en continu**, à chaque pas de {{temps.pasMinutes}} minutes, que le site produise ou non : un employé est payé même quand il attend la farine.
 
 Pendant une cessation d'activité, les salaires sont suspendus (chômage technique) et les sites s'arrêtent.
 

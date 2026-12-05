@@ -16,7 +16,7 @@ Pendant les travaux, regardez le marché du pain à Paris et celui de la farine.
 
 Une notification vous prévient que la boulangerie est en service.
 
-1. **Recrutez** : commencez à 6 employés sur 12 (360 kg de pain par jour, 660 € de salaires par jour).
+1. **Recrutez** : commencez à 6 employés sur 12 (325 kg de pain par jour, 660 € de salaires par jour).
 2. Ajoutez deux **règles** :
    - *Achat* : maintenir **30 sacs de farine** dans la boulangerie, prix maximum un peu au-dessus du cours (par exemple 9,00 €) ;
    - *Vente* : vendre le pain au-delà de **10 kg**, mode **aligné**, prix minimum **2,00 €**.

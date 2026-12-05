@@ -8,12 +8,15 @@ L'horloge en haut de l'écran donne l'heure du serveur. Touchez-la pour voir le 
 
 ## Les pas de simulation
 
-Le monde n'est pas recalculé en continu : il avance par **pas de 5 minutes**, alignés sur l'horloge (12 h 00, 12 h 05, 12 h 10...). À chaque pas :
+Le monde n'est pas recalculé en continu : il avance par **pas de {{temps.pasMinutes}} minutes**, alignés sur l'horloge (12 h 00, 12 h 05, 12 h 10...). À chaque pas :
 
-1. les cours mondiaux (pétrole, céréales, bois) bougent un peu ;
-2. les habitants et les producteurs PNJ retirent leurs ordres du pas précédent ;
-3. dans chaque ville, les producteurs agissent **de l'amont vers l'aval** : pétrole, carburant, céréales et bois, farine et planches, pain et meubles. Chacun achète ses intrants, produit, puis met sa production en vente ;
-4. enfin, les habitants consomment ce qu'ils ont acheté et passent leurs nouveaux ordres d'achat.
+1. les [événements](wiki:les-evenements) commencent ou se terminent ; une fois par heure, les concurrents PNJ s'installent ou se retirent et les liquidations avancent ;
+2. les cours mondiaux (ceux de l'étranger, voir [Les ports et l'étranger](wiki:les-ports-et-l-etranger)) bougent un peu ;
+3. les habitants et les PNJ retirent leurs ordres du pas précédent (les négociants, ports et transporteurs PNJ ne le font qu'une fois par heure) ;
+4. le [réseau électrique](wiki:le-reseau-electrique-et-la-congestion) fixe le prix de l'heure, puis les établissements PNJ agissent **de l'amont vers l'aval**, dans l'ordre des [filières](wiki:les-filieres) (matières premières, puis produits intermédiaires, puis produits finis). Chacun achète ses intrants, produit, puis met sa production en vente ;
+5. une fois par heure : ports et postes frontière, négociants et transporteurs PNJ ;
+6. les habitants de chaque ville consomment et passent leurs ordres d'achat ;
+7. enfin, les entreprises des joueurs (camions, sites, salaires, règles automatiques), les convois PNJ et la bourse de fret avancent.
 
 **Vos ordres, eux, sont traités immédiatement**, à tout moment : pas besoin d'attendre un pas.
 
@@ -29,8 +32,8 @@ La nuit, les producteurs voient leurs stocks grossir : leurs prix baissent un pe
 
 ## Quand le serveur est éteint
 
-Le serveur tourne sur un PC. S'il est éteint quelques heures, le monde n'est pas figé : **au redémarrage, le serveur recalcule tous les pas manqués**, très vite (une journée de jeu se calcule en une fraction de seconde), puis reprend en temps réel. Au-delà de 60 jours d'arrêt, seuls les 60 derniers jours sont recalculés.
+Le serveur tourne sur un PC. S'il est éteint quelques heures, le monde n'est pas figé : **au redémarrage, le serveur recalcule tous les pas manqués**, très vite (une journée de jeu se calcule en une fraction de seconde), puis reprend en temps réel. Au-delà de {{temps.rattrapageMaxJours}} jours d'arrêt, seuls les {{temps.rattrapageMaxJours}} derniers jours sont recalculés.
 
 ## Sauvegardes
 
-La partie est enregistrée après chaque pas et après chaque ordre d'un joueur. Une copie de sécurité est faite au démarrage du serveur et chaque jour à 4 h du matin.
+La partie est enregistrée après chaque pas et après chaque ordre d'un joueur. Une copie de sécurité est faite au démarrage du serveur et chaque jour à {{sauvegardes.heureLocale}} h du matin.

@@ -2,7 +2,7 @@
 
 Dans MD$EB, **on gère, on ne clique pas**. Le monde tourne 24 h sur 24 : une boulangerie qui attend que vous soyez connecté pour acheter sa farine passera ses nuits à l'arrêt. Les **règles automatiques** (ordres permanents) font le travail répétitif à votre place.
 
-Écran **Entreprises** → une entreprise → « Règles ». Jusqu'à 30 règles par entreprise ; chacune s'active ou se met en pause d'un geste. Les règles sont évaluées à chaque pas de 5 minutes, après les habitants et les producteurs.
+Écran **Entreprises** → une entreprise → « Règles ». Jusqu'à {{entreprises.reglesMaxParEntreprise}} règles par entreprise ; chacune s'active ou se met en pause d'un geste. Les règles sont évaluées à chaque pas de {{temps.pasMinutes}} minutes, après les habitants et les producteurs.
 
 ## Maintenir un stock (achat)
 
@@ -27,7 +27,7 @@ Entre deux sites de la **même ville**. Entre deux villes, utilisez une **navett
 
 ## La règle anti-accaparement
 
-Un joueur ne peut pas acheter, sur un marché, plus de **30 % de la demande quotidienne** de la ville pour ce produit (au moins 100 unités) par jour, **toutes ses entreprises ensemble**. Fonder plusieurs entreprises ne permet donc pas de contourner la limite, et un joueur très riche ne peut pas vider durablement un marché pour faire monter les prix.
+Un joueur ne peut pas acheter, sur un marché, plus de **{{pct:entreprises.antiAccaparementPartDemande}} de la demande quotidienne** de la ville pour ce produit (au moins {{entreprises.antiAccaparementPlancher}} unités) par jour, **toutes ses entreprises ensemble**. Fonder plusieurs entreprises ne permet donc pas de contourner la limite, et un joueur très riche ne peut pas vider durablement un marché pour faire monter les prix.
 
 ## Les notifications
 

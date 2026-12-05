@@ -17,9 +17,9 @@ Les grandes villes en ont davantage. Quand tous sont pris, il faut attendre qu'u
 |---|---|---|
 | Ce que ça coûte | le prix d'achat, une fois | un loyer, payé en continu |
 | Comptabilité | un actif (terrain), non amorti | une charge de chaque jour |
-| Pour s'en aller | impossible pour l'instant (la revente viendra plus tard) | libérer l'emplacement (site vide) |
+| Pour s'en aller | revendre l'emplacement, à un PNJ ou à un joueur ([Revendre ses biens](wiki:revendre-ses-biens)) | libérer l'emplacement (site vide) |
 
-Le prix dépend de la ville : **prix de base × (habitants ÷ 500 000)^0,3 × niveau de revenu de la ville × situation de l'emplacement** (entre 0,9 et 1,1). Survolez un prix pour le calcul.
+Le prix dépend de la ville : **prix de base × (habitants ÷ {{immobilier.populationReference}})^{{immobilier.exposantTaille}} × niveau de revenu de la ville × situation de l'emplacement** (un facteur propre à chaque emplacement, tiré une fois pour toutes entre {{immobilier.variationMin}} et {{immobilier.variationMin}} + {{immobilier.variationAmplitude}}). Survolez un prix pour le calcul.
 
 L'argent de l'achat et des loyers va aux **habitants de la ville** (les propriétaires) : il ne disparaît pas, il fait vivre la ville.
 
@@ -27,7 +27,7 @@ L'argent de l'achat et des loyers va aux **habitants de la ville** (les proprié
 
 Sur un emplacement, vous aménagez **un site**, d'un des types de la liste [Les sites](wiki:sites) :
 
-- des **sites de production**, un par étape des trois filières ([Produire](wiki:produire)) ;
+- des **sites de production**, un par étape de chacune des {{structure.filieres}} filières ([Produire](wiki:produire)) ;
 - des **entrepôts** et **réserves** pour stocker ;
 - un **dépôt de véhicules** (plein en priorité, entretien moins cher).
 

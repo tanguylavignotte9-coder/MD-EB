@@ -16,11 +16,11 @@ Chaque véhicule a :
 - un **chauffeur** salarié, payé chaque jour, que le camion roule ou non ;
 - un **entretien** au kilomètre, et une **révision** obligatoire tous les 30 000 à 50 000 km (le véhicule est immobilisé quelques heures).
 
-Les **camions-citernes** transportent les liquides (pétrole, carburant), et seulement eux. Les autres véhicules ne transportent pas de liquides.
+Chaque véhicule ne transporte qu'un type de marchandise : le **camion-citerne** les liquides (pétrole, carburant), la **citerne alimentaire** le lait, le **camion-benne** le vrac (charbon, minerai, betteraves, calcaire, sable, ciment, béton) ; fourgons, porteurs et semi-remorques prennent tout le reste (sacs, palettes, caisses). La fiche de chaque produit indique son conditionnement.
 
 ## Charger et décharger
 
-Un véhicule garé dans une ville est un **lieu**, comme un site : on peut y **transférer** de la marchandise depuis un site de la même ville (et l'inverse), ou acheter et vendre directement depuis le camion sur le marché local. Chaque tonne déplacée paie la **manutention** (3 € la tonne, versés aux habitants).
+Un véhicule garé dans une ville est un **lieu**, comme un site : on peut y **transférer** de la marchandise depuis un site de la même ville (et l'inverse), ou acheter et vendre directement depuis le camion sur le marché local. Chaque tonne déplacée paie la **manutention** ({{eur:entreprises.manutentionParTonne}} la tonne, versés aux habitants).
 
 ## Un trajet
 
@@ -29,8 +29,8 @@ Choisissez la destination : le jeu affiche la **durée** et le **coût** estimé
 La durée suit des règles simplifiées mais plausibles :
 
 - distance routière réelle ÷ vitesse moyenne du véhicule ;
-- une **pause de 45 min** toutes les 4 h 30 de conduite ;
-- au-delà de **9 h de conduite**, le chauffeur s'arrête **11 h** pour dormir.
+- une **pause de {{hmin:transport.pauseH}}** toutes les {{hmin:transport.conduiteAvantPauseH}} de conduite ;
+- au-delà de **{{hmin:transport.conduiteMaxJourH}} de conduite**, le chauffeur s'arrête **{{hmin:transport.reposH}}** pour dormir.
 
 Paris → Lyon (465 km) en semi-remorque : environ 6 h 39 de conduite + 1 pause = **7 h 24**. Paris → Marseille : il faut une nuit de repos.
 

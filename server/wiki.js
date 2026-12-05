@@ -26,6 +26,13 @@ const DOSSIER_WIKI = path.join(__dirname, '..', 'docs', 'wiki');
 const sansAccents = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const eur = (c) => `${(c / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const nb = (x, d = 0) => x.toLocaleString('fr-FR', { maximumFractionDigits: d });
+// Une durée en heures, écrite comme on la dit : 4.5 → « 4 h 30 », 0.75 → « 45 min », 11 → « 11 h ».
+const heuresMinutes = (h) => {
+  const total = Math.round(h * 60);
+  const [hh, mm] = [Math.floor(total / 60), total % 60];
+  if (!hh) return `${mm} min`;
+  return mm ? `${hh} h ${String(mm).padStart(2, '0')}` : `${hh} h`;
+};
 
 const NOMS_TAGS = {
   cereales: 'terres à blé', betterave: 'betterave', bois: 'massif forestier', port: 'port maritime', raffinerie: 'raffinerie',
@@ -409,18 +416,44 @@ const CATEGORIES_GUIDE = {
 };
 
 /*
+ * Nombres STRUCTURELS du monde, comptés dans les fichiers de règles : on les écrit {{structure.villes}},
+ * {{structure.produits}}... dans les pages rédigées, jamais en chiffres (test/wiki-liens.test.js le vérifie) :
+ * ajouter une ville ou un produit met le wiki à jour tout seul.
+ */
+function nombresDuMonde(r) {
+  return {
+    villes: r.villes.length,
+    produits: r.ressources.length,
+    filieres: r.filieres.length,
+    marches: r.villes.length * r.ressources.length, // un marché par ville et par produit
+    recettes: r.recettes.length,
+    typesSite: r.sites.length,
+    vehicules: r.vehicules.length,
+    temperaments: r.temperaments.length,
+    evenements: r.evenements.length,
+    lignes: r.lignes.length, // lignes du réseau électrique
+    ports: r.douanes.filter((d) => d.port).length,
+    postesFrontiere: r.douanes.filter((d) => !d.port).length,
+  };
+}
+
+/*
  * Dans les pages rédigées, {{chemin}} est remplacé par la valeur du paramètre (regles/parametres.json,
  * réglages de l'administrateur compris) : les chiffres du wiki ne peuvent pas être faux.
  *   {{faillite.heuresAvantLiquidation}} → 120   {{pct:revente.decoteVehiculePnj}} → 30 %
  *   {{eur:entreprises.capitalMinimum}} → 1 000,00 €
+ *   {{hmin:transport.conduiteAvantPauseH}} → 4 h 30   {{hmin:transport.pauseH}} → 45 min
+ *   {{structure.villes}} → 20 (nombres structurels, voir nombresDuMonde)
  * Un chemin inconnu arrête le démarrage (et fait échouer les tests) : pas de faute silencieuse.
  */
-function remplacerParametres(md, parametres, fichier) {
-  return md.replace(/\{\{(?:(pct|eur):)?([a-zA-Z0-9_.]+)\}\}/g, (tout, format, chemin) => {
-    const v = chemin.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), parametres);
+function remplacerParametres(md, regles, fichier) {
+  const valeurs = { ...regles.parametres, structure: nombresDuMonde(regles) };
+  return md.replace(/\{\{(?:(pct|eur|hmin):)?([a-zA-Z0-9_.]+)\}\}/g, (tout, format, chemin) => {
+    const v = chemin.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), valeurs);
     if (typeof v !== 'number') throw new Error(`Wiki ${fichier} : paramètre inconnu {{${chemin}}}`);
     if (format === 'pct') return `${nb(v * 100, 1)} %`;
     if (format === 'eur') return eur(v);
+    if (format === 'hmin') return heuresMinutes(v);
     return nb(v, 2);
   });
 }
@@ -431,7 +464,7 @@ class Wiki {
     for (const nom of fs.readdirSync(dossier).filter((f) => f.endsWith('.md')).sort()) {
       const id = nom.slice(0, -3);
       if (!/^[a-z0-9-]+$/.test(id)) continue;
-      const md = remplacerParametres(fs.readFileSync(path.join(dossier, nom), 'utf8'), regles.parametres, nom);
+      const md = remplacerParametres(fs.readFileSync(path.join(dossier, nom), 'utf8'), regles, nom);
       const titre = (/^#\s+(.+)$/m.exec(md) || [null, id])[1].trim();
       this.ajouter({ id, titre, categorie: CATEGORIES_GUIDE[id] || 'Guide', md });
     }
@@ -482,4 +515,4 @@ class Wiki {
   }
 }
 
-module.exports = { Wiki };
+module.exports = { Wiki, nombresDuMonde };
