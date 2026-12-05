@@ -281,7 +281,11 @@ function agirProducteur(ctx, agent, def) {
   agent.facteurTemperament = facteurTemperament;
   const brut = cout.total * (1 + P.margeCible * tp.marge) * agent.facteurStock * facteurTemperament;
   const plancher = cout.total * (agent.baisse ? Math.min(P.plancherPrix, agent.baisse.plancher || P.plancherPrix) : P.plancherPrix);
-  const prix = borner(brut, plancher, cout.total * P.plafondPrix);
+  // P5 : sur un produit ESSENTIEL (pain, carburant...), la marge est plafonnée (producteurs.margeMaxEssentiels) : au-delà, les
+  // habitants se rationnent plus vite qu'ils ne paient (la demande est très sensible au prix autour du prix de départ).
+  const essentiel = regles.ressourceParId[agent.produit].consommation && regles.ressourceParId[agent.produit].consommation.groupe === 'essentiel';
+  const plafondMarge = essentiel ? Math.min(P.plafondPrix, 1 + P.margeMaxEssentiels) : P.plafondPrix;
+  const prix = borner(brut, Math.min(plancher, cout.total * plafondMarge), cout.total * plafondMarge);
   agent.prixVente = Math.max(1, Math.round(prix));
 
   // --- 4. Plan de production ---------------------------------------------------

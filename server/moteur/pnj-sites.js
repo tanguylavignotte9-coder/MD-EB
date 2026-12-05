@@ -53,7 +53,11 @@ function besoinsConstruction(regles, def, part, k) {
 function prixReference(etat, regles, ville, produit) {
   const m = etat.marches[ordres.cleMarche(ville, produit)];
   const meilleure = m.ventes[0];
-  return meilleure ? meilleure.prix : m.dernierPrix || regles.prixDepart[ville][produit] || 100;
+  const depart = regles.prixDepart[ville][produit] || 100;
+  const ref = meilleure ? meilleure.prix : m.dernierPrix || depart;
+  // Garde-fou : jamais plus de plafondAchatMateriaux × le prix de départ. Sans lui, un acheteur qui paie 25 % au-dessus
+  // du dernier prix et un vendeur qui s'aligne sur l'acheteur s'emballent (le béton a ainsi atteint 900 000 € dans un essai).
+  return Math.min(ref, depart * ((regles.parametres.pnj && regles.parametres.pnj.plafondAchatMateriaux) || 3));
 }
 
 /*
