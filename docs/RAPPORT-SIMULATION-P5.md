@@ -390,7 +390,7 @@ Les sections ci-dessus sont générées par `npm run simuler-p5 365 1` (graine 1
 | Essentiels ≥ 90 % en moyenne (carburant, électricité) | **ÉCHEC** : électricité 89,7 % | **ÉCHEC** : carburant 87 %, électricité 83,2 % | **ÉCHEC** : électricité 87,7 % |
 
 **`npm test`** : 96 tests (les 86 d'avant plus 10 nouveaux), tous verts, **2 min 47 s** pour l'ensemble (le plus long test : 52 s). Le délai maximal par test est passé de 300 s à 120 s.
-**Coût d'un pas** : 5,7 ms en moyenne (31 ms au plus sur le sous-ensemble utile, jusqu'à 280 ms pour un pas isolé avec revue quotidienne). **État** : environ 2 Mo (limite 3 Mo). **Base de données** : 610 000 lignes en fin de période, projection d'environ 50 000 à 120 000 lignes par an de plus (bougies journalières regroupées en semaines après 365 jours, en mois après 1 095 jours).
+**Coût d'un pas** : 5,7 ms en moyenne (le pas le plus long : 184 ms, 129 ms et 283 ms selon la graine, au moment de la revue quotidienne). **État** : environ 2 Mo (limite 3 Mo). **Base de données** : 610 000 lignes en fin de période, projection d'environ 50 000 à 120 000 lignes par an de plus (bougies journalières regroupées en semaines après 365 jours, en mois après 1 095 jours).
 
 ## Ce qui n'est pas atteint, avec les chiffres et une solution
 
@@ -433,7 +433,7 @@ Voir la section « Tempéraments » ci-dessus (tableau généré : prix pratiqu�
 
 ## Procédure de réinitialisation avant l'ouverture
 
-1. Faire une sauvegarde (`restore.bat` sait la rejouer) : menu admin → « Sauvegarder maintenant ».
+1. Faire une sauvegarde (`restore.bat` sait la rejouer) : écran d'administration (voir `docs/ADMIN.md`, section sauvegardes).
 2. Arrêter le serveur, puis lancer `start.bat` avec la **réinitialisation du monde** depuis l'écran d'administration (ne jamais la lancer sans l'avoir décidé : elle efface les comptes et la partie).
 3. Vérifier au premier démarrage : aucun PNJ sous-financé, aucune pénurie de pain, de carburant ni d'électricité dans les villes, le rapport de l'écran admin ne doit pas signaler d'écart de bilan.
 4. Faire tourner un jour en accéléré, puis ouvrir aux joueurs. Une partie v0.4.0 existante migre automatiquement (comptes et biens gardés, aucune création ni destruction d'argent ou de matière ; les PNJ sont reconstruits comme décrit dans `docs/ADMIN.md`).
