@@ -2,6 +2,42 @@
 
 Référence : `docs/VISION.md`. Chaque fois que rien n'était tranché, j'ai pris l'option la plus simple compatible avec les 5 piliers (tout est physique, tout est explicable, le monde vit sans nous, on gère sans cliquer, PvPvE). Tous les nombres ci-dessous sont **réglables** dans `regles/` sans toucher au code.
 
+# Jalon P5 — Des PNJ qui sont de vraies entreprises
+
+Choix non tranchés par `docs/VISION.md`, pris seul en suivant les cinq piliers (le plus simple qui les respecte).
+
+## Établissements, usure, chantiers
+
+| Décision | Raison |
+|---|---|
+| Les PNJ construisent sur des **emplacements d'usine PNJ** (zones industrielles créées avec le monde, `zonesMarge` de plus que les besoins) et non sur les emplacements des joueurs ; ils ne convertissent un emplacement libre de joueur que s'il en reste plus de `reserveJoueursParTaille` (3) par taille et par ville | Les joueurs ont toujours de la place, c'est explicable et réglable dans `regles/parametres.json`. |
+| Le monde initial est créé **à son état initial** (sites neufs) ; tout nouveau site ou agrandissement est un **chantier** : matériaux achetés sur le marché local et livrés, main-d'œuvre payée aux habitants, durée du type de site | Aucune création magique ; demande permanente de béton, acier, planches. |
+| L'entretien PNJ achète ses matériaux sur le marché de la ville au plus `majorationAchatMateriaux` (1,25) × le prix, **plafonné à `plafondAchatMateriaux` (1,6) × le prix de départ** | Sans plafond, des acheteurs PNJ et des vendeurs qui s'alignent sur eux ont fait monter le béton à 900 000 € dans un essai. |
+| Un PNJ investit sur une pénurie **durable** : satisfaction moyenne basse, prix élevé, **ou une part ≥ 20 % de la demande dans des villes en manque** (`tensionPartRegionale`) | La tension nationale seule ne se déclenchait presque jamais : une région en manque suffit. |
+| Fermeture : perte durable (patience selon le tempérament), recapitalisations limitées, puis vente/fermeture ; site proposé d'occasion à `1 − decoteSite` de sa valeur, puis démoli | Cycle de vie explicable ; un investisseur (PNJ ou joueur) peut reprendre, jamais de création de matière. |
+| Sécurité d'approvisionnement : **négociants de secours** (`distribution.partSecours` = 20 % de la demande) dans toute ville dont la production locale dépasse à peine la consommation, en plus des négociants de déficit ; les ports importent | Une récolte saisonnière ou un site usé ne laisse pas une ville sans pain (cas vu : Rennes sans céréales). |
+
+## Transport, réseau, PNJ
+
+| Décision | Raison |
+|---|---|
+| Flottes PNJ en **groupes de véhicules identiques** `{n, km, usure}` | Coûts, usure, durées et carburant restent exacts, état léger. Les véhicules PNJ usés alimentent l'occasion. |
+| Réseau : **lignes haute tension** (33 lignes, capacité, pertes ∝ distance, péage au gestionnaire fictif) ; un gestionnaire entretient et **renforce** ses lignes saturées | Congestion et divergence des prix voulues ; le renforcement financé par les joueurs reste une **idée future**. |
+| Alliance de PNJ : prix préférentiel de **−1,5 %** entre amis ; réaction à un voisin : baisse de prix ciblée ou recherche d'un autre marché, selon le tempérament | Simple, lisible dans les infobulles. |
+| Tempéraments, personnalités, histoires : tout dans `regles/temperaments.json` ; tirés avec le flux `etat.rngSoc` | Déterminisme : même graine, mêmes PNJ. |
+
+## Dettes de P4
+
+| Décision | Raison |
+|---|---|
+| **Accise reversée** (`argent.partAcciseReversee` = 0,6) aux habitants (source `accise_reversee`), et masse de référence = **moyenne des J7–J14** | La chute du J1 est expliquée : réapprovisionnement initial par importations et accise sur les carburants (puits). Le versement stabilise la masse. |
+| Prix des essentiels plafonné à `coût × (1 + margeMaxEssentiels)` (7 %) | Évite le rationnement du carburant dans les ports (un plafond sur la demande avait vidé le stock). |
+| Fret PNJ : lots terminés gardés 4 h (au lieu de 24 h) | État sous 3 Mo. |
+| Historique : bougies journalières > 365 j regroupées par semaine, puis par mois après 1 095 j | Base bornée (voir le rapport). |
+| Spéculateur robot : achète à 0,965 × la moyenne, revend à au moins 1,03 × ; entretien des robots renouvelé chaque semaine ; coût de la plasturgie et de l'abattoir réduit (accès débutant < 100 000 €) | Les trois métiers rentables et proches ; les robots jouent comme un joueur prévoyant. |
+| `partDemandeServie` (producteurs) : ancien réglage inutilisé, conservé sans effet | Évite de casser des fichiers de règles existants. |
+
+
 # Jalon P4 — Un monde entièrement physique et plus grand
 
 ## Les 20 villes et leurs raisons

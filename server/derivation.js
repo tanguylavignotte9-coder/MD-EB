@@ -364,8 +364,13 @@ function deriverMonde(r) {
   for (const v of r.villes) {
     for (const p of r.ressources) {
       if (p.conditionnement === 'reseau') continue;
-      const deficit = demande[v.id][p.id] - offre[v.id][p.id];
+      const manque = demande[v.id][p.id] - offre[v.id][p.id];
+      // Négociant de SECOURS (P5) : une ville qui produit à peine plus qu'elle ne consomme garde un négociant, qui couvre au moins
+      // partSecours de sa demande (une récolte saisonnière, une panne ou un site usé ne doivent pas la laisser sans pain).
+      const secours = demande[v.id][p.id] * (D.partSecours || 0);
+      const deficit = Math.max(manque, secours);
       if (!(deficit > demande[v.id][p.id] * 1e-4) || deficit <= 0) continue;
+      if (manque <= 0 && offre[v.id][p.id] >= demande[v.id][p.id] * (1 + (D.partSecours || 0))) continue;
       // Sources : les villes productrices excédentaires les plus proches (au plus sourcesMax), plus
       // le port d'importation le plus proche (son stock de sécurité, en cas de pénurie).
       const proches = (liste) => liste.filter((s) => s !== v.id).sort((a, b) => r.distances[v.id][a] - r.distances[v.id][b]);
@@ -377,6 +382,7 @@ function deriverMonde(r) {
       const port = proches(portes).find((s) => !choix.includes(s) && !(demande[s][p.id] - offre[s][p.id] > demande[s][p.id] * 1e-4));
       if (port) choix.push(port);
       const sources = choix.map((s) => ({ ville: s, km: r.distances[v.id][s], fretUnitaire: fretUnitaire(r, p.id, r.distances[v.id][s]) }));
+      if (!sources.length && manque <= 0) continue;
       if (!sources.length) erreur(`${v.id} manque de « ${p.id} » mais aucune ville ne peut lui en vendre`);
       const def = {
         id: `dist:${v.id}:${p.id}`, genre: 'distributeur', ville: v.id, produit: p.id,

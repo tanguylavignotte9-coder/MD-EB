@@ -155,6 +155,7 @@
   "distribution": {
     "_commentaire": "Négociants PNJ. Dans chaque ville qui consomme plus d'un produit qu'elle n'en produit, un négociant l'achète dans une ville productrice ou un port (au plus sourcesMax sources, les plus proches), le fait transporter et le revend sur le marché de sa ville. Chaque heure, il choisit la source la moins chère, transport compris, et commande de quoi garder environ stockCibleHeures de ses ventes (en comptant ce qui est en route). Il expédie un lot dès qu'il en a au moins lotMinPartVehicule d'un camion, ou au bout de attenteMaxH heures. Prix = coût rendu (achat + transport) × (1 + marge), corrigé selon le stock comme les producteurs.",
     "marge": 0.06,
+    "partSecours": 0.2,
     "stockCibleHeures": 48,
     "lotMinPartVehicule": 0.6,
     "attenteMaxH": 12,
