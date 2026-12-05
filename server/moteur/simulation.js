@@ -27,7 +27,7 @@ const douanes = require('./douanes');
 const convois = require('./convois');
 const reseau = require('./reseau');
 const matiere = require('./matiere');
-const { creerPopulation, agirPopulation, nouveauJour, epargneReference } = require('./population');
+const { creerPopulation, agirPopulation, reverserAccise, nouveauJour, epargneReference } = require('./population');
 const { heureLocale } = require('../temps-paris');
 const aleatoire = require('../aleatoire');
 const E = require('./entreprises');
@@ -438,6 +438,7 @@ class Simulation {
     if (h.date !== etat.flux.jour) {
       const archive = argent.changerDeJour(etat, h.date);
       if (archive) this.aEcrire.journees.push(archive);
+      reverserAccise(regles, etat);
       for (const v of regles.villes) nouveauJour(etat.agents[`pop:${v.id}`]);
       for (const def of tousLesPnj(regles)) nouveauJourPnj(etat.agents[def.id]);
       reseau.nouveauJour(etat);

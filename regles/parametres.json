@@ -28,6 +28,7 @@
     "revenuExterieurParHabitantJour": 460,
     "epargneReferenceParHabitant": 2000,
     "tauxDepenseHorsFilieresParJour": 1.0,
+    "partAcciseReversee": 0.6,
     "pouvoirAchatMin": 0.6,
     "pouvoirAchatMax": 1.4
   },

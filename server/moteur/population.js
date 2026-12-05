@@ -184,4 +184,22 @@ function nouveauJour(pop) {
   pop.besoinJour = Object.fromEntries(Object.keys(pop.besoinHier).map((k) => [k, 0]));
 }
 
-module.exports = { creerPopulation, agirPopulation, pouvoirAchat, besoinTheorique, tranchesDemande, epargneReference, nouveauJour };
+/*
+ * P5 : l'État reverse aux habitants une part de l'accise prélevée la veille (salaires publics, services),
+ * proportionnellement à la population des villes. Cet argent est créé (source « accise_reversee ») en
+ * même temps que l'accise a été détruite : la part reversée ne change pas la masse monétaire.
+ */
+function reverserAccise(regles, etat) {
+  const part = regles.parametres.argent.partAcciseReversee || 0;
+  const total = Math.floor((etat.flux.hier.accise || 0) * part);
+  if (total <= 0) return;
+  const pops = regles.villes.reduce((s, v) => s + v.population, 0);
+  let reste = total;
+  regles.villes.forEach((v, i) => {
+    const m = i === regles.villes.length - 1 ? reste : Math.floor(total * v.population / pops);
+    reste -= m;
+    if (m > 0) argent.creer(etat, 'accise_reversee', etat.agents[`pop:${v.id}`], m);
+  });
+}
+
+module.exports = { reverserAccise, creerPopulation, agirPopulation, pouvoirAchat, besoinTheorique, tranchesDemande, epargneReference, nouveauJour };

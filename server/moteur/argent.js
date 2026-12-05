@@ -28,6 +28,8 @@ const CATEGORIES = {
   interets: { type: 'puits', nom: 'Intérêts bancaires', description: "Intérêts du découvert des entreprises, payés à la banque (hors du jeu)." },
   // P3 : fin de vie des entreprises.
   reventes_occasion: { type: 'source', nom: "Véhicules rachetés d'occasion", description: "Véhicules achetés revendus à un garage (acheteur hors du jeu), à leur valeur nette comptable moins une décote (paramètre revente.decoteVehiculePnj). Toujours moins que le prix payé à l'achat (puits « équipements »)." },
+  // P5 : l'État reverse l'accise (équilibre de la masse monétaire, voir docs/DECISIONS.md).
+  accise_reversee: { type: 'source', nom: "Accise reversée par l'État", description: "L'État reverse aux habitants, sous forme de salaires publics et de services, la part de l'accise de la veille fixée par argent.partAcciseReversee. Elle compense (en partie) le puits « accise » : sans elle, la masse monétaire fondait de plusieurs points par mois." },
   dettes_effacees: { type: 'source', nom: 'Dettes effacées par la banque', description: "Quand une entreprise liquidée ne peut pas rembourser son découvert (même avec la caution de son dirigeant), la banque efface le reste. C'est de l'argent qui avait été prêté et ne reviendra pas." },
 };
 
