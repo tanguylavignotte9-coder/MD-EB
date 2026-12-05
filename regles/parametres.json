@@ -68,7 +68,7 @@
   "fret": {
     "_commentaire": "Bourse de fret. Depuis P4, les missions PNJ sont les expéditions RÉELLES des négociants PNJ (marchandise physique, voir distribution et fretPnj) ; les anciennes missions « marchandises diverses » payées par les habitants ne sont plus créées (celles d'une partie migrée vont à leur terme). Rémunération = (fixe + tarif × tonnes × km) × aléa, avec tarif (centimes par tonne-km) = tarifTkmBase + tarifTkmPetitsLots ÷ (tonnes + 1) : les petits lots paient plus cher à la tonne. Livré en retard : seule la part partRetard est payée.",
     "fixe": 6500,
-    "tarifTkmBase": 7.5,
+    "tarifTkmBase": 6.2,
     "tarifTkmPetitsLots": 50,
     "aleaMin": 0.85,
     "aleaMax": 1.2,
@@ -114,7 +114,7 @@
     "zonesMarge": 2,
     "tensionSatisfaction": 0.93,
     "majorationAchatMateriaux": 1.25,
-    "plafondAchatMateriaux": 3,
+    "plafondAchatMateriaux": 1.6,
     "tensionPrix": 1.3,
     "tensionJoursMin": 4,
     "partDemandeNouveauSite": 0.1,

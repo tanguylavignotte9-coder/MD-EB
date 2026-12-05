@@ -232,7 +232,10 @@ for (const f of regles.filieres) {
   }
   estimations.sort((a, b) => b.marge - a.marge);
   const meilleure = estimations[0] || null;
-  parFiliere.push({ f, robot: rb ? rb.pseudo : null, rendement: rb ? rendement(rb.pseudo) : null, meilleure });
+  // Entrée la moins chère qui reste rentable (plus de 5 % de marge) : c'est celle d'un débutant avisé.
+  const rentables = estimations.filter((e) => e.marge > 0.05).sort((a, b) => a.besoinCapital - b.besoinCapital);
+  const accessible = rentables[0] || null;
+  parFiliere.push({ f, robot: rb ? rb.pseudo : null, rendement: rb ? rendement(rb.pseudo) : null, meilleure, accessible });
 }
 const sansEntree = parFiliere.filter((x) => !((x.rendement !== null && x.rendement > 0) || (x.meilleure && x.meilleure.marge > 0.05)));
 verif('Chaque filière a une entrée débutant rentable (son robot gagne de l\'argent, ou un site débutant y dégage plus de 5 % de marge aux prix de fin de période)', sansEntree.length === 0,
@@ -287,9 +290,9 @@ const ratioMetiers = Math.max(...rendM) / Math.max(1e-9, Math.min(...rendM));
 verif('(P3, rétabli) Le meilleur rendement moyen est au plus 2 fois le moins bon', rendM.every((x) => x > 0) && ratioMetiers <= 2, `rapport ${ratioMetiers.toFixed(2)}`);
 verif('(P3) Le spéculateur est plus volatil que le producteur', parMetier.speculateur.volatilite > parMetier.producteur.volatilite, `${pct0(parMetier.speculateur.volatilite)} contre ${pct0(parMetier.producteur.volatilite)}`);
 // 5b. Accès débutant < 100 000 € par filière.
-const gros = parFiliere.filter((x) => !x.meilleure || x.meilleure.besoinCapital >= 10000000);
+const gros = parFiliere.filter((x) => !x.accessible || x.accessible.besoinCapital >= 10000000);
 verif('(P4, 5b) Accès débutant : le capital nécessaire pour entrer dans chaque filière est inférieur à 100 000 €', gros.length === 0,
-  gros.length ? gros.map((x) => `${x.f.nom} ${x.meilleure ? eur(x.meilleure.besoinCapital) : '—'}`).join(', ') : `plus cher : ${eur(Math.max(...parFiliere.map((x) => x.meilleure.besoinCapital)))}`);
+  gros.length ? gros.map((x) => `${x.f.nom} ${x.accessible ? eur(x.accessible.besoinCapital) : 'aucune entrée rentable'}`).join(', ') : `entrée rentable la moins chère de chaque filière ; la plus chère : ${eur(Math.max(...parFiliere.map((x) => x.accessible.besoinCapital)))}`);
 // 5c. Saisons : les essentiels restent servis à 90 % dans chaque trimestre.
 const saisons = [['hiver', [12, 1, 2]], ['printemps', [3, 4, 5]], ['été', [6, 7, 8]], ['automne', [9, 10, 11]]];
 const moisDe = (j) => Number(mois(j).slice(5));
@@ -376,10 +379,10 @@ md.push('| Produit | Groupe | Plus basse (moyenne des villes) | Ville la plus ma
 for (const p of consommes) md.push(`| ${regles.ressourceParId[p].nom} | ${P.groupesDemande[groupe(p)].nom} | ${pct0(satMin[p])} | ${pct0(satVilleMin[p])} | ${pct0(moyenne(regles.villes.map((v) => fin.satisfaction[v.id][p])))} |`);
 
 md.push('', '## Rentabilité par filière (entrée débutant)', '', 'Pour chaque filière : le robot qui y débute (site débutant, emplacement loué, capital de 99 000 €), et la meilleure estimation d\'un site débutant aux prix de fin de période (effectif aux deux tiers, intrants et électricité au prix du marché, salaires, loyer).', '');
-md.push('| Filière | Robot | Rendement du robot | Meilleur site débutant (ville) | Marge estimée | Capital nécessaire |', '|---|---|---|---|---|---|');
+md.push('| Filière | Robot | Rendement du robot | Meilleur site débutant (ville) | Marge estimée | Capital nécessaire | Entrée rentable la moins chère (ville) |', '|---|---|---|---|---|---|---|');
 for (const x of parFiliere) {
   const m = x.meilleure;
-  md.push(`| ${x.f.nom} | ${x.robot || '—'} | ${x.rendement === null ? '—' : pct(x.rendement)} | ${m ? `${regles.siteParId[m.type].nom} (${regles.villeParId[m.ville].nom})` : '—'} | ${m ? pct(m.marge) : '—'} | ${m ? eur(m.besoinCapital) : '—'} |`);
+  md.push(`| ${x.f.nom} | ${x.robot || '—'} | ${x.rendement === null ? '—' : pct(x.rendement)} | ${m ? `${regles.siteParId[m.type].nom} (${regles.villeParId[m.ville].nom})` : '—'} | ${m ? pct(m.marge) : '—'} | ${m ? eur(m.besoinCapital) : '—'} | ${x.accessible ? `${eur(x.accessible.besoinCapital)} (${regles.siteParId[x.accessible.type].nom}, ${regles.villeParId[x.accessible.ville].nom})` : '—'} |`);
 }
 
 md.push('', '## Rentabilité par métier', '');
@@ -492,6 +495,7 @@ md.push(`| Décisions des 20 robots | ${(temps.robotsMs / 1000).toFixed(1)} s au
 md.push(`| Sauvegarde (état + historique, SQLite) | ${(temps.sauvegardeMs / temps.sauvegardes).toFixed(1)} ms en moyenne (${temps.sauvegardes} sauvegardes) |`);
 md.push(`| Compactage quotidien | ${(temps.compactageMs / jours).toFixed(1)} ms en moyenne |`);
 md.push(`| Taille de l'état (JSON) : J1 → J${t30.jour} → J${jours} | ${(tailles[0].etat / 1024).toFixed(0)} Ko → ${(t30.etat / 1024).toFixed(0)} Ko → **${(tFin.etat / 1024).toFixed(0)} Ko** |`);
+for (const [tb, n] of Object.entries(tFin.tables).sort((a, b) => b[1] - a[1]).slice(0, 5)) md.push(`| Table « ${tb} » : J${t30.jour} → J${jours} | ${(t30.tables[tb] || 0).toLocaleString('fr-FR')} → ${n.toLocaleString('fr-FR')} lignes |`);
 md.push(`| Lignes en base : J${t30.jour} → J${jours} | ${t30.lignes.toLocaleString('fr-FR')} → ${tFin.lignes.toLocaleString('fr-FR')} |`);
 
 md.push('', '## Ce que cette simulation ne prouve pas', '',
