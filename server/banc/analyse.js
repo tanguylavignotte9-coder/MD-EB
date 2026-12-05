@@ -182,6 +182,7 @@ function evaluer(o, scenario, runs, R) {
       const pireJour = distribution(runs.map((r) => Math.min(...r.essentiels.parVilleProduit.filter((x) => x.min !== null).map((x) => x.min))));
       const cas = runs.map((r) => r.essentiels.parVilleProduit.reduce((a, x) => a + x.joursSousJourMin, 0));
       const m = decisive(pireMoy, o.decision, 'bas'); const j = decisive(pireJour, o.decision, 'bas');
+      if (m === null && j === null) { res.raison = 'aucun jour hors événement après la période de chauffe (durée trop courte, ou événements partout)'; return res; }
       res.valeur = `pire moyenne ${pc0(m)}, pire jour ${pc0(j)}`;
       res.distribution = { pireMoyenne: pireMoy, pireJour, casSousJourMin: distribution(cas) };
       const ko = runs.filter((r) => r.essentiels.parVilleProduit.some((x) => (x.moyenne !== null && x.moyenne < o.moyenneMin) || (x.min !== null && x.min < o.jourMin)));
@@ -200,7 +201,7 @@ function evaluer(o, scenario, runs, R) {
         const pire = xs.reduce((a, b) => ((b.min ?? 1) < (a.min ?? 1) ? b : a));
         const ex = Math.max((o.jourMin - (pire.min ?? 1)) / o.jourMin, (o.moyenneMin - (pire.moyenne ?? 1)) / o.moyenneMin, 0.02);
         const jours2 = xs.reduce((a, x) => a + x.joursSousJourMin, 0);
-        const incidents = pire.run.incidents.filter((i) => `${i.ville}|${i.produit}` === k && i.etiquette === 'hors');
+        const incidents = (pire.run.incidents || []).filter((i) => `${i.ville}|${i.produit}` === k && i.etiquette === 'hors');
         const diag = incidents.find((i) => i.jour === pire.minJour) || incidents[0] || null;
         probleme({
           titre: `${nomProduit(R, pire.produit)[0].toUpperCase()}${nomProduit(R, pire.produit).slice(1)} mal servi à ${nomVille(R, pire.ville)} hors événement : ${pc0(pire.min)} au pire (J${pire.minJour}, graine ${pire.run.graine}), moyenne ${pc0(pire.moyenne)} ; ${jours2} jour(s) sous ${pc0(o.jourMin, 0)}, ${xs.length}/${n} graines`,
@@ -234,7 +235,7 @@ function evaluer(o, scenario, runs, R) {
         probleme({
           titre: `Après « ${x.type} » : ${nomProduit(R, p)} à ${nomVille(R, v)} ${x.joursRetour === null ? 'ne revient pas à la normale avant la fin' : `met ${x.joursRetour} jours à revenir`} (${x.etiquette}, ${xs.length} cas)`,
           ampleur: x.joursRetour === null ? 1 : (x.joursRetour - o.joursMax) / o.joursMax, part: new Set(xs.map((y) => y.run.graine)).size / n, type: ess ? 'recuperation' : 'prix', cas: xs.slice(0, 3).map((y) => ({ graine: y.run.graine, evenement: y.evenement, ecartMax: y.ecartMax, minPendant: y.minPendant, joursRetour: y.joursRetour })),
-          diagnostic: x.run.incidents.find((i) => i.ville === v && i.produit === p) || null,
+          diagnostic: (x.run.incidents || []).find((i) => i.ville === v && i.produit === p) || null,
           lieux: { villes: [v], produits: [p] },
         });
       }
@@ -265,7 +266,7 @@ function evaluer(o, scenario, runs, R) {
         probleme({
           titre: `Prix ${pire.ratio > o.max ? 'trop haut' : 'trop bas'} ${hors ? 'hors événement' : 'pendant un événement'} : ${nomMarche(R, k)} à ×${pire.ratio.toFixed(2).replace('.', ',')} de sa référence (J${pire.jour}, graine ${pire.run.graine}${pire.jours ? `, ${pire.jours} jour(s)` : ''}), ${new Set(xs.map((x) => x.run.graine)).size}/${n} graines`,
           ampleur: ex * (hors ? 1 : 0.5), part: new Set(xs.map((x) => x.run.graine)).size / n, type: 'prix',
-          diagnostic: pire.run.incidents.find((i) => i.ville === vv && i.produit === pp && i.raison.startsWith('prix')) || null,
+          diagnostic: (pire.run.incidents || []).find((i) => i.ville === vv && i.produit === pp && i.raison.startsWith('prix')) || null,
           lieux: { villes: [vv], produits: [pp], jours: xs.map((x) => ({ graine: x.run.graine, jour: x.jour })) },
         });
       }
@@ -289,7 +290,7 @@ function evaluer(o, scenario, runs, R) {
         probleme({
           titre: `Ligne ${nomVille(R, pire.de)} – ${nomVille(R, pire.vers)} saturée ${pire.maxConsecutifsHors} jours d'affilée hors événement (à partir de J${pire.debut}, graine ${pire.run.graine}) ; ${xs.length}/${n} graines`,
           ampleur: pire.maxConsecutifsHors / o.joursConsecutifsMax - 1, part: xs.length / n, type: 'congestion', ligne: pire,
-          diagnostic: pire.run.incidents.find((i) => (i.ville === pire.de || i.ville === pire.vers) && i.produit === 'electricite') || null,
+          diagnostic: (pire.run.incidents || []).find((i) => (i.ville === pire.de || i.ville === pire.vers) && i.produit === 'electricite') || null,
           lieux: { villes: [pire.de, pire.vers], produits: ['electricite'], jours: xs.map((x) => ({ graine: x.run.graine, jour: x.debut, jusqua: x.debut + x.maxConsecutifsHors })) },
         });
       }

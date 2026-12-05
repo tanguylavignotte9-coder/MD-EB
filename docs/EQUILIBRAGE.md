@@ -1,0 +1,75 @@
+# Banc d'équilibrage — mode d'emploi et méthode
+
+Le banc fait tourner **le même moteur que le jeu**, en accéléré, sur plusieurs graines et plusieurs scénarios en parallèle, puis écrit un **rapport** qui dit quels objectifs sont atteints, lesquels ne le sont pas, et **pourquoi** (diagnostic). Il ne corrige rien : c'est vous qui décidez d'un changement, puis le banc vérifie qu'il a produit l'effet annoncé.
+
+Il ne touche jamais à la partie (`data/`), aux sauvegardes (`backups/`) ni aux règles (`regles/`) : il lit `regles/` et n'écrit que dans `equilibrage/`. Il peut tourner pendant que le serveur du jeu tourne (il le ralentit : laissez des cœurs libres).
+
+## Lancer
+
+- **Interface** : double-cliquer sur **`banc.bat`**. Il vérifie Node.js (le télécharge dans `tools\` s'il manque, comme `start.bat`), démarre un petit serveur sur `http://127.0.0.1:3210` (ou le port libre suivant ; jamais accessible par le tunnel ni depuis un autre appareil) et ouvre le navigateur. Pour arrêter : **Quitter le banc** dans la page, ou Ctrl+C dans la fenêtre.
+- **Ligne de commande** :
+  - `node scripts/banc.js --prereglage rapide` (ou `standard`, `complet`, `reference`, `demo`) ;
+  - `node scripts/banc.js --config equilibrage/configs/ma-config.json` ;
+  - options : `--valider` (vérifie et estime la durée, sans lancer), `--coeurs N`, `--serie`, `--comparer <id>` ou `--comparer aucun`, `--nom`, `--note` ; Ctrl+C arrête proprement.
+  - `npm run banc -- --prereglage rapide` fait la même chose.
+
+Les résultats vont dans `equilibrage/rapports/<date>-<heure>-<nom>/` : `RAPPORT.md` (moins de 100 Ko), `donnees.json` (tout le détail), `config.json` (la configuration exacte, pour refaire le passage), `annexes/diagnostics.md` et `annexes/simulation-*.json`. Ces dossiers ne sont pas versionnés.
+
+## Les trois écrans
+
+1. **Configurer** — partir d'un préréglage, d'une configuration enregistrée ou de celle d'un passage précédent ; tout régler (voir ci-dessous) ; la vérification et l'**estimation de durée** se mettent à jour à chaque changement ; **Lancer** ; **Enregistrer la configuration** (dans `equilibrage/configs/`). Les objectifs sont affichés en lecture seule.
+2. **Suivre** — avancement global (jours simulés, écoulé, temps restant, vitesse totale et par cœur) et par simulation (scénario × graine : jour, ms par pas, statut) ; **Arrêter** stoppe tous les calculs (aucun rapport n'est écrit ; `config.json` reste, pour relancer).
+3. **Résultats** — liste des passages (nom, date, préréglage, statut, objectifs atteints, conservation) ; le rapport s'affiche dans la page ; **Comparer avec** un autre passage au choix ; **Copier le rapport** (Markdown, à coller dans une discussion) ; **Ouvrir le dossier** ; **Reprendre cette configuration** (relance à l'identique en un clic) ; **Annexe : diagnostics**.
+
+## Les options de configuration
+
+| Option | Valeurs |
+|---|---|
+| Préréglages | **rapide** (90 j, 3 graines), **standard** (365 j, 8 graines), **complet** (365 j, 16 graines + les 4 scénarios de comparaison), **référence** (365 j, 8 graines, sans événement), **démonstration** (5 j, 2 graines : vérifier que tout marche) |
+| Durée, date de départ | 1 à 1 095 jours ; date AAAA-MM-JJ (minuit, heure de Paris) |
+| Graines | un nombre (1, 2, 3…) ou une liste exacte ; graine du monde = `(monde.graine + n × 7919)`, comme en P5 |
+| Événements | **aucun** / **au hasard** (comme en jeu) / **seulement ceux cochés** ; multiplicateur de fréquence ; **événements isolés** : chaque type coché injecté seul, au jour choisi (et dans la ville choisie pour un événement local), dans un monde sans autre événement — un scénario par type |
+| Saisons | oui / non (non = coefficients saisonniers à 1) |
+| Robots | **aucun** / **standard** (les 20 robots de la P5) / **grille** : métiers (producteur, transporteur, spéculateur sur la moyenne, spéculateur sur les événements) × villes × nombre par case, filières et véhicules au choix ; tous avec les mêmes moyens, seule la ville change |
+| Mécanismes | concurrents PNJ ; négociants de secours ; congestion électrique (chacun activable) |
+| Scénarios de comparaison | sans événement, sans concurrents, sans secours, sans congestion : ajoutés au monde principal, mêmes graines |
+| Réglages d'essai | n'importe quelle valeur numérique ou vrai/faux de `regles/parametres.json` (hors sections techniques), avec sa valeur actuelle et son explication ; bornes de l'écran d'administration quand elles existent ; ils figurent dans l'empreinte et l'en-tête du rapport |
+| Balayage | un réglage × 2 à 10 valeurs : une variante du monde principal par valeur |
+| Cœurs | 0 = automatique (tous sauf un) |
+| Mesurer la base | facultatif : sauvegarde SQLite en mémoire pour mesurer la taille de la base (plus lent) |
+
+Les objectifs sont dans **`regles/objectifs-equilibrage.json`** (cibles, statistique qui décide — médiane, p90 ou pire graine —, poids, mécanismes nécessaires, règle de propagation des événements). Un objectif qui n'a pas de sens dans un scénario (rendement des métiers sans robots, masse sur moins de 30 jours, récupération sans événement…) est **non évalué**, et le rapport dit pourquoi.
+
+## Lire le rapport
+
+1. **Bandeau rouge** en tête si l'argent ou la matière n'est pas exactement conservé : c'est un **bug**, à corriger avant toute conclusion.
+2. **Empreinte** : commit, empreinte du code et des règles, configuration complète, réglages d'essai, graines, durée. Deux passages de même empreinte donnent le même résultat, bit pour bit (en parallèle comme en série).
+3. **Objectifs** par scénario, avec la distribution sur les graines (médiane, p10, p90, pire), le nombre de graines en échec, et **hors événement / pendant / récupération séparés**.
+4. **Les 5 problèmes principaux**, chacun avec son **diagnostic** (chaîne d'approvisionnement capturée le jour où le problème apparaît : stocks, offres, négociants et lots en route, lignes électriques ; décomposition des gains d'un robot ; sources et puits d'argent) et les **problèmes liés** (même ville, même produit, mêmes jours).
+5. **Comparaison** automatique avec le passage précédent (ou celui choisi) : objectifs améliorés ou dégradés, fichiers de `regles/` modifiés, réglages et configuration différents ; elle dit quand les passages ne sont pas comparables.
+6. Les sections détaillées : métiers (grille ville × métier), filières, masse monétaire (sources, puits, saisonnalité), approvisionnement, prix, électricité, fret, PNJ, événements, scénarios et balayage, performance.
+
+### Hors événement, pendant, récupération
+
+Chaque mesure (ville × produit × jour) est étiquetée : **direct** (l'événement la vise), **indirect** (par ricochet), **récupération** (les `joursRecuperation` jours après la fin), sinon **hors**. La règle (réglable dans `regles/objectifs-equilibrage.json`, section `propagation`) : produits directs = ceux que les effets de l'événement nomment ; indirect = l'aval de la filière sur `profondeurAval` étages (l'électricité compte comme intrant) et les villes à moins de `rayonKm` km ; `amont` ajoute les intrants. Un problème **hors** événement est **structurel** : c'est là qu'il faut chercher d'abord.
+
+## La méthode
+
+1. **La cause d'abord, pas le symptôme.** Lire le diagnostic jusqu'au bout de la chaîne : un carburant mal servi à Nice vient-il du négociant (stock, lots en route, délai d'import), du port qui le fournit, d'un acheteur qui le vide ? Une correction n'est acceptable que si elle passe par un **mécanisme réaliste** (on ne relève pas un chiffre pour masquer un manque).
+2. **Une hypothèse = un changement.** Écrire dans la note du passage l'hypothèse et l'**effet attendu, chiffré** (« Bordeaux–Limoges à 400 MW : Limoges ne descend plus sous 90 % ; aucun autre objectif ne se dégrade »).
+3. **D'abord en réglage d'essai** (ou en balayage pour trouver l'ordre de grandeur), jamais directement dans `regles/`. Comparer avec le passage de référence (mêmes graines, même durée).
+4. **Vérifier l'effet annoncé**, et les effets de bord (comparaison : objectifs dégradés, problèmes apparus).
+5. Seulement alors, reporter la valeur dans `regles/`, refaire un passage complet et **noter le tout dans `docs/JOURNAL-EQUILIBRAGE.md`** (hypothèse, changement, effet attendu, effet mesuré, passages).
+6. Toujours un passage **référence sans événement** à côté : il sépare ce qui est structurel de ce qui vient des événements.
+
+## Premier passage « standard » (procédure)
+
+1. Fermer les programmes lourds. Le serveur du jeu peut rester allumé (laisser alors 2 cœurs libres).
+2. Double-cliquer sur `banc.bat` ; dans **Configurer**, choisir **Préréglage : Standard** ; nom : `reference-p5` ; note : « état des lieux de la P5, aucun changement » ; cœurs : 0 (automatique).
+3. Lire l'estimation de durée, puis **Lancer**. Laisser la fenêtre ouverte ; on peut fermer l'onglet et revenir (l'adresse reste la même).
+4. À la fin : **Voir le rapport**, puis **Copier le rapport** pour le partager.
+5. Lancer ensuite le préréglage **Référence sans événement** (même graines) pour séparer structurel et événements.
+
+## Vitesse
+
+Mesurée à chaque passage (fichier `equilibrage/vitesse-mesuree.json`, utilisé pour les estimations suivantes) et indiquée dans le rapport, avec l'estimation du préréglage standard sur 8 et 16 cœurs. Ordre de grandeur mesuré en développement : **0,55 à 0,65 jour simulé par seconde et par cœur** (≈ 5,5 ms par pas de 5 minutes, sans robots ou avec les 20 robots standard) ; le standard (8 × 365 jours) prend alors environ **1 h 10 sur 8 cœurs** (7 utilisés) et **45 min à 1 h sur 16 cœurs** (8 simulations seulement : au-delà de 8 cœurs, le standard ne va pas plus vite ; le complet, lui, en profite).
