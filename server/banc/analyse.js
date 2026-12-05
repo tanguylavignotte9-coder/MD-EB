@@ -14,6 +14,9 @@
  */
 
 const { r3 } = require('../utilitaires');
+// Durée minimale (jours) pour évaluer un rendement annuel des robots (seuil de l'analyse, pas une règle du jeu).
+const JOURS_MIN_RENDEMENT = 30;
+
 const quantile = (xs, q) => {
   const s = xs.filter((x) => x !== null && Number.isFinite(x)).sort((a, b) => a - b);
   if (!s.length) return null;
@@ -69,7 +72,7 @@ function evaluer(o, scenario, runs, R) {
     case 'metiers.rendement':
     case 'metiers.ecart':
     case 'metiers.effetVille': {
-      if (jours < 30) { res.raison = 'durée trop courte (moins de 30 jours) pour un rendement annuel'; return res; }
+      if (jours < JOURS_MIN_RENDEMENT) { res.raison = `durée trop courte (moins de ${JOURS_MIN_RENDEMENT} jours) pour un rendement annuel`; return res; }
       const robots = runs.flatMap((r) => r.robots.filter((x) => x.installe).map((x) => ({ ...x, graine: r.graine, run: r.id })));
       if (!robots.length) { res.raison = 'aucun robot installé'; return res; }
       const parMetier = {};

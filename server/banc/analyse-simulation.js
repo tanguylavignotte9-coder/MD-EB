@@ -13,6 +13,11 @@ const { heureLocale } = require('../temps-paris');
 const { etiqueter } = require('./etiquetage');
 const { euros, r3 } = require('../utilitaires');
 
+// Seuils de l'analyse (ce ne sont pas des règles du jeu) :
+// une pente (tendance) se calcule sur au moins JOURS_MIN_PENTE jours et s'exprime par HORIZON_PENTE_JOURS jours.
+const JOURS_MIN_PENTE = 14;
+const HORIZON_PENTE_JOURS = 90;
+
 const moyenne = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const ecartType = (xs) => { const m = moyenne(xs); return xs.length ? Math.sqrt(moyenne(xs.map((x) => (x - m) ** 2))) : 0; };
 
@@ -23,12 +28,12 @@ function obj(objectifs, id) {
 // Pente d'une série (régression linéaire), en part de la moyenne par 90 jours.
 function pente90(xs) {
   const n = xs.length;
-  if (n < 14) return null; // moins de deux semaines : une pente extrapolée à 90 jours n'a pas de sens
+  if (n < JOURS_MIN_PENTE) return null; // moins de deux semaines : une pente extrapolée à 90 jours n'a pas de sens
   const mx = (n - 1) / 2;
   const my = moyenne(xs);
   let a = 0; let b = 0;
   xs.forEach((y, i) => { a += (i - mx) * (y - my); b += (i - mx) ** 2; });
-  return ((a / b) * 90) / my;
+  return ((a / b) * HORIZON_PENTE_JOURS) / my;
 }
 
 function analyserSimulation(brut, objectifs) {
