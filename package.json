@@ -15,7 +15,8 @@
     "simuler-p3": "node --disable-warning=ExperimentalWarning scripts/simuler-p3.js",
     "simuler-p4": "node --disable-warning=ExperimentalWarning scripts/simuler-p4.js",
     "simuler-p5": "node --disable-warning=ExperimentalWarning scripts/simuler-p5.js",
-    "banc": "node --disable-warning=ExperimentalWarning scripts/banc.js"
+    "banc": "node --disable-warning=ExperimentalWarning scripts/banc.js",
+    "empreinte": "node --disable-warning=ExperimentalWarning scripts/empreinte.js"
   },
   "dependencies": {
     "ws": "8.18.3"

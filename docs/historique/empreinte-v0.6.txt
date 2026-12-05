@@ -1,0 +1,9 @@
+# Empreinte de MD$EB (npm run empreinte)
+
+standard/principal~g1              état 822715900885e10c  bilans 483235ce38578432  conservation exacte
+standard/principal~g2              état aea578677f98c8c8  bilans 49f5801ced5c941d  conservation exacte
+standard/principal~g3              état 226dc1b2e8b3d520  bilans 6bc6ad0b4d1219d7  conservation exacte
+grille/principal~g4                état 6d5a903608a20952  bilans 9ad7aadb4e75b1fd  conservation exacte
+grille/isole-panne-ligne~g4        état 1ff228573a2292d2  bilans ec82fb6ec1cf26e5  conservation exacte
+
+EMPREINTE GLOBALE 5c95fba96ed98ae6
