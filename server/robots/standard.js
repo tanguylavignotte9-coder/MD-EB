@@ -15,6 +15,10 @@ const { Producteur, Transporteur, SpeculateurMoyenne, SpeculateurEvenements, Pas
 
 // Renouvellement du réglage d'entretien de chaque site : une fois par semaine (pour suivre les prix du marché).
 const ENTRETIEN_RENOUVELLEMENT_MS = 7 * 86400000;
+// Les comptes des robots standard sont numérotés à partir de PREMIER_COMPTE + 1 (9201 à 9220).
+const PREMIER_COMPTE = 9200;
+// Capital (€) d'un producteur débutant : juste de quoi bâtir son site et fonctionner quelques jours.
+const CAPITAL_PRODUCTEUR = 99000;
 
 /** Ajoute à chaque robot la programmation hebdomadaire de l'entretien de ses sites. */
 function ajouterEntretien(robots) {
@@ -42,7 +46,7 @@ function ajouterEntretien(robots) {
 
 /** Les 20 robots standard (comptes 9201 à 9220), avec l'entretien de leurs sites. */
 function creerRobotsStandard(sim) {
-  let n = 9200;
+  let n = PREMIER_COMPTE;
   const id = () => { n += 1; return n; };
   // Producteur débutant d'une filière : capital juste suffisant (site, matériaux, quelques jours de fonctionnement).
   const prod = (pseudo, ville, type, capital, filiere, opts = {}) => {
@@ -51,18 +55,18 @@ function creerRobotsStandard(sim) {
     return r;
   };
   const liste = [
-    prod('boulanger-paris', 'paris', 'boulangerie', 99000, 'cereales-pain'),
-    prod('menuisier-nantes', 'nantes', 'menuiserie', 99000, 'bois-meubles'),
-    prod('plasturgiste-marseille', 'marseille', 'plasturgie', 99000, 'petrole'),
-    prod('fromager-rennes', 'rennes', 'fromagerie', 99000, 'lait-fromage'),
-    prod('betteravier-reims', 'reims', 'ferme-betteraves', 99000, 'betterave-sucre'),
-    prod('vigneron-bordeaux', 'bordeaux', 'chai', 99000, 'vigne-vin'),
-    prod('boucher-limoges', 'limoges', 'abattoir', 99000, 'elevage-viande'),
-    prod('electromenager-lille', 'lille', 'atelier-electromenager', 99000, 'acier-electromenager'),
-    prod('betonnier-lyon', 'lyon', 'centrale-beton', 99000, 'ciment-beton'),
-    prod('sablier-toulouse', 'toulouse', 'sabliere', 99000, 'sable-verre'),
-    prod('cartonnier-strasbourg', 'strasbourg', 'cartonnerie', 99000, 'papier-emballages'),
-    prod('solaire-montpellier', 'montpellier', 'parc-solaire', 99000, 'electricite'),
+    prod('boulanger-paris', 'paris', 'boulangerie', CAPITAL_PRODUCTEUR, 'cereales-pain'),
+    prod('menuisier-nantes', 'nantes', 'menuiserie', CAPITAL_PRODUCTEUR, 'bois-meubles'),
+    prod('plasturgiste-marseille', 'marseille', 'plasturgie', CAPITAL_PRODUCTEUR, 'petrole'),
+    prod('fromager-rennes', 'rennes', 'fromagerie', CAPITAL_PRODUCTEUR, 'lait-fromage'),
+    prod('betteravier-reims', 'reims', 'ferme-betteraves', CAPITAL_PRODUCTEUR, 'betterave-sucre'),
+    prod('vigneron-bordeaux', 'bordeaux', 'chai', CAPITAL_PRODUCTEUR, 'vigne-vin'),
+    prod('boucher-limoges', 'limoges', 'abattoir', CAPITAL_PRODUCTEUR, 'elevage-viande'),
+    prod('electromenager-lille', 'lille', 'atelier-electromenager', CAPITAL_PRODUCTEUR, 'acier-electromenager'),
+    prod('betonnier-lyon', 'lyon', 'centrale-beton', CAPITAL_PRODUCTEUR, 'ciment-beton'),
+    prod('sablier-toulouse', 'toulouse', 'sabliere', CAPITAL_PRODUCTEUR, 'sable-verre'),
+    prod('cartonnier-strasbourg', 'strasbourg', 'cartonnerie', CAPITAL_PRODUCTEUR, 'papier-emballages'),
+    prod('solaire-montpellier', 'montpellier', 'parc-solaire', CAPITAL_PRODUCTEUR, 'electricite'),
     new Transporteur(sim, id(), 'transport-paris', 'paris', ['fourgon', 'porteur', 'semi-remorque']),
     new Transporteur(sim, id(), 'transport-lyon', 'lyon', ['semi-remorque', 'camion-citerne']),
     new Transporteur(sim, id(), 'transport-rennes', 'rennes', ['citerne-alimentaire', 'semi-remorque']),

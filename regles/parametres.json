@@ -386,7 +386,7 @@
   },
 
   "population": {
-    "_commentaire": "Habitants (demande). Constantes sorties du code en V1 (valeurs inchangées) : lissageSatisfactionHeures = 6 (moyenne glissante de la satisfaction des habitants (heures)).",
+    "_commentaire": "Habitants (demande). bruitDemande : part de hasard tirée à chaque pas sur la quantité demandée (0,05 = plus ou moins 5 %). partMaxEpargneEngagee : part au plus de l'épargne disponible des habitants engagée dans leurs ordres d'achat à un instant donné. Constantes sorties du code en V1 (valeurs inchangées) : lissageSatisfactionHeures = 6 (moyenne glissante de la satisfaction des habitants (heures)).",
     "bruitDemande": 0.05,
     "partMaxEpargneEngagee": 0.5,
     "lissageSatisfactionHeures": 6

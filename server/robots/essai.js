@@ -14,6 +14,9 @@
  *
  * Le test vérifie avec eux que l'argent ne se crée pas, que les comptes tombent juste, que le
  * maladroit perd, que le passif ne bouge pas et que le plafond d'achat par joueur tient.
+ *
+ * Ces robots ne servent qu'à ce test : leurs numéros de compte (9001 à 9006), capitaux et seuils
+ * sont écrits directement dans chaque robot, là où ils sont utilisés.
  */
 const { Robot } = require('./base');
 const E = require('../moteur/entreprises');

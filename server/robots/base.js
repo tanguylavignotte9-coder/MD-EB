@@ -21,6 +21,10 @@ const ordres = require('../moteur/ordres');
 const immobilier = require('../moteur/immobilier');
 const { EPS } = require('../constantes');
 
+// Réglage du robot (pas une règle du jeu) : les matériaux d'un chantier sont achetés jusqu'à
+// 1,3 × la meilleure offre du marché, pour être servis vite.
+const SURENCHERE_MATERIAUX_CHANTIER = 1.3;
+
 class Robot {
   constructor(sim, compteId, pseudo, ville) {
     this.sim = sim;
@@ -86,7 +90,7 @@ class Robot {
           if (q < 1) continue;
           const marche = this.etat.marches[`${s.ville}|${p}`];
           if (!marche.ventes.length) continue;
-          this.agir('ordre', { entreprise: ent.id, lieu: s.id, ville: s.ville, produit: p, sens: 'achat', quantite: q, prix: Math.ceil(marche.ventes[0].prix * 1.3) / 100 });
+          this.agir('ordre', { entreprise: ent.id, lieu: s.id, ville: s.ville, produit: p, sens: 'achat', quantite: q, prix: Math.ceil(marche.ventes[0].prix * SURENCHERE_MATERIAUX_CHANTIER) / 100 });
         }
       }
     }

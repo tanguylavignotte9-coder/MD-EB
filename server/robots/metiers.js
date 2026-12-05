@@ -22,6 +22,59 @@ const evenements = require('../moteur/evenements');
 const { H } = require('../constantes');
 const { euros } = require('../utilitaires');
 
+// ------------------------------------------------------------------ Réglages des robots
+// Ce ne sont PAS des règles du jeu (elles sont dans regles/) : c'est la façon de jouer de chaque
+// métier, comme un joueur choisit ses prix. Les changer change les mesures du banc, pas le jeu.
+
+const CAPITAL_METIER = 90000; // capital de départ (€) d'un transporteur ou d'un spéculateur
+// Dividende hebdomadaire (à l'heure HEURE_DIVIDENDE de la semaine) si la trésorerie dépasse
+// DIVIDENDE_SEUIL × le capital : la moitié de ce qui dépasse DIVIDENDE_GARDE × le capital.
+const HEURE_DIVIDENDE = 20;
+const DIVIDENDE_SEUIL = 0.6;
+const DIVIDENDE_GARDE = 0.5;
+const PRODUCTEUR = {
+  majorationCoursIntrants: 1.01, // coût de revient : intrants comptés au cours × 1,01
+  prixAchatIntrants: 1.08, // règle d'achat des intrants : jusqu'au cours × 1,08
+  stockIntrantsJours: 0.5, // stock visé d'intrants : une demi-journée de production
+  margeVente: 1.02, // plancher de la vente « alignée » : coût de revient × 1,02
+  effectifDepart: 0.75, // effectif de départ, en part de l'effectif maximum (sauf option)
+  invenduTropHaut: 0.3, // le soir, invendu > 30 % d'une journée : un employé de moins
+  invenduTropBas: 0.05, // invendu < 5 % : un employé de plus
+};
+const TRANSPORTEUR = {
+  usureRevision: 0.98, // révision quand l'usure atteint 98 %
+  couvertureCout: 1.5, // une mission vaut la peine si sa rémunération dépasse 1,5 × son coût
+  attenteMaxH: 6, // après 6 h sans mission, le véhicule va là où il y a des offres
+  rayonRechercheKm: 500, // ... à moins de 500 km
+};
+const SPECULATEUR_MOYENNE = {
+  historiqueH: 72, // moyenne des cours sur les 72 dernières heures
+  periodeH: 6, // il revoit ses ordres toutes les 6 h
+  observationH: 48, // ... après 48 h d'observation
+  partEntrepot: 4, // au plus un quart de l'entrepôt par produit
+  achatSousMoyenne: 0.968, // achète à 0,968 × la moyenne
+  venteAuDessus: 1.025, // revend au moins à 1,025 × la moyenne et 1,025 × son coût
+};
+const SPECULATEUR_EVENEMENTS = {
+  effetBaisse: 0.8, // un événement qui fait baisser la production d'au moins 20 %...
+  effetHausse: 1.2, // ... ou monter la demande, un coût ou un cours d'au moins 20 % vaut un pari
+  historiqueH: 168, // cours suivis sur une semaine
+  historiqueMinH: 24, // moyenne utilisable après 24 h
+  fiabiliteMin: 0.7, // une rumeur est crue si sa fiabilité est d'au moins 70 %
+  achatMaxNormal: 1.03, // n'achète pas au-delà de 1,03 × le cours normal
+  partBudget: 0.85, // engage au plus 85 % de sa trésorerie libre
+  abandonAchatH: 12, // ordre d'achat pas servi en 12 h : il renonce
+  gainVise: 0.08, // vend dès 8 % de gain...
+  positionMaxJours: 8, // ... ou au bout de 8 jours, ou à la fin de l'événement
+  margeGain: 1.06, // prix de vente quand le gain est atteint : coût × 1,06
+  margeMin: 1.01, // sinon au moins coût × 1,01...
+  sousCours: 0.99, // ... ou 0,99 × le cours
+  relanceVenteH: 36, // si ça ne part pas : toutes les 36 h...
+  venteForceeH: 72, // ... (après 72 h, ou à la fin de l'événement)...
+  braderCours: 0.98, // ... on se cale à 0,98 × le cours
+};
+const CAPITAL_PASSIF = 50000; // capital (€) de l'entreprise fondée par le robot passif
+const MALADROIT = { capitalRefondation: 20000, effectif: 15, prixAchat: 1.5, prixVente: 2.5, stockPlanches: 40 };
 
 // Prix de référence d'un produit dans une ville (dernier cours, sinon meilleure offre).
 function cours(etat, ville, produit) {
@@ -52,7 +105,7 @@ class Producteur extends Robot {
     const def = this.def;
     const prixKWh = this.etat.reseau ? this.etat.reseau.prixDetail / 1000 : 0;
     let c = (this.rec.electriciteKWh || 0) * prixKWh + (this.rec.taxeParUnite || 0);
-    for (const [e, qe] of Object.entries(this.rec.entrees)) c += qe * (cours(this.etat, site.ville, e) || 0) * 1.01;
+    for (const [e, qe] of Object.entries(this.rec.entrees)) c += qe * (cours(this.etat, site.ville, e) || 0) * PRODUCTEUR.majorationCoursIntrants;
     const emp = Math.max(1, site.employes);
     c += (emp * this.R.parametres.entreprises.salaireJourEmploye) / (def.capaciteJour * (emp / def.employesMax));
     return c;
@@ -64,11 +117,11 @@ class Producteur extends Robot {
     for (const r of [...this.ent.regles]) if (r.lieu === site.id) this.agir('supprimerRegle', { entreprise: this.ent.id, regle: r.id });
     for (const [e, qe] of Object.entries(this.rec.entrees)) {
       const p = cours(this.etat, site.ville, e);
-      if (p) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: e, lieu: site.id, prix: euros(p * 1.08), stockCible: Math.ceil(qe * parJour * 0.5) });
+      if (p) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: e, lieu: site.id, prix: euros(p * PRODUCTEUR.prixAchatIntrants), stockCible: Math.ceil(qe * parJour * PRODUCTEUR.stockIntrantsJours) });
     }
     // (Une centrale ne vend pas au carnet : le réseau lui achète toute sa production.)
     if (this.R.ressourceParId[this.rec.sortie].conditionnement !== 'reseau') {
-      this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: this.rec.sortie, lieu: site.id, prix: euros(this.coutRevient(site) * 1.02), stockMin: 0, mode: 'aligne' });
+      this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: this.rec.sortie, lieu: site.id, prix: euros(this.coutRevient(site) * PRODUCTEUR.margeVente), stockMin: 0, mode: 'aligne' });
     }
   }
 
@@ -77,7 +130,7 @@ class Producteur extends Robot {
     if (!s || !this.ent || this.ent.statut !== 'active' || s.statut !== 'actif') return;
     const def = this.def;
     if (!this.pret) {
-      this.agir('employes', { site: s.id, nombre: Math.max(1, Math.round(def.employesMax * (this.opts.effectif || 0.75))) });
+      this.agir('employes', { site: s.id, nombre: Math.max(1, Math.round(def.employesMax * (this.opts.effectif || PRODUCTEUR.effectifDepart))) });
       this.poserRegles(s);
       this.pret = true;
       return;
@@ -87,13 +140,13 @@ class Producteur extends Robot {
       const capJour = def.capaciteJour * (s.employes / def.employesMax);
       const invendu = lieux.stock(s, this.rec.sortie);
       let n = s.employes;
-      if (invendu > capJour * 0.3 && n > 1) n -= 1;
-      else if (invendu < capJour * 0.05 && n < def.employesMax) n += 1;
+      if (invendu > capJour * PRODUCTEUR.invenduTropHaut && n > 1) n -= 1;
+      else if (invendu < capJour * PRODUCTEUR.invenduTropBas && n < def.employesMax) n += 1;
       if (n !== s.employes) this.agir('employes', { site: s.id, nombre: n });
       this.poserRegles(s);
     }
-    if (heure % (24 * 7) === 20 && this.ent.argent > this.ent.compta.capital * 0.6) {
-      this.agir('dividende', { entreprise: this.ent.id, montant: euros((this.ent.argent - this.ent.compta.capital * 0.5) / 2) });
+    if (heure % (24 * 7) === HEURE_DIVIDENDE && this.ent.argent > this.ent.compta.capital * DIVIDENDE_SEUIL) {
+      this.agir('dividende', { entreprise: this.ent.id, montant: euros((this.ent.argent - this.ent.compta.capital * DIVIDENDE_GARDE) / 2) });
     }
   }
 }
@@ -104,7 +157,7 @@ class Transporteur extends Robot {
   constructor(sim, id, pseudo, ville, types) {
     super(sim, id, pseudo, ville);
     this.metier = 'transporteur';
-    this.ent = this.fonder(`${pseudo} Transports`, ville, 90000);
+    this.ent = this.fonder(`${pseudo} Transports`, ville, CAPITAL_METIER);
     this.attente = {};
     this.missions = 0;
     for (const type of types) this.agir('acquerirVehicule', { entreprise: this.ent.id, type, mode: 'location', ville });
@@ -116,7 +169,7 @@ class Transporteur extends Robot {
     for (const vid of this.ent.vehicules) {
       const v = this.etat.vehicules[vid];
       if (v.statut !== 'parque') continue;
-      if (v.usure >= 0.98) { this.agir('revision', { vehicule: v.id }); continue; }
+      if (v.usure >= TRANSPORTEUR.usureRevision) { this.agir('revision', { vehicule: v.id }); continue; }
       const type = this.R.vehiculeParId[v.type];
       const libre = lieux.placeLibre(this.R, v);
       let meilleure = null;
@@ -125,7 +178,7 @@ class Transporteur extends Robot {
       for (const o of offres.filter((x) => x.origine === v.ville && convient(x) && x.t <= libre.t && x.m3 <= libre.m3)) {
         const e = transport.estimerTrajet(this.etat, this.R, this.ent, v, o.destination);
         if (this.t + e.duree.heures * H > o.echeanceT) continue;
-        const marge = o.remuneration - e.total * 1.5;
+        const marge = o.remuneration - e.total * TRANSPORTEUR.couvertureCout;
         const parHeure = marge / e.duree.heures;
         if (marge > 0 && (!meilleure || parHeure > meilleure.parHeure)) meilleure = { o, parHeure };
       }
@@ -134,15 +187,15 @@ class Transporteur extends Robot {
         continue;
       }
       this.attente[v.id] = (this.attente[v.id] || 0) + 1;
-      if (this.attente[v.id] >= 6) {
+      if (this.attente[v.id] >= TRANSPORTEUR.attenteMaxH) {
         const parVille = {};
-        for (const o of offres) if (convient(o) && this.R.distances[v.ville][o.origine] <= 500 && o.origine !== v.ville) parVille[o.origine] = (parVille[o.origine] || 0) + o.remuneration;
+        for (const o of offres) if (convient(o) && this.R.distances[v.ville][o.origine] <= TRANSPORTEUR.rayonRechercheKm && o.origine !== v.ville) parVille[o.origine] = (parVille[o.origine] || 0) + o.remuneration;
         const cible = Object.entries(parVille).sort((a, b) => b[1] - a[1])[0];
         if (cible && this.agir('partir', { vehicule: v.id, vers: cible[0] })) this.attente[v.id] = 0;
       }
     }
-    if (heure % (24 * 7) === 20 && this.ent.argent > this.ent.compta.capital * 0.6) {
-      this.agir('dividende', { entreprise: this.ent.id, montant: euros((this.ent.argent - this.ent.compta.capital * 0.5) / 2) });
+    if (heure % (24 * 7) === HEURE_DIVIDENDE && this.ent.argent > this.ent.compta.capital * DIVIDENDE_SEUIL) {
+      this.agir('dividende', { entreprise: this.ent.id, montant: euros((this.ent.argent - this.ent.compta.capital * DIVIDENDE_GARDE) / 2) });
     }
   }
 }
@@ -154,7 +207,7 @@ class SpeculateurMoyenne extends Robot {
     super(sim, id, pseudo, ville);
     this.metier = 'speculateur';
     this.ville = ville;
-    this.ent = this.fonder(`${pseudo} Négoce`, ville, 90000);
+    this.ent = this.fonder(`${pseudo} Négoce`, ville, CAPITAL_METIER);
     this.site = this.ent ? this.installer(this.ent, ville, 'reserve') : null;
     this.historique = Object.fromEntries(produits.map((p) => [p, []]));
   }
@@ -163,18 +216,18 @@ class SpeculateurMoyenne extends Robot {
     for (const [p, h] of Object.entries(this.historique)) {
       const prix = this.etat.marches[`${this.ville}|${p}`].dernierPrix;
       if (prix) h.push(prix);
-      if (h.length > 72) h.shift();
+      if (h.length > SPECULATEUR_MOYENNE.historiqueH) h.shift();
     }
-    if (!this.site || this.site.statut !== 'actif' || this.ent.statut !== 'active' || heure % 6 !== 0 || heure < 48) return;
+    if (!this.site || this.site.statut !== 'actif' || this.ent.statut !== 'active' || heure % SPECULATEUR_MOYENNE.periodeH !== 0 || heure < SPECULATEUR_MOYENNE.observationH) return;
     for (const r of [...this.ent.regles]) this.agir('supprimerRegle', { entreprise: this.ent.id, regle: r.id });
     const budget = Math.max(0, this.ent.argent - this.ent.argentEngage) / Object.keys(this.historique).length;
     for (const [p, h] of Object.entries(this.historique)) {
       if (!h.length) continue;
       const moyenne = h.reduce((a, b) => a + b, 0) / h.length;
-      const cible = Math.floor(Math.min(budget / moyenne, lieux.quantiteQuiTient(this.R, this.site, p) / 4));
-      if (cible >= 1) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: p, lieu: this.site.id, prix: Math.max(0.01, Math.floor(moyenne * 0.968) / 100), stockCible: cible });
+      const cible = Math.floor(Math.min(budget / moyenne, lieux.quantiteQuiTient(this.R, this.site, p) / SPECULATEUR_MOYENNE.partEntrepot));
+      if (cible >= 1) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: p, lieu: this.site.id, prix: Math.max(0.01, Math.floor(moyenne * SPECULATEUR_MOYENNE.achatSousMoyenne) / 100), stockCible: cible });
       const cout = lieux.coutMoyen(this.site, p);
-      const plancher = Math.max(moyenne * 1.025, cout * 1.025);
+      const plancher = Math.max(moyenne * SPECULATEUR_MOYENNE.venteAuDessus, cout * SPECULATEUR_MOYENNE.venteAuDessus);
       if (lieux.stock(this.site, p) >= 1) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: p, lieu: this.site.id, prix: Math.ceil(plancher) / 100, stockMin: 0, mode: 'aligne' });
     }
   }
@@ -190,9 +243,9 @@ function produitsHaussiers(R, type) {
   const res = new Set();
   for (const e of R.evenementParId[type].effets) {
     // Seuls les effets forts (±20 % au moins) valent un pari.
-    if ((e.type === 'production' && e.facteur <= 0.8) || (e.type === 'demande' && e.facteur >= 1.2)) res.add(e.produit);
-    if (e.type === 'cout' && e.facteur >= 1.2) res.add(R.recetteParId[e.recette].sortie);
-    if (e.type === 'cours' && e.facteur >= 1.2) {
+    if ((e.type === 'production' && e.facteur <= SPECULATEUR_EVENEMENTS.effetBaisse) || (e.type === 'demande' && e.facteur >= SPECULATEUR_EVENEMENTS.effetHausse)) res.add(e.produit);
+    if (e.type === 'cout' && e.facteur >= SPECULATEUR_EVENEMENTS.effetHausse) res.add(R.recetteParId[e.recette].sortie);
+    if (e.type === 'cours' && e.facteur >= SPECULATEUR_EVENEMENTS.effetHausse) {
       for (const rec of R.recettes) if (rec.indiceCours === e.cours) res.add(rec.sortie);
       if (e.cours === 'petrole') res.add('carburant'); // le carburant est raffiné à partir du pétrole
     }
@@ -207,7 +260,7 @@ class SpeculateurEvenements extends Robot {
     super(sim, id, pseudo, ville);
     this.metier = 'speculateur';
     this.ville = ville;
-    this.ent = this.fonder(`${pseudo} Opportunités`, ville, 90000);
+    this.ent = this.fonder(`${pseudo} Opportunités`, ville, CAPITAL_METIER);
     this.site = this.ent ? this.installer(this.ent, ville, 'reserve') : null;
     this.positions = {}; // produit → { evenement, depuis, prixEntree, vente }
     this.deja = new Set(); // « événement|produit » déjà joués : on ne rejoue pas le même pari
@@ -234,11 +287,11 @@ class SpeculateurEvenements extends Robot {
       const h = this.cours[p] || (this.cours[p] = []);
       const c = cours(this.etat, this.ville, p);
       if (c) h.push(c);
-      if (h.length > 168) h.shift();
-      return h.length >= 24 ? h.reduce((x, y) => x + y, 0) / h.length : null;
+      if (h.length > SPECULATEUR_EVENEMENTS.historiqueH) h.shift();
+      return h.length >= SPECULATEUR_EVENEMENTS.historiqueMinH ? h.reduce((x, y) => x + y, 0) / h.length : null;
     };
     for (const p of ['carburant', 'bois', 'cereales', 'farine', 'planches', 'meubles']) normal(p);
-    const moyenne = (p) => { const h = this.cours[p]; return h && h.length >= 24 ? h.reduce((x, y) => x + y, 0) / h.length : null; };
+    const moyenne = (p) => { const h = this.cours[p]; return h && h.length >= SPECULATEUR_EVENEMENTS.historiqueMinH ? h.reduce((x, y) => x + y, 0) / h.length : null; };
 
     // Ce que voit un joueur : les événements publics (rumeurs, en cours, terminés) de sa ville ou nationaux.
     const visibles = evenements.publics(this.etat).filter((e) => e.villes.length === 0 || e.villes.includes(this.ville));
@@ -246,7 +299,7 @@ class SpeculateurEvenements extends Robot {
       // On entre AVANT la hausse, sur la rumeur ou l'annonce : une fois l'événement commencé,
       // le prix a déjà bougé. Les rumeurs peu fiables (fiabilité sur la fiche du wiki) sont ignorées.
       const fiche = R.evenementParId[ev.type];
-      const tot = (ev.statut === 'rumeur' && fiche.rumeur && fiche.rumeur.fiabilite >= 0.7) || ev.statut === 'programme';
+      const tot = (ev.statut === 'rumeur' && fiche.rumeur && fiche.rumeur.fiabilite >= SPECULATEUR_EVENEMENTS.fiabiliteMin) || ev.statut === 'programme';
       if (!tot) continue;
       for (const p of produitsHaussiers(R, ev.type)) {
         const cle = `${ev.id}|${p}`;
@@ -255,12 +308,12 @@ class SpeculateurEvenements extends Robot {
         const prix = cours(this.etat, this.ville, p);
         const norm = moyenne(p);
         // Le prix a déjà monté (au-dessus de la moyenne de la semaine) : trop tard.
-        if (!prix || !norm || prix > norm * 1.03) continue;
+        if (!prix || !norm || prix > norm * SPECULATEUR_EVENEMENTS.achatMaxNormal) continue;
         // Presque toute la trésorerie libre sur le pari : c'est un métier risqué.
-        const budget = Math.max(0, this.ent.argent - this.ent.argentEngage) * 0.85;
-        const q = Math.floor(Math.min(budget / (prix * 1.03), lieux.quantiteQuiTient(R, s, p)));
+        const budget = Math.max(0, this.ent.argent - this.ent.argentEngage) * SPECULATEUR_EVENEMENTS.partBudget;
+        const q = Math.floor(Math.min(budget / (prix * SPECULATEUR_EVENEMENTS.achatMaxNormal), lieux.quantiteQuiTient(R, s, p)));
         if (q < 1) continue;
-        this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: p, lieu: s.id, prix: euros(prix * 1.03), stockCible: q });
+        this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: p, lieu: s.id, prix: euros(prix * SPECULATEUR_EVENEMENTS.achatMaxNormal), stockCible: q });
         this.positions[p] = { evenement: ev.id, depuis: heure, prixEntree: prix, vente: false };
         this.paris += 1;
         this.trace.push({ h: heure, ouvre: p, ev: ev.type, statut: ev.statut, prix, q });
@@ -273,13 +326,13 @@ class SpeculateurEvenements extends Robot {
       const prix = cours(this.etat, this.ville, p) || pos.prixEntree;
       if (!pos.vente) {
         // Ordre d'achat pas servi à temps : on renonce.
-        if (stock < 1 && heure - pos.depuis >= 12) { this.retirerRegles(p); delete this.positions[p]; continue; }
+        if (stock < 1 && heure - pos.depuis >= SPECULATEUR_EVENEMENTS.abandonAchatH) { this.retirerRegles(p); delete this.positions[p]; continue; }
         if (stock < 1) continue;
         const cout = lieux.coutMoyen(s, p);
         const gain = prix / cout - 1;
         // Sortie : +8 % atteints (on vend dans la crise, jamais sous +6 %), fin de l'événement, ou 8 jours.
-        if (gain >= 0.08 || fini || heure - pos.depuis > 8 * 24) {
-          this.vendre(p, gain >= 0.08 ? cout * 1.06 : Math.max(cout * 1.01, prix * 0.99));
+        if (gain >= SPECULATEUR_EVENEMENTS.gainVise || fini || heure - pos.depuis > SPECULATEUR_EVENEMENTS.positionMaxJours * 24) {
+          this.vendre(p, gain >= SPECULATEUR_EVENEMENTS.gainVise ? cout * SPECULATEUR_EVENEMENTS.margeGain : Math.max(cout * SPECULATEUR_EVENEMENTS.margeMin, prix * SPECULATEUR_EVENEMENTS.sousCours));
           pos.vente = true;
           pos.venteDepuis = heure;
           this.trace.push({ h: heure, sort: p, prix, cout, stock, fini });
@@ -287,9 +340,9 @@ class SpeculateurEvenements extends Robot {
       } else if (stock < 1) {
         this.retirerRegles(p);
         delete this.positions[p];
-      } else if (heure > pos.venteDepuis && (heure - pos.venteDepuis) % 36 === 0 && (fini || heure - pos.venteDepuis >= 72)) {
+      } else if (heure > pos.venteDepuis && (heure - pos.venteDepuis) % SPECULATEUR_EVENEMENTS.relanceVenteH === 0 && (fini || heure - pos.venteDepuis >= SPECULATEUR_EVENEMENTS.venteForceeH)) {
         // Ça ne part pas : toutes les 36 h, on se cale juste sous le cours du moment (on accepte une perte).
-        this.vendre(p, prix * 0.98);
+        this.vendre(p, prix * SPECULATEUR_EVENEMENTS.braderCours);
       }
     }
   }
@@ -301,7 +354,7 @@ class Passif extends Robot {
   constructor(sim, id, pseudo, ville) {
     super(sim, id, pseudo, ville);
     this.metier = 'passif';
-    this.ent = this.fonder(`${pseudo} Dormant`, ville, 50000);
+    this.ent = this.fonder(`${pseudo} Dormant`, ville, CAPITAL_PASSIF);
   }
 }
 
@@ -322,17 +375,17 @@ class Maladroit extends Robot {
     if (!this.etat.agents[this.ent.id]) {
       if (!this.refonde) {
         this.refonde = true;
-        const capital = Math.floor(Math.min(20000, (this.joueur.argent - 100) / 100));
+        const capital = Math.floor(Math.min(MALADROIT.capitalRefondation, (this.joueur.argent - 100) / 100));
         if (capital >= 1000) this.fonder(`${this.pseudo} Le Retour`, this.ville, capital);
       }
       return;
     }
     if (this.pret || !this.site || this.site.statut !== 'actif') return;
-    this.agir('employes', { site: this.site.id, nombre: 15 });
+    this.agir('employes', { site: this.site.id, nombre: MALADROIT.effectif });
     const planches = this.meilleurPrix(this.ville, 'planches');
-    this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: 'planches', lieu: this.site.id, prix: Math.round(planches * 1.5) / 100, stockCible: 40 });
+    this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: 'planches', lieu: this.site.id, prix: Math.round(planches * MALADROIT.prixAchat) / 100, stockCible: MALADROIT.stockPlanches });
     const meubles = this.meilleurPrix(this.ville, 'meubles');
-    this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: 'meubles', lieu: this.site.id, prix: Math.round(meubles * 2.5) / 100, stockMin: 0, mode: 'fixe' });
+    this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: 'meubles', lieu: this.site.id, prix: Math.round(meubles * MALADROIT.prixVente) / 100, stockMin: 0, mode: 'fixe' });
     this.pret = true;
   }
 }

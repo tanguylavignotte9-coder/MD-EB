@@ -11,7 +11,8 @@
     "start": "node --disable-warning=ExperimentalWarning server/main.js",
     "test": "node --disable-warning=ExperimentalWarning --test --test-timeout=120000 test/*.test.js",
     "banc": "node --disable-warning=ExperimentalWarning scripts/banc.js",
-    "empreinte": "node --disable-warning=ExperimentalWarning scripts/empreinte.js"
+    "empreinte": "node --disable-warning=ExperimentalWarning scripts/empreinte.js",
+    "schema": "node --disable-warning=ExperimentalWarning scripts/schema-parametres.js"
   },
   "dependencies": {
     "ws": "8.18.3"

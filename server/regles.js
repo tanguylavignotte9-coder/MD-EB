@@ -45,6 +45,50 @@ function erreur(message) {
   throw new Error(`Règles invalides : ${message}`);
 }
 
+/*
+ * SCHÉMA DES PARAMÈTRES : chaque paramètre de regles/parametres.json que le code lit, avec son type
+ * (nombre, booleen, texte, liste ou objet). Il est enregistré dans server/schema-parametres.json
+ * (régénéré par « npm run schema » quand on ajoute un paramètre). Une seule source de vérité pour
+ * les valeurs : regles/parametres.json ; le code n'a aucune valeur de repli cachée.
+ */
+const SCHEMA_PARAMETRES = require('./schema-parametres.json');
+
+function typeDe(v) {
+  if (Array.isArray(v)) return 'liste';
+  if (v === null) return 'nul';
+  return { number: 'nombre', boolean: 'booleen', string: 'texte', object: 'objet' }[typeof v] || typeof v;
+}
+
+/** Le schéma d'un objet de paramètres : { "section.cle": type }, sans les commentaires (« _… »). */
+function schemaDe(parametres) {
+  const res = {};
+  const parcourir = (o, prefixe) => {
+    for (const [k, v] of Object.entries(o)) {
+      if (k.startsWith('_')) continue;
+      const chemin = prefixe ? `${prefixe}.${k}` : k;
+      if (typeDe(v) === 'objet') parcourir(v, chemin);
+      else res[chemin] = typeDe(v);
+    }
+  };
+  parcourir(parametres, '');
+  return res;
+}
+
+/** Refuse des paramètres où il manque une valeur attendue, ou dont le type est faux (message en français). */
+function verifierParametres(parametres, schema = SCHEMA_PARAMETRES) {
+  const manquants = [];
+  const faux = [];
+  for (const [chemin, type] of Object.entries(schema)) {
+    const v = lireChemin(parametres, chemin);
+    if (v === undefined) manquants.push(chemin);
+    else if (typeDe(v) !== type) faux.push(`« ${chemin} » doit être de type ${type} (trouvé : ${typeDe(v)})`);
+  }
+  if (manquants.length) {
+    erreur(`paramètre${manquants.length > 1 ? 's' : ''} manquant${manquants.length > 1 ? 's' : ''} dans regles/parametres.json : ${manquants.map((c) => `« ${c} »`).join(', ')}. Chaque paramètre doit y figurer avec sa valeur (voir docs/REGLES.md).`);
+  }
+  if (faux.length) erreur(`regles/parametres.json : ${faux.join(' ; ')}.`);
+}
+
 function normaliserProfil(valeurs, nom, longueur) {
   if (!Array.isArray(valeurs) || valeurs.length !== longueur || valeurs.some((v) => typeof v !== 'number' || v < 0)) {
     erreur(`le profil « ${nom} » doit contenir ${longueur} nombres positifs`);
@@ -57,6 +101,7 @@ function normaliserProfil(valeurs, nom, longueur) {
 function chargerRegles(options = {}) {
   const dossier = options.dossier || DOSSIER_REGLES;
   const parametres = fusionner(lireJson(dossier, 'parametres.json'), options.parametres);
+  verifierParametres(parametres);
   const villes = lireJson(dossier, 'villes.json').villes;
   const distancesBrutes = lireJson(dossier, 'distances.json').distances;
   const ressources = lireJson(dossier, 'ressources.json').ressources;
@@ -385,4 +430,4 @@ function verifierFilieres(r) {
   }
 }
 
-module.exports = { chargerRegles, siteImplantable, peutTransporter, NOMS_CONDITIONNEMENTS, villesCommerce, DOSSIER_REGLES, lireChemin, ecrireChemin };
+module.exports = { chargerRegles, siteImplantable, peutTransporter, NOMS_CONDITIONNEMENTS, villesCommerce, DOSSIER_REGLES, lireChemin, ecrireChemin, schemaDe, verifierParametres };

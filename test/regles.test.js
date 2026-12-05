@@ -104,3 +104,36 @@ test('le Markdown du wiki ne laisse passer aucun HTML ni lien dangereux', () => 
   assert.ok(!html.includes('javascript:'));
   assert.ok(html.includes('href="#/wiki/bienvenue"'));
 });
+
+// V1 : une seule source de vérité pour les paramètres. Le schéma (server/schema-parametres.json)
+// liste tout ce que le code attend ; un paramètre manquant est refusé au chargement, avec un message clair.
+test('V1 — le schéma des paramètres correspond exactement à regles/parametres.json', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { schemaDe } = require('../server/regles');
+  const fichier = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'regles', 'parametres.json'), 'utf8'));
+  assert.deepEqual(schemaDe(fichier), require('../server/schema-parametres.json'), 'après avoir ajouté un paramètre, lancez « npm run schema »');
+});
+
+test('V1 — un paramètre manquant ou mal typé est refusé au chargement des règles, avec un message en français', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { chargerRegles: charger } = require('../server/regles');
+  const source = path.join(__dirname, '..', 'regles');
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'mdeb-regles-'));
+  try {
+    for (const f of fs.readdirSync(source)) fs.copyFileSync(path.join(source, f), path.join(dossier, f));
+    const P = JSON.parse(fs.readFileSync(path.join(source, 'parametres.json'), 'utf8'));
+    delete P.pnj.rayonGroupeKm;
+    delete P.reseau.tresorerieInitiale;
+    fs.writeFileSync(path.join(dossier, 'parametres.json'), JSON.stringify(P));
+    assert.throws(() => charger({ dossier }), (e) => /paramètres manquants dans regles\/parametres\.json : « pnj\.rayonGroupeKm », « reseau\.tresorerieInitiale »/.test(e.message));
+    P.pnj.rayonGroupeKm = '450';
+    P.reseau.tresorerieInitiale = 2000000000;
+    fs.writeFileSync(path.join(dossier, 'parametres.json'), JSON.stringify(P));
+    assert.throws(() => charger({ dossier }), /« pnj\.rayonGroupeKm » doit être de type nombre \(trouvé : texte\)/);
+  } finally {
+    fs.rmSync(dossier, { recursive: true, force: true });
+  }
+});
