@@ -17,6 +17,18 @@ Registre de **chaque** changement d'équilibrage, dans l'ordre. Règle : une hyp
 
 ## Registre
 
+### 2026-12-05 — À creuser au prochain tour : délestage électrique à la pointe d'hiver
+
+- **Constat** (démo de 5 jours, février, graines 1 et 2) : l'électricité de Limoges est servie à 88–92 %, sans aucune ligne saturée vers Limoges. Le délestage touche Limoges, Brest et Nice.
+- **Ce n'est pas causé par le tour 1** : avant le tour, Limoges était déjà à 88–93 %, avec des lignes saturées.
+- **Cause probable, à confirmer** :
+  - à la pointe du soir de février, la production totale des centrales ne couvre pas la demande ;
+  - le manque retombe toujours sur les dernières villes servies dans l'ordre du moteur (`regles.villes` : Limoges est la dernière).
+- **Pistes** :
+  - dimensionner le parc de centrales sur la pointe d'hiver ;
+  - répartir un délestage national au prorata, plutôt que selon l'ordre des villes.
+- **Mesure du banc** : instrumentation = 5,6 % du temps de calcul sur la démo (crochet des échanges 0,35 ms par pas) ; pas du moteur seul ≈ 7 ms. La hausse du pas, de 5,7 ms (P5) à 9,8 ms, ne vient donc pas surtout de l'instrumentation.
+
 ### 2026-12-05 — Robot transporteur : il jouait mal (correction du robot, pas une règle du jeu)
 
 - **Constat** (« complet test 1 ») : un fourgon du robot de Paris a rapporté 26 k€ pour 142 k€ de coûts, dont 51 k€ de carburant pour 25,7 k€ de fret.

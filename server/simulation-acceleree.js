@@ -109,7 +109,11 @@ function verifier(regles, res) {
       const depart = regles.prixDepart[ville.id][def.produit];
       for (const r of releves.slice(1)) {
         const p = r.prix[cle];
-        if (p === null || p === undefined) { sansPrix.push(`${cle} (J${r.jour})`); continue; }
+        // Un marché sans échange un jour donné n'est signalé qu'à partir de J2 : au premier jour d'un monde neuf, les
+        // négociants ont déjà leur stock d'acheminement (distribution.js) et ne rachètent que leurs ventes, à la
+        // source la moins chère ; une source éloignée (lait de Brest, betterave de Reims) peut ne rien vendre à J1.
+        // Les bornes de prix, elles, sont vérifiées dès J1.
+        if (p === null || p === undefined) { if (r.jour >= 2) sansPrix.push(`${cle} (J${r.jour})`); continue; }
         if (!(p >= 0.5 * depart && p <= 2 * depart)) horsBornes.push(`${cle} J${r.jour} : ${p} c (départ ${depart} c)`);
       }
     }
