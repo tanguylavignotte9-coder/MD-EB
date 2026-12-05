@@ -221,9 +221,9 @@ class SpeculateurMoyenne extends Robot {
       if (!h.length) continue;
       const moyenne = h.reduce((a, b) => a + b, 0) / h.length;
       const cible = Math.floor(Math.min(budget / moyenne, lieux.quantiteQuiTient(this.R, this.site, p) / 4));
-      if (cible >= 1) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: p, lieu: this.site.id, prix: Math.max(0.01, Math.floor(moyenne * 0.96) / 100), stockCible: cible });
+      if (cible >= 1) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: p, lieu: this.site.id, prix: Math.max(0.01, Math.floor(moyenne * 0.98) / 100), stockCible: cible });
       const cout = lieux.coutMoyen(this.site, p);
-      const plancher = Math.max(moyenne * 1.03, cout * 1.04);
+      const plancher = Math.max(moyenne * 1.012, cout * 1.015);
       if (lieux.stock(this.site, p) >= 1) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: p, lieu: this.site.id, prix: Math.ceil(plancher) / 100, stockMin: 0, mode: 'aligne' });
     }
   }

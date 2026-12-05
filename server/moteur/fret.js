@@ -272,7 +272,7 @@ function pasFret(ctx) {
   }
   // Ménage : on oublie les offres terminées depuis plus de 24 h.
   if (etat.fret.offres.length > 0 && etat.nbPas % 12 === 0) {
-    etat.fret.offres = etat.fret.offres.filter((o) => o.statut === 'ouverte' || o.statut === 'en_route' || t - o.finT < 24 * H);
+    etat.fret.offres = etat.fret.offres.filter((o) => o.statut === 'ouverte' || o.statut === 'en_route' || t - o.finT < (o.pnj ? 4 : 24) * H); // P5 : un lot PNJ terminé ne sert qu'à l'affichage de la bourse : 4 h suffisent (l'état tient sous 3 Mo)
   }
 }
 

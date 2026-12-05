@@ -260,7 +260,7 @@
     "margeMin": 0.15,
     "emplacementsLibresMin": 2,
     "partEffectifMax": 0.6,
-    "joursCapital": 20,
+    "joursCapital": 12,
     "partEpargneMax": 0.03,
     "joursAvantBilan": 14,
     "seuilRetrait": -0.05,
