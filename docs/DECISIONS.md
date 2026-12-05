@@ -119,7 +119,7 @@ Reconstruits de façon documentée (rapport dans `etat.migrationP4`, visible à 
 | `simulation-acceleree` : bilan matière | Nouvelle vérification | Rien n'apparaît ni ne disparaît. |
 | `npm test` : délai par fichier | 120 s → 300 s | Le monde est presque deux fois plus grand ; `monde-vivant` dépassait 120 s. |
 
-Aucune vérification n'a été assouplie sur le fond. Nouveaux tests : `test/monde-physique.test.js` (9 tests). Nouvelle simulation : `npm run simuler-p4` (`docs/RAPPORT-SIMULATION-P4.md`).
+Aucune vérification n'a été assouplie sur le fond. Nouveaux tests : `test/monde-physique.test.js` (8 tests ; 86 tests au total, tous verts). Nouvelle simulation : `npm run simuler-p4` (`docs/RAPPORT-SIMULATION-P4.md`).
 
 ## Non vérifié dans l'environnement de développement
 
