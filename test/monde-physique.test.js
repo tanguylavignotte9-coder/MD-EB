@@ -109,6 +109,32 @@ test('négociants : lots publiés sur la bourse de fret, pris par un joueur ou e
   verifierArgentEtMatiere(sim);
 });
 
+test('bourse de fret : le prix d\'un lot de négociant monte (enchère) vers le coût de revient du transporteur PNJ, payé au convoi', () => {
+  const fret = require('../server/moteur/fret');
+  const FP = R.parametres.fretPnj;
+  const sim = new Simulation(R, null, { t0: MATIN });
+  avancer(sim, 2 * HEURE);
+  const lot = sim.etat.fret.offres.find((o) => o.pnj && o.statut === 'ouverte' && o.publieT === sim.etat.dernierPas - HEURE) || sim.etat.fret.offres.find((o) => o.pnj && o.statut === 'ouverte');
+  assert.ok(lot && lot.plafond > 0, 'un lot ouvert avec un plafond');
+  // Le plafond est le coût de revient du transporteur PNJ, avec sa marge.
+  const cr = fret.coutRevientLot(R, sim.etat, lot.origine, lot.destination, lot.produit, lot.t, lot.m3);
+  assert.ok(cr.chauffeur > 0 && cr.vehicule > 0 && cr.carburant > 0);
+  assert.ok(Math.abs(cr.cout * (1 + FP.margeTransporteurPnj) - cr.total) <= 1);
+  // Au départ : partDepartEnchere × le plafond ; à l'heure du convoi : le plafond.
+  assert.equal(fret.prixEnchere(R, lot, lot.publieT), Math.round(lot.plafond * FP.partDepartEnchere));
+  assert.equal(fret.prixEnchere(R, lot, lot.limitePnjT), lot.plafond);
+  const avant = lot.remuneration;
+  avancer(sim, 2 * HEURE);
+  if (lot.statut === 'ouverte') assert.ok(lot.remuneration > avant, 'le prix proposé monte pendant la réservation aux joueurs');
+  avancer(sim, 6 * HEURE);
+  const parConvoi = sim.etat.fret.offres.filter((o) => o.pnj && o.plafond && o.transporteur && o.transporteur.startsWith('transp:'));
+  assert.ok(parConvoi.length > 0);
+  // Payé au plafond, sauf si le négociant n'a plus d'argent libre (il ne peut pas payer plus qu'il n'a).
+  assert.ok(parConvoi.every((o) => o.remuneration <= o.plafond));
+  assert.ok(parConvoi.filter((o) => o.remuneration === o.plafond).length >= 0.9 * parConvoi.length, 'le convoi PNJ est payé au plafond');
+  verifierArgentEtMatiere(sim);
+});
+
 test('ports et frontières : seul passage avec l\'étranger (importations détruites, exportations créées)', () => {
   const sim = monde();
   // Seules les villes à port ou poste frontière ont une douane.

@@ -10,7 +10,16 @@
  *    heures, seuls les transporteurs joueurs peuvent les prendre ; ensuite, le transporteur PNJ de
  *    la ville de départ peut les emmener en convoi (convois.js). Un joueur peut ne prendre qu'une
  *    partie d'un lot (ce qui tient dans son véhicule) : le reste reste proposé. Le négociant paie à
- *    la livraison. (Les anciennes offres « marchandises diverses » payées par les habitants ne sont
+ *    la livraison.
+ *    PRIX DU LOT (tour d'équilibrage n° 2) : il se forme par une ENCHÈRE MONTANTE. Le plafond est le prix
+ *    du transporteur PNJ de la ville (coutRevientLot : sa part d'un de ses camions du bon type, aller et
+ *    retour à vide, amortissement, chauffeur, entretien, carburant au cours du jour, forfait de
+ *    chargement, plus sa marge) : c'est l'autre solution du négociant. Il propose d'abord fretPnj.partDepartEnchere
+ *    × ce plafond, puis monte régulièrement jusqu'au plafond à l'heure où le convoi PNJ peut le prendre.
+ *    Un transporteur joueur prend le lot quand le prix couvre SES coûts : le moins cher (pas de retour à
+ *    vide, véhicule adapté) l'emporte, et le négociant paie le prix du marché, pas un barème fixe.
+ *    (Avant : barème fixe × un aléa de 0,85 à 1,2 tiré à la publication ; les joueurs prenaient d'abord
+ *    les lots surpayés.) (Les anciennes offres « marchandises diverses » payées par les habitants ne sont
  *    plus créées ; celles d'une partie migrée de P3 vont à leur terme.)
  *  - offres de joueurs : une entreprise fait transporter un de SES produits d'un de ses sites
  *    vers un autre. La rémunération est bloquée sur sa trésorerie à la publication et versée
@@ -22,7 +31,6 @@ const lieux = require('./lieux');
 const compta = require('./compta');
 const E = require('./entreprises');
 const ordres = require('./ordres');
-const aleatoire = require('../aleatoire');
 const { peutTransporter, NOMS_CONDITIONNEMENTS } = require('../regles');
 // distribution.js utilise ce module : on le charge à la demande pour éviter une dépendance circulaire.
 const distribution = () => require('./distribution');
@@ -46,8 +54,54 @@ function tarif(regles, tonnes, km) {
   return { fixe: F.fixe, parTkm, total: F.fixe + parTkm * tonnes * km };
 }
 
-function tirer(etat) {
-  return aleatoire.suivant(etat, 'rngFret');
+/*
+ * Coût de revient d'un lot pour le transporteur PNJ de la ville de départ (centimes), avec sa
+ * décomposition. Le lot occupe `part` d'un camion du type qui convient (poids ou volume, au plus 1).
+ * Le camion fait l'aller et le retour à vide (comme un convoi, voir convois.js) ; c'est un camion que
+ * le transporteur POSSÈDE (sa flotte couvre l'essentiel de ses besoins) : amortissement du prix neuf
+ * et révision au km au lieu d'une location, chauffeur, entretien, carburant au prix de la meilleure
+ * offre de la ville de départ. Plus le forfait de chargement (fret.fixe), et la marge du transporteur
+ * (fretPnj.margeTransporteurPnj). C'est le prix auquel le négociant peut toujours faire partir son lot.
+ */
+function coutRevientLot(regles, etat, origine, destination, produit, tonnes, m3) {
+  const { vehiculePnj } = require('../derivation');
+  const { dureeTrajet } = require('./transport');
+  const type = vehiculePnj(regles, produit);
+  const km = regles.distances[origine][destination];
+  const part = Math.min(1, Math.max(tonnes / type.chargeT, m3 / type.volumeM3));
+  const jours = 2 * dureeTrajet(regles, type.id, km).heures / 24;
+  const m = etat.marches[`${origine}|carburant`];
+  const prixCarburant = (m && m.ventes.length ? m.ventes[0].prix : null) || (m && m.dernierPrix) || regles.prixDepart[origine].carburant;
+  // Le chauffeur et le camion coûtent aussi les jours où le camion attend un chargement : ramenés aux
+  // seuls jours de route, ils sont divisés par le taux d'utilisation du camion (fretPnj.tauxUtilisation).
+  const u = regles.parametres.fretPnj.tauxUtilisation;
+  const c = {
+    carburant: part * 2 * km * type.consoHL100 / 100 * prixCarburant,
+    chauffeur: part * type.chauffeurJour * jours / u,
+    vehicule: part * (type.prixAchat / (type.amortissementAns * 365) * jours / u + 2 * km * type.coutRevision / type.kmRevision),
+    entretien: part * 2 * km * type.entretienKm,
+  };
+  const fixe = regles.parametres.fret.fixe;
+  const cout = fixe + c.carburant + c.chauffeur + c.vehicule + c.entretien;
+  const marge = regles.parametres.fretPnj.margeTransporteurPnj;
+  return { type: type.id, part, km, jours, tauxUtilisation: u, prixCarburant, fixe, ...c, cout, marge, total: Math.max(1, Math.round(cout * (1 + marge))) };
+}
+
+/** Monte la rémunération proposée d'un lot PNJ jusqu'à `cible` (dans la limite de l'argent libre du négociant). */
+function monterPrix(etat, offre, cible) {
+  const delta = Math.min(cible, offre.plafond) - offre.remuneration;
+  if (delta <= 0) return;
+  const a = etat.agents[offre.expediteur];
+  const possible = Math.min(delta, Math.max(0, ordres.argentDisponible(a)));
+  if (possible > 0) { a.argentEngage += possible; offre.remuneration += possible; }
+}
+
+/** Prix proposé à l'instant t pour un lot PNJ ouvert (enchère montante vers le plafond). */
+function prixEnchere(regles, offre, t) {
+  const p0 = regles.parametres.fretPnj.partDepartEnchere;
+  const duree = offre.limitePnjT - offre.publieT;
+  const avance = duree > 0 ? Math.min(1, Math.max(0, (t - offre.publieT) / duree)) : 1;
+  return Math.max(1, Math.round(offre.plafond * (p0 + (1 - p0) * avance)));
 }
 
 function nouvelId(etat) {
@@ -65,24 +119,31 @@ const estPnj = (offre) => Boolean(offre.pnj) || offre.expediteur.startsWith('pop
  */
 function publierLotPnj(ctx, agent, origine, destination, produit, quantite) {
   const { etat, regles, t } = ctx;
-  const F = regles.parametres.fret;
   const FP = regles.parametres.fretPnj;
   const r = regles.ressourceParId[produit];
   const km = regles.distances[origine][destination];
   const tonnes = quantite * r.poidsT;
-  const alea = F.aleaMin + tirer(etat) * (F.aleaMax - F.aleaMin);
+  const m3 = quantite * r.volumeM3;
+  // Plafond = coût de revient du transporteur PNJ (× le facteur des événements : grève des transports...).
   const facteurMonde = ctx.effets ? ctx.effets.transport(origine) : 1;
-  const remuneration = Math.max(1, Math.round(tarif(regles, tonnes, km).total * alea * facteurMonde));
-  if (ordres.argentDisponible(agent) < remuneration) return null;
+  const cr = coutRevientLot(regles, etat, origine, destination, produit, tonnes, m3);
+  const plafond = Math.max(1, Math.round(cr.total * facteurMonde));
+  // Le négociant doit pouvoir payer le plafond (s'il monte jusque-là).
+  if (ordres.argentDisponible(agent) < plafond) return null;
   const duree = dureeReference(regles, km);
   const echeanceT = t + Math.round((duree * FP.delaiFacteur + FP.delaiMargeH) * H);
   const offre = {
     id: nouvelId(etat), origine, destination, nature: `${r.nom} (${quantite} ${r.symbole})`, produit, quantite,
-    t: Math.round(tonnes * 1000) / 1000, m3: Math.round(quantite * r.volumeM3 * 100) / 100, km, remuneration, alea,
+    t: Math.round(tonnes * 1000) / 1000, m3: Math.round(m3 * 100) / 100, km, plafond,
+    // Décomposition du plafond (pour l'explication affichée au joueur), en centimes.
+    coutPnj: { type: cr.type, part: Math.round(cr.part * 1000) / 1000, fixe: cr.fixe, carburant: Math.round(cr.carburant), chauffeur: Math.round(cr.chauffeur), vehicule: Math.round(cr.vehicule), entretien: Math.round(cr.entretien) },
     ...(facteurMonde !== 1 ? { facteurMonde } : {}),
     publieT: t, echeanceT, limitePriseT: echeanceT - Math.round(duree * H), limitePnjT: t + Math.round(FP.delaiPublicationH * H),
     expediteur: agent.id, pnj: true, statut: 'ouverte', transporteur: null, vehicule: null,
   };
+  // Rémunération proposée = prix de l'enchère ; l'argent engagé suit toujours la rémunération proposée.
+  offre.remuneration = prixEnchere(regles, offre, t);
+  const remuneration = offre.remuneration;
   ordres.ajouterEngage(agent, origine, produit, quantite);
   agent.argentEngage += remuneration;
   etat.fret.offres.push(offre);
@@ -156,6 +217,7 @@ function couperLot(ctx, offre, quantite) {
     ...offre, id: nouvelId(etat), nature: `${r.nom} (${reste} ${r.symbole})`, quantite: reste,
     t: Math.round(reste * r.poidsT * 1000) / 1000, m3: Math.round(reste * r.volumeM3 * 100) / 100, remuneration: remReste,
   };
+  if (offre.plafond) { autre.plafond = Math.round(offre.plafond * reste / offre.quantite); offre.plafond -= autre.plafond; }
   offre.quantite = quantite;
   offre.nature = `${r.nom} (${quantite} ${r.symbole})`;
   offre.t = Math.round(quantite * r.poidsT * 1000) / 1000;
@@ -255,10 +317,13 @@ function livrerDansVille(ctx, veh) {
   return livrees;
 }
 
-/** Un pas : expiration des offres, ménage. */
+/** Un pas : enchères des lots PNJ, expiration des offres, ménage. */
 function pasFret(ctx) {
-  const { etat, t } = ctx;
+  const { etat, t, regles } = ctx;
   for (const o of etat.fret.offres) {
+    // Enchère montante d'un lot PNJ encore ouvert : la rémunération proposée monte vers le plafond
+    // (l'argent engagé du négociant suit ; s'il n'a plus de quoi, le prix ne monte plus).
+    if (o.statut === 'ouverte' && o.pnj && o.plafond) monterPrix(etat, o, prixEnchere(regles, o, t));
     // Un lot PNJ n'expire pas : passé le délai, seul le transporteur PNJ peut encore le prendre.
     if (o.statut === 'ouverte' && !o.pnj && t > o.limitePriseT) {
       liberer(etat, o);
@@ -276,4 +341,4 @@ function pasFret(ctx) {
   }
 }
 
-module.exports = { tarif, dureeReference, publierLotPnj, publierOffre, annulerOffre, accepterOffre, livrerDansVille, livrerLotPnj, pasFret };
+module.exports = { tarif, coutRevientLot, prixEnchere, monterPrix, dureeReference, publierLotPnj, publierOffre, annulerOffre, accepterOffre, livrerDansVille, livrerLotPnj, pasFret };

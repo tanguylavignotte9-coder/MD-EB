@@ -445,6 +445,32 @@ class VuesEntreprises {
     return { vehicules, sites, types, entreprises: ents.map((e) => ({ id: e.id, nom: e.nom, siege: e.siege })) };
   }
 
+  /* Explication du prix d'un lot de négociant (enchère montante vers le coût de revient du transporteur PNJ). */
+  lignesEnchere(o, exp) {
+    const R = this.regles;
+    const FP = R.parametres.fretPnj;
+    const c = o.coutPnj || {};
+    const type = R.vehiculeParId[c.type];
+    const lignes = [
+      ligne(`Plafond = prix du transporteur PNJ de ${this.nomVille(o.origine)} (${type ? type.nom.toLowerCase() : 'camion'} rempli à ${pct(c.part || 0)} %, aller et retour à vide) :`, null, '', '', 'les-transporteurs-pnj'),
+      ligne('Chargement (forfait)', euros(c.fixe || 0), '€'),
+      ligne('Carburant', euros(c.carburant || 0), '€', '+'),
+      ligne(`Chauffeur (jours de route ÷ ${pct(FP.tauxUtilisation)} % d'utilisation)`, euros(c.chauffeur || 0), '€', '+'),
+      ligne('Camion : amortissement et révision', euros(c.vehicule || 0), '€', '+'),
+      ligne('Entretien', euros(c.entretien || 0), '€', '+'),
+      ligne('Marge du transporteur PNJ', `${pct(FP.margeTransporteurPnj)} %`, '', '×'),
+    ];
+    if (o.facteurMonde) lignes.push(ligne('Effet des événements (grève...)', arrondi(o.facteurMonde, 2), '', '×'));
+    lignes.push(
+      ligne('Plafond', euros(o.plafond), '€', '='),
+      ligne(`Enchère : le négociant propose d'abord ${pct(FP.partDepartEnchere)} % du plafond, puis le prix monte jusqu'au plafond à ${this.heure(o.limitePnjT).texte.slice(-5)}. Prix actuel :`, euros(o.remuneration), '€'),
+      ligne(`Payée à la livraison par ${exp}. En retard : ${pct(R.parametres.fret.partRetard)} % seulement.`),
+      ligne(`Réservé aux joueurs jusqu'à ${this.heure(o.limitePnjT).texte.slice(-5)} ; ensuite, le transporteur PNJ l'emmène en convoi, payé au plafond.`, null, '', '', 'les-transporteurs-pnj'),
+      ligne('Lot trop gros pour votre camion ? Vous prenez ce qui tient, le reste reste proposé.'),
+    );
+    return lignes;
+  }
+
   offreVue(o, compteId, t) {
     const R = this.regles;
     const ta = fret.tarif(R, o.t, o.km);
@@ -458,7 +484,7 @@ class VuesEntreprises {
       id: o.id, nature: o.nature, origine: o.origine, destination: o.destination, nomOrigine: this.nomVille(o.origine), nomDestination: this.nomVille(o.destination),
       km: o.km, t: o.t, m3: o.m3, conditionnement: cond, pnj: Boolean(o.pnj), produit: o.produit || null, quantite: o.quantite || null, expediteur: exp, mien, statut: o.statut,
       limitePnjT: o.pnj ? o.limitePnjT : null,
-      remuneration: explique(euros(o.remuneration), '€', o.pnj ? [
+      remuneration: explique(euros(o.remuneration), '€', o.pnj && o.plafond ? this.lignesEnchere(o, exp) : o.pnj ? [
         ligne('Forfait', euros(ta.fixe), '€'),
         ligne(`${o.t} t × ${o.km} km × ${arrondi(ta.parTkm / 100, 4)} €/t·km (les petits lots paient plus à la tonne)`, euros(ta.parTkm * o.t * o.km), '€', '+'),
         ligne('Ajustement selon le négociant', arrondi(o.alea || 1, 2), '', '×'),

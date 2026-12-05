@@ -12,7 +12,7 @@ Dans chaque ville qui consomme plus d'un produit qu'elle n'en fabrique, un **né
 
 ## Les lots sur la bourse de fret
 
-Chaque lot est d'abord proposé sur la [bourse de fret](wiki:la-bourse-de-fret) **aux transporteurs joueurs** pendant **{{fretPnj.delaiPublicationH}} heures**. C'est la principale source de missions : de vraies marchandises (farine, planches, carburant, lait...), avec une rémunération au tarif de la bourse et une échéance confortable.
+Chaque lot est d'abord proposé sur la [bourse de fret](wiki:la-bourse-de-fret) **aux transporteurs joueurs** pendant **{{fretPnj.delaiPublicationH}} heures**. C'est la principale source de missions : de vraies marchandises (farine, planches, carburant, lait...), avec une rémunération qui monte, par enchère, jusqu'au coût de revient du transporteur PNJ (voir la [bourse de fret](wiki:la-bourse-de-fret)), et une échéance confortable.
 
 - Il faut le bon camion : citerne pour le carburant, citerne alimentaire pour le lait, benne pour le béton et le vrac, camion ordinaire pour le reste.
 - Un lot trop gros pour votre camion ? Vous prenez ce qui tient, le reste reste proposé.

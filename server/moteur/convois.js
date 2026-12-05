@@ -378,6 +378,8 @@ function partirConvoi(ctx, agent, def, g, n, km, c, plan, usureMoy) {
   };
   for (const o of g.offres) {
     const dist = etat.agents[o.expediteur];
+    // Le transporteur PNJ est payé au plafond de l'enchère : son coût de revient (voir fret.js).
+    if (o.plafond) fret.monterPrix(etat, o, o.plafond);
     require('./distribution').chargerLot(dist, o);
     o.statut = 'en_route';
     o.transporteur = agent.id;
