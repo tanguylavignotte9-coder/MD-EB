@@ -1,11 +1,7 @@
 'use strict';
 /*
- * Joueurs-robots pour la simulation accélérée du jalon P2.
- *
- * Chaque robot joue comme un humain : il passe par les MÊMES actions que l'interface
- * (validées par server/actions-api.js puis exécutées par le moteur), et ne lit que ce
- * qu'un joueur peut voir (prix, offres de fret, ses propres comptes). Il « se connecte »
- * une fois par heure de jeu pour gérer son affaire.
+ * Joueurs-robots — six robots aux comportements EXTRÊMES et une simulation courte, pour le test
+ * test/robots.test.js (ce sont les robots du jalon P2) :
  *
  *  1. boulanger    : boulangerie à Paris, règles d'achat de farine et de vente du pain,
  *                    ajuste ses effectifs aux ventes, ouvre une 2e boulangerie s'il prospère ;
@@ -15,116 +11,18 @@
  *  5. maladroit    : menuiserie à Dijon, plein effectif, prix de vente absurde, camion inutile ;
  *  6. accapareur   : joueur très riche (5 M€, argent créé pour le test et tracé comme capital
  *                    de départ) qui tente de vider le marché de la farine de Dijon.
+ *
+ * Le test vérifie avec eux que l'argent ne se crée pas, que les comptes tombent juste, que le
+ * maladroit perd, que le passif ne bouge pas et que le plafond d'achat par joueur tient.
  */
-const { schemas, validerAction } = require('./actions-api');
-const E = require('./moteur/entreprises');
-const compta = require('./moteur/compta');
-const lieux = require('./moteur/lieux');
-const transport = require('./moteur/transport');
-const argent = require('./moteur/argent');
-const ordres = require('./moteur/ordres');
-const immobilier = require('./moteur/immobilier');
+const { Robot } = require('./base');
+const E = require('../moteur/entreprises');
+const compta = require('../moteur/compta');
+const lieux = require('../moteur/lieux');
+const transport = require('../moteur/transport');
+const argent = require('../moteur/argent');
 
 const H = 3600000;
-
-class Robot {
-  constructor(sim, compteId, pseudo, ville) {
-    this.sim = sim;
-    this.R = sim.regles;
-    this.compteId = compteId;
-    this.pseudo = pseudo;
-    this.table = schemas(sim.regles);
-    this.erreurs = {};
-    this.entreprises = [];
-    sim.creerJoueur(compteId, pseudo, ville, sim.etat.dernierPas);
-  }
-
-  get etat() { return this.sim.etat; }
-  get t() { return this.sim.etat.dernierPas; }
-  get joueur() { return this.sim.agentJoueur(this.compteId); }
-
-  /** Une action, exactement comme depuis le navigateur. Les refus sont comptés, pas fatals. */
-  agir(action, corps = {}) {
-    try {
-      const { nom, params } = validerAction(this.table, { action, ...corps });
-      return this.sim.action(this.compteId, nom, params, this.t);
-    } catch (e) {
-      const cle = `${action} : ${e.message}`;
-      this.erreurs[cle] = (this.erreurs[cle] || 0) + 1;
-      return null;
-    }
-  }
-
-  fonder(nom, ville, capitalEuros) {
-    const r = this.agir('fonderEntreprise', { nom, ville, capital: capitalEuros });
-    if (r) this.entreprises.push(r.entreprise);
-    return r && this.etat.agents[r.entreprise];
-  }
-
-  emplacementLibre(ville, taille) {
-    return Object.values(this.etat.emplacements).filter((e) => e.ville === ville && e.taille === taille && !e.ent).sort((a, b) => a.loyerJour - b.loyerJour)[0];
-  }
-
-  /** Loue l'emplacement le moins cher et lance les travaux. */
-  installer(ent, ville, type, mode = 'location') {
-    const e = this.emplacementLibre(ville, this.R.siteParId[type].emplacement);
-    if (!e || !this.agir('acquerirEmplacement', { entreprise: ent.id, emplacement: e.id, mode })) return null;
-    const r = this.agir('construireSite', { entreprise: ent.id, emplacement: e.id, type });
-    return r && this.etat.sites[r.site];
-  }
-
-  /**
-   * P4 : un site neuf est un chantier qui attend ses matériaux (béton, acier, planches...).
-   * Comme un joueur, le robot les achète au marché de la ville, livrés directement au chantier
-   * (prix limite : 30 % au-dessus de la meilleure offre). Appelé chaque heure, avant gerer().
-   */
-  fournirChantiers() {
-    for (const id of this.entreprises) {
-      const ent = this.etat.agents[id];
-      if (!ent) continue;
-      for (const sid of ent.sites) {
-        const s = this.etat.sites[sid];
-        if (s.statut !== 'chantier') continue;
-        const ouverts = ordres.ordresDuLieu(this.etat, ent, s.id);
-        for (const [p, m] of Object.entries(immobilier.materiauxManquants(this.R, s))) {
-          const enCommande = ouverts.filter((o) => o.produit === p).reduce((a, o) => a + o.qte, 0);
-          const q = Math.ceil(m.manque - enCommande - 1e-9);
-          if (q < 1) continue;
-          const marche = this.etat.marches[`${s.ville}|${p}`];
-          if (!marche.ventes.length) continue;
-          this.agir('ordre', { entreprise: ent.id, lieu: s.id, ville: s.ville, produit: p, sens: 'achat', quantite: q, prix: Math.ceil(marche.ventes[0].prix * 1.3) / 100 });
-        }
-      }
-    }
-  }
-
-  meilleurPrix(ville, produit, sens = 'vente') {
-    const m = this.etat.marches[`${ville}|${produit}`];
-    const o = sens === 'vente' ? m.ventes.find((x) => !this.entreprises.includes(x.agent)) : m.achats.find((x) => !this.entreprises.includes(x.agent));
-    return o ? o.prix : m.dernierPrix;
-  }
-
-  /** Richesse = fortune personnelle + capitaux propres de ses entreprises (les entreprises liquidées ne comptent plus). */
-  richesse() {
-    let total = this.joueur.argent;
-    for (const id of this.entreprises) {
-      const ent = this.etat.agents[id];
-      if (!ent) continue;
-      total += ent.argent + E.valeurStocks(this.etat, ent) + E.immobilisations(this.etat, ent).net;
-    }
-    return total;
-  }
-
-  bilan() {
-    return this.entreprises.filter((id) => this.etat.agents[id]).map((id) => {
-      const ent = this.etat.agents[id];
-      const stocks = E.valeurStocks(this.etat, ent);
-      return { id, nom: ent.nom, statut: ent.statut, tresorerie: ent.argent, stocks, immobilisations: E.immobilisations(this.etat, ent).net, resultat: compta.resultatCumule(ent, stocks), capital: ent.compta.capital, dividendes: ent.compta.dividendes };
-    });
-  }
-
-  gerer() {}
-}
 
 // ------------------------------------------------------------------ 1. Boulanger
 
@@ -338,7 +236,7 @@ function creerRobots(sim) {
  * @param options.stockage  un Stockage (':memory:') pour mesurer le coût de la sauvegarde
  */
 function simulerAvecRobots(regles, jours, options = {}) {
-  const { Simulation } = require('./moteur/simulation');
+  const { Simulation } = require('../moteur/simulation');
   const t0 = options.t0 || Date.UTC(2026, 0, 4, 23, 0);
   const sim = new Simulation(regles, null, { t0 });
   const robots = options.robots === false ? {} : creerRobots(sim);
@@ -394,4 +292,4 @@ function simulerAvecRobots(regles, jours, options = {}) {
   return { sim, robots, releves, temps, dureeMs: Date.now() - debut };
 }
 
-module.exports = { creerRobots, Robot, simulerAvecRobots };
+module.exports = { simulerAvecRobots };

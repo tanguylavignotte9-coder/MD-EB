@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { chargerRegles } = require('../server/regles');
-const { simulerAvecRobots } = require('../server/robots');
+const { simulerAvecRobots } = require('../server/robots/essai');
 const lieux = require('../server/moteur/lieux');
 
 test('robots : 4 jours sans création d\'argent, comptes justes, plafond par joueur respecté', () => {

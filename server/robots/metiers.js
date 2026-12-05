@@ -1,26 +1,24 @@
 'use strict';
 /*
- * Vingt joueurs-robots pour la simulation accélérée du jalon P3 (scripts/simuler-p3.js).
+ * Joueurs-robots — les MÉTIERS (stratégies de jeu), utilisés par les 20 robots standard du banc
+ * (standard.js) et par la grille de robots (grille.js) :
  *
- * Comme en P2 (server/robots.js), un robot joue comme un humain : il passe par les MÊMES actions
- * que l'interface (validées par actions-api.js puis exécutées par le moteur), ne lit que ce qu'un
- * joueur peut voir (prix, carnets, offres de fret, journal économique et fiches des événements du
- * wiki, ses propres comptes) et « se connecte » une fois par heure de jeu.
+ *   - Producteur : un site, des règles d'achat des intrants et de vente « alignée » jamais sous le
+ *     coût de revient (électricité comprise, au prix public du réseau) ; effectif ajusté chaque soir ;
+ *   - Transporteur : vit de la bourse de fret (lots des négociants PNJ, missions des habitants),
+ *     avec les véhicules qui conviennent aux marchandises (citerne, citerne alimentaire, benne) ;
+ *   - SpeculateurMoyenne : achète sous la moyenne des 72 dernières heures, revend au-dessus ;
+ *   - SpeculateurEvenements : lit le journal (rumeurs, événements) et la fiche de chaque événement ;
+ *     achète le produit qui va manquer, revend pendant la crise ou à la fin ;
+ *   - Passif : fonde une entreprise et ne fait plus rien ;
+ *   - Maladroit : plein effectif, prix de vente absurde, faillite puis refondation d'une petite affaire.
  *
- * Les métiers :
- *   - producteurs : boulangers, meuniers, menuisier, scieur — un site, des règles d'achat des
- *     intrants et de vente « alignée » jamais sous le coût de revient ; effectif ajusté chaque soir ;
- *   - boulanger intégré : moulin + boulangerie dans la même ville, transfert automatique de farine ;
- *   - transporteurs : vivent de la bourse de fret (véhicules loués) ;
- *   - spéculateurs « moyenne » : achètent sous la moyenne des 72 dernières heures, revendent au-dessus ;
- *   - spéculateurs « événements » : lisent le journal (rumeurs, événements) et la fiche de chaque
- *     événement ; achètent le produit qui va manquer, revendent pendant la crise ou à la fin ;
- *   - passifs, et un maladroit qui fait faillite puis refonde une petite affaire.
+ * (Ce sont les robots des jalons P3 et P4 ; leur comportement n'a pas changé.)
  */
-const { Robot } = require('./robots');
-const lieux = require('./moteur/lieux');
-const transport = require('./moteur/transport');
-const evenements = require('./moteur/evenements');
+const { Robot } = require('./base');
+const lieux = require('../moteur/lieux');
+const transport = require('../moteur/transport');
+const evenements = require('../moteur/evenements');
 
 const H = 3600000;
 const euros = (c) => Math.round(c) / 100;
@@ -97,53 +95,6 @@ class Producteur extends Robot {
     if (heure % (24 * 7) === 20 && this.ent.argent > this.ent.compta.capital * 0.6) {
       this.agir('dividende', { entreprise: this.ent.id, montant: euros((this.ent.argent - this.ent.compta.capital * 0.5) / 2) });
     }
-  }
-}
-
-// ------------------------------------------------------------- Boulanger intégré
-
-class Integre extends Robot {
-  constructor(sim, id, pseudo, ville) {
-    super(sim, id, pseudo, ville);
-    this.metier = 'producteur';
-    this.ville = ville;
-    this.ent = this.fonder(`${pseudo} Intégré`, ville, 99900);
-    this.moulin = this.installer(this.ent, ville, 'moulin');
-    this.boulangerie = this.installer(this.ent, ville, 'boulangerie');
-    this.pret = false;
-  }
-
-  gerer(heure) {
-    const { moulin: m, boulangerie: b, ent } = this;
-    if (!m || !b || !ent || ent.statut !== 'active' || m.statut !== 'actif' || b.statut !== 'actif') return;
-    const v = this.ville;
-    const regles = () => {
-      for (const r of [...ent.regles]) this.agir('supprimerRegle', { entreprise: ent.id, regle: r.id });
-      const cer = cours(this.etat, v, 'cereales');
-      const far = cours(this.etat, v, 'farine');
-      this.agir('ajouterRegle', { entreprise: ent.id, type: 'achat', produit: 'cereales', lieu: m.id, prix: euros(cer * 1.08), stockCible: 250 });
-      this.agir('ajouterRegle', { entreprise: ent.id, type: 'transfert', produit: 'farine', depuis: m.id, vers: b.id, seuil: 40, stockCible: 120 });
-      // Le surplus de farine (au-delà de 200 sacs) part sur le marché.
-      this.agir('ajouterRegle', { entreprise: ent.id, type: 'vente', produit: 'farine', lieu: m.id, prix: euros(far * 0.98), stockMin: 200, mode: 'aligne' });
-      this.agir('ajouterRegle', { entreprise: ent.id, type: 'vente', produit: 'pain', lieu: b.id, prix: 2.0, stockMin: 0, mode: 'aligne' });
-    };
-    if (!this.pret) {
-      this.agir('employes', { site: m.id, nombre: 4 });
-      this.agir('employes', { site: b.id, nombre: 9 });
-      regles();
-      this.pret = true;
-      return;
-    }
-    if (heure % 24 === 23) {
-      const capJour = (this.R.siteParId.boulangerie.capaciteJour * b.employes) / 12;
-      const invendu = lieux.stock(b, 'pain');
-      let n = b.employes;
-      if (invendu > capJour * 0.3 && n > 2) n -= 1;
-      else if (invendu < capJour * 0.05 && n < 12) n += 1;
-      if (n !== b.employes) this.agir('employes', { site: b.id, nombre: n });
-      regles();
-    }
-    if (heure % (24 * 7) === 20 && ent.argent > ent.compta.capital * 0.6) this.agir('dividende', { entreprise: ent.id, montant: euros((ent.argent - ent.compta.capital * 0.5) / 2) });
   }
 }
 
@@ -386,33 +337,4 @@ class Maladroit extends Robot {
   }
 }
 
-/** Les 20 robots de la simulation P3 (comptes 9101 à 9120). */
-function creerRobotsP3(sim) {
-  let n = 9100;
-  const id = () => { n += 1; return n; };
-  const liste = [
-    new Producteur(sim, id(), 'boulanger-paris', 'paris', 'boulangerie', 95000),
-    new Producteur(sim, id(), 'boulanger-lyon', 'lyon', 'boulangerie', 95000),
-    new Producteur(sim, id(), 'boulanger-marseille', 'marseille', 'boulangerie', 95000),
-    new Producteur(sim, id(), 'boulanger-lille', 'lille', 'boulangerie', 95000),
-    new Integre(sim, id(), 'integre-toulouse', 'toulouse'),
-    new Producteur(sim, id(), 'meunier-paris', 'paris', 'moulin', 98000),
-    new Producteur(sim, id(), 'meunier-lyon', 'lyon', 'moulin', 98000),
-    new Producteur(sim, id(), 'menuisier-nantes', 'nantes', 'menuiserie', 98000),
-    new Producteur(sim, id(), 'scieur-bordeaux', 'bordeaux', 'scierie', 99000),
-    new Transporteur(sim, id(), 'transport-paris', 'paris', ['porteur', 'fourgon', 'semi-remorque']),
-    new Transporteur(sim, id(), 'transport-lyon', 'lyon', ['porteur', 'fourgon', 'semi-remorque']),
-    new Transporteur(sim, id(), 'transport-marseille', 'marseille', ['porteur', 'fourgon', 'semi-remorque']),
-    new Transporteur(sim, id(), 'transport-nantes', 'nantes', ['porteur', 'fourgon', 'semi-remorque']),
-    new SpeculateurMoyenne(sim, id(), 'speculateur-lille', 'lille', ['cereales', 'farine', 'meubles', 'planches']),
-    new SpeculateurMoyenne(sim, id(), 'speculateur-lyon', 'lyon', ['farine', 'meubles', 'planches', 'carburant']),
-    new SpeculateurEvenements(sim, id(), 'opportuniste-lyon', 'lyon'),
-    new SpeculateurEvenements(sim, id(), 'opportuniste-nantes', 'nantes'),
-    new Passif(sim, id(), 'passif-lille', 'lille'),
-    new Passif(sim, id(), 'passif-nice', 'marseille'),
-    new Maladroit(sim, id(), 'maladroit-clermont', 'clermont-ferrand'),
-  ];
-  return Object.fromEntries(liste.map((r) => [r.pseudo, r]));
-}
-
-module.exports = { creerRobotsP3, produitsHaussiers, Producteur, Transporteur, SpeculateurMoyenne, SpeculateurEvenements, Maladroit };
+module.exports = { Producteur, Transporteur, SpeculateurMoyenne, SpeculateurEvenements, Passif, Maladroit };

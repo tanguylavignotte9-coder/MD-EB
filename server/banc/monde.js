@@ -22,12 +22,12 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { chargerRegles, DOSSIER_REGLES, siteImplantable } = require('../regles');
+const { chargerRegles, DOSSIER_REGLES } = require('../regles');
 const { Simulation } = require('../moteur/simulation');
 const evenements = require('../moteur/evenements');
 const { heureLocale } = require('../temps-paris');
-const { creerRobotsP5, ajouterEntretien } = require('../robots-p5');
-const { Producteur, Transporteur, SpeculateurMoyenne, SpeculateurEvenements } = require('../robots-p3');
+const { creerRobotsStandard } = require('../robots/standard');
+const { creerRobotsGrille } = require('../robots/grille');
 
 const H = 3600000;
 
@@ -89,49 +89,7 @@ function preparerRegles(scenario, graine, dossier = DOSSIER_REGLES) {
   return { regles, reglagesAppliques: chemins };
 }
 
-// ---------------------------------------------------------------- Robots
-
-/*
- * Robots de la GRILLE : plusieurs robots par métier dans plusieurs villes, tous avec les mêmes
- * moyens (même capital, mêmes véhicules pour les transporteurs, mêmes produits pour les
- * spéculateurs) : ce qui les sépare, c'est la ville. Producteurs : un par filière et par ville,
- * sur le premier site débutant de la filière possible dans cette ville (sinon : pas de robot).
- */
-function creerRobotsGrille(sim, g) {
-  const R = sim.regles;
-  let n = 9500;
-  const id = () => { n += 1; return n; };
-  const liste = [];
-  const nonInstalles = [];
-  const filieres = (g.filieres && g.filieres.length ? g.filieres : R.filieres.map((f) => f.id)).map((f) => R.filieres.find((x) => x.id === f));
-  for (const ville of g.villes) {
-    for (let k = 1; k <= g.parCase; k++) {
-      const suffixe = g.parCase > 1 ? `-${k}` : '';
-      for (const m of g.metiers) {
-        if (m === 'producteur') {
-          for (const f of filieres) {
-            const type = f.debutant.find((tid) => siteImplantable(R.siteParId[tid], R.villeParId[ville]));
-            if (!type) { nonInstalles.push(`${f.id}@${ville} (aucun site débutant possible)`); continue; }
-            const r = new Producteur(sim, id(), `prod-${f.id}-${ville}${suffixe}`, ville, type, 99000);
-            r.filiere = f.id;
-            liste.push(r);
-          }
-        } else if (m === 'transporteur') {
-          liste.push(new Transporteur(sim, id(), `transport-${ville}${suffixe}`, ville, g.vehicules && g.vehicules.length ? g.vehicules : ['semi-remorque', 'camion-citerne']));
-        } else if (m === 'speculateur-moyenne') {
-          liste.push(new SpeculateurMoyenne(sim, id(), `specmoy-${ville}${suffixe}`, ville, ['farine', 'meubles', 'planches', 'sucre']));
-        } else if (m === 'speculateur-evenements') {
-          liste.push(new SpeculateurEvenements(sim, id(), `specev-${ville}${suffixe}`, ville));
-        }
-      }
-    }
-  }
-  for (const r of liste) {
-    r.ville = r.ville || r.ent && r.ent.siege;
-    if (r.metier === 'producteur' && !r.site) nonInstalles.push(`${r.pseudo} (plus d'emplacement libre)`);
-  }
-  return { robots: ajouterEntretien(Object.fromEntries(liste.map((r) => [r.pseudo, r]))), nonInstalles };
-}
+// ---------------------------------------------------------------- Robots (voir server/robots/)
 
 // Ville d'un robot (pour la grille métier × ville).
 function villeRobot(rb) {
@@ -149,7 +107,7 @@ function creerMonde(scenario, graine, dateDepart, dossier = DOSSIER_REGLES) {
   const sim = new Simulation(regles, null, { t0 });
   let robots = {};
   let nonInstalles = [];
-  if (scenario.robots.mode === 'standard') robots = creerRobotsP5(sim);
+  if (scenario.robots.mode === 'standard') robots = creerRobotsStandard(sim);
   else if (scenario.robots.mode === 'grille') ({ robots, nonInstalles } = creerRobotsGrille(sim, scenario.robots));
   for (const rb of Object.values(robots)) rb.villeBanc = villeRobot(rb);
   return { sim, robots, t0, regles, reglagesAppliques, nonInstalles };
