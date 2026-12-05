@@ -73,10 +73,15 @@ function evaluer(o, scenario, runs, R) {
     case 'metiers.ecart':
     case 'metiers.effetVille': {
       if (jours < JOURS_MIN_RENDEMENT) { res.raison = `durée trop courte (moins de ${JOURS_MIN_RENDEMENT} jours) pour un rendement annuel`; return res; }
-      const robots = runs.flatMap((r) => r.robots.filter((x) => x.installe).map((x) => ({ ...x, graine: r.graine, run: r.id })));
-      if (!robots.length) { res.raison = 'aucun robot installé'; return res; }
+      const tous = runs.flatMap((r) => r.robots.filter((x) => x.installe).map((x) => ({ ...x, graine: r.graine, run: r.id })));
+      // Métiers qui n'ont d'objet qu'avec des événements (le spéculateur) : sans événement, mesurés mais pas évalués.
+      const horsJugement = scenario.mecanismes.evenements ? [] : (o.metiersAvecEvenements || []);
+      const robots = tous.filter((x) => !horsJugement.includes(x.metier));
+      const mesures = horsJugement.map((m) => { const d = distribution(tous.filter((x) => x.metier === m).map((x) => x.rendementAnnuel)); return d.n ? `${m} : mesuré ${pc(d.mediane)} par an (médiane de ${d.n} robots), non évalué sans événement` : null; }).filter(Boolean);
+      if (mesures.length) res.horsEvaluation = mesures;
+      if (!robots.length) { res.raison = tous.length ? `aucun robot évalué dans ce scénario (${mesures.join(' ; ')})` : 'aucun robot installé'; return res; }
       const parMetier = {};
-      for (const m of o.metiers || ['producteur', 'transporteur', 'speculateur']) parMetier[m] = distribution(robots.filter((x) => x.metier === m).map((x) => x.rendementAnnuel));
+      for (const m of (o.metiers || ['producteur', 'transporteur', 'speculateur']).filter((x) => !horsJugement.includes(x))) parMetier[m] = distribution(robots.filter((x) => x.metier === m).map((x) => x.rendementAnnuel));
       if (o.id === 'metiers.rendement') {
         res.seuil = `entre ${pc(o.min, 0)} et ${pc(o.max, 0)} par an (médiane)`;
         const presents = Object.entries(parMetier).filter(([, d]) => d.n);
@@ -102,15 +107,15 @@ function evaluer(o, scenario, runs, R) {
         if (res.statut === 'non atteint') probleme({ titre: `Écart entre métiers : ${best[0]} ${pc(best[1])} contre ${worst[0]} ${pc(worst[1])} (rapport ${res.valeur}, limite ${o.rapportMax})`, ampleur: Number.isFinite(rapport) ? rapport / o.rapportMax - 1 : 2, part: 1, type: 'metier', metier: worst[0], lieux: { villes: [], produits: [] } });
       } else {
         res.seuil = `aucun robot au-dessus de ${pc(o.alerteHaut, 0)} ni sous ${pc(o.alerteBas, 0)} par an`;
-        const metiers = new Set(o.metiers || ['producteur', 'transporteur', 'speculateur']);
-        const vises = robots.filter((x) => metiers.has(x.metier) || ['producteur', 'transporteur', 'speculateur'].includes(x.metier));
+        const metiers = new Set((o.metiers || ['producteur', 'transporteur', 'speculateur']).filter((x) => !horsJugement.includes(x)));
+        const vises = robots.filter((x) => metiers.has(x.metier));
         const hors = vises.filter((x) => x.rendementAnnuel > o.alerteHaut || x.rendementAnnuel < o.alerteBas);
         const grainesKO = new Set(hors.map((x) => x.graine));
         res.statut = hors.length ? 'non atteint' : 'atteint';
         res.valeur = `${hors.length} robot(s) hors norme sur ${vises.length}`;
         res.grainesEnEchec = echec(grainesKO.size);
         const spread = {};
-        for (const m of ['producteur', 'transporteur', 'speculateur']) { const d = distribution(vises.filter((x) => x.metier === m).map((x) => x.rendementAnnuel)); if (d.n) spread[m] = d; }
+        for (const m of [...metiers]) { const d = distribution(vises.filter((x) => x.metier === m).map((x) => x.rendementAnnuel)); if (d.n) spread[m] = d; }
         res.distribution = spread;
         res.detail = Object.entries(spread).map(([m, d]) => `${m} : écart p90 − p10 = ${pc(d.p90 - d.p10)}`).join(' ; ');
         // Un problème par robot (nom) hors norme, regroupé sur les graines.
@@ -137,6 +142,7 @@ function evaluer(o, scenario, runs, R) {
           });
         }
       }
+      if (mesures.length) res.detail = [res.detail, ...mesures].filter(Boolean).join(' ; ');
       return res;
     }
     case 'filieres.entreeDebutant': {
@@ -161,20 +167,38 @@ function evaluer(o, scenario, runs, R) {
       res.valeur = ko.length ? `${ko.length} filière(s) sans entrée : ${ko.join(', ')}` : `${ids.length} filières`;
       return res;
     }
-    case 'masse.stabilite': {
+    case 'masse.derive': {
       if (jours < (o.joursMin || 30)) { res.raison = `durée trop courte (moins de ${o.joursMin || 30} jours)`; return res; }
-      const ecarts = distribution(runs.map((r) => Math.abs(r.masse.ecartMax)));
-      const pentes = distribution(runs.map((r) => Math.abs(r.masse.pente90j)));
-      const e = decisive(ecarts, o.decision, 'haut'); const p = decisive(pentes, o.decision, 'haut');
-      res.seuil = `écart ≤ ±${pc0(o.ecartMax, 0)} et pente ≤ ${pc0(o.penteMax90j, 0)} par 90 jours`;
-      res.valeur = `écart ${pc0(e)}, pente ${pc0(p)} / 90 j`;
-      res.distribution = { ecart: ecarts, pente: pentes, saisonnalite: distribution(runs.map((r) => r.masse.saisonnalite)) };
-      res.grainesEnEchec = echec(runs.filter((r) => Math.abs(r.masse.ecartMax) > o.ecartMax || Math.abs(r.masse.pente90j) > o.penteMax90j).length);
-      res.statut = e <= o.ecartMax && p <= o.penteMax90j ? 'atteint' : 'non atteint';
-      res.detail = `écart max : médiane ${pc0(ecarts.mediane)}, pire ${pc0(ecarts.max)} ; pente : médiane ${pc0(pentes.mediane)}, pire ${pc0(pentes.max)} ; saisonnalité (amplitude des moyennes mensuelles) : médiane ${pc0(res.distribution.saisonnalite.mediane)}`;
+      const pentes = distribution(runs.map((r) => (r.masse.pente90j == null ? null : Math.abs(r.masse.pente90j))));
+      const p = decisive(pentes, o.decision, 'haut');
+      if (p === null) { res.raison = 'pente non mesurable (période trop courte après les jours ignorés)'; return res; }
+      res.seuil = `pente ≤ ${pc0(o.penteMax90j, 0)} par 90 jours (après J${o.joursIgnores || 0})`;
+      res.valeur = `pente ${pc0(p)} / 90 j`;
+      res.distribution = { pente: pentes };
+      const ko = runs.filter((r) => r.masse.pente90j != null && Math.abs(r.masse.pente90j) > o.penteMax90j);
+      res.grainesEnEchec = echec(ko.length);
+      res.statut = p <= o.penteMax90j ? 'atteint' : 'non atteint';
+      res.detail = `pente : médiane ${pc0(pentes.mediane)}, pire ${pc0(pentes.max)} ; par graine : ${runs.map((r) => `g${r.graine} ${pc(r.masse.pente90j)}`).join(', ')}`;
       if (res.statut === 'non atteint') {
-        const pire = runs.reduce((a, b) => (Math.abs(b.masse.ecartMax) > Math.abs(a.masse.ecartMax) ? b : a));
-        probleme({ titre: `Masse monétaire : écart ${pc(pire.masse.ecartMax)} de sa référence (J${pire.masse.ecartMaxJour}, graine ${pire.graine}), pente ${pc(pire.masse.pente90j)} par 90 jours`, ampleur: Math.max(e / o.ecartMax, p / o.penteMax90j) - 1, part: Number(res.grainesEnEchec.split('/')[0]) / n, type: 'masse', run: pire, lieux: { villes: [], produits: ['carburant'] } });
+        const pire = runs.reduce((u, v) => (Math.abs(v.masse.pente90j || 0) > Math.abs(u.masse.pente90j || 0) ? v : u));
+        probleme({ titre: `Masse monétaire : dérive de ${pc(pire.masse.pente90j)} par 90 jours (graine ${pire.graine}, limite ${pc0(o.penteMax90j, 0)})`, ampleur: p / o.penteMax90j - 1, part: ko.length / n, type: 'masse', run: pire, lieux: { villes: [], produits: [] } });
+      }
+      return res;
+    }
+    case 'masse.saisonnalite': {
+      const amps = distribution(runs.map((r) => r.masse.saisonnalite));
+      const a = decisive(amps, o.decision, 'haut');
+      if (a === null) { res.raison = `moins de ${o.moisMin || 3} mois mesurables`; return res; }
+      res.seuil = `amplitude des moyennes mensuelles ≤ ${pc0(o.amplitudeMax, 0)} de la moyenne`;
+      res.valeur = `amplitude ${pc0(a)}`;
+      res.distribution = { amplitude: amps };
+      const ko = runs.filter((r) => r.masse.saisonnalite != null && r.masse.saisonnalite > o.amplitudeMax);
+      res.grainesEnEchec = echec(ko.length);
+      res.statut = a <= o.amplitudeMax ? 'atteint' : 'non atteint';
+      res.detail = runs.map((r) => `g${r.graine} ${pc0(r.masse.saisonnalite)}${r.masse.moisHaut ? ` (haut ${r.masse.moisHaut}, bas ${r.masse.moisBas})` : ''}`).join(' ; ');
+      if (res.statut === 'non atteint') {
+        const pire = runs.reduce((u, v) => ((v.masse.saisonnalite || 0) > (u.masse.saisonnalite || 0) ? v : u));
+        probleme({ titre: `Masse monétaire : saisonnalité de ${pc0(pire.masse.saisonnalite)} (plus haut ${pire.masse.moisHaut}, plus bas ${pire.masse.moisBas}, graine ${pire.graine} ; limite ${pc0(o.amplitudeMax, 0)})`, ampleur: a / o.amplitudeMax - 1, part: ko.length / n, type: 'masse', run: pire, lieux: { villes: [], produits: [] } });
       }
       return res;
     }

@@ -40,6 +40,14 @@ Les résultats vont dans `equilibrage/rapports/<date>-<heure>-<nom>/` : `RAPPORT
 
 Les objectifs sont dans **`regles/objectifs-equilibrage.json`** (cibles, statistique qui décide — médiane, p90 ou pire graine —, poids, mécanismes nécessaires, règle de propagation des événements). Un objectif qui n'a pas de sens dans un scénario (rendement des métiers sans robots, masse sur moins de 30 jours, récupération sans événement…) est **non évalué**, et le rapport dit pourquoi.
 
+Deux règles d'évaluation décidées au tour d'équilibrage n° 1 :
+
+- **Spéculateur** : il n'est jugé (rendement, écart entre métiers, effet ville) que dans les scénarios **avec événements** (champ `metiersAvecEvenements`). Sans événement, son rendement est mesuré et affiché (« mesuré, non évalué sans événement »), mais il ne fait ni réussir ni échouer un objectif.
+- **Masse monétaire** : deux objectifs séparés.
+  - **Dérive** (`masse.derive`) : la pente sur toute la période ne dépasse pas `penteMax90j` par 90 jours.
+  - **Saisonnalité** (`masse.saisonnalite`) : l'écart entre le mois le plus haut et le mois le plus bas, rapporté à la moyenne de la période, ne dépasse pas `amplitudeMax`.
+  - L'écart à un mois de référence (janvier) n'est plus un critère.
+
 ## Lire le rapport
 
 1. **Bandeau rouge** en tête si l'argent ou la matière n'est pas exactement conservé : c'est un **bug**, à corriger avant toute conclusion.

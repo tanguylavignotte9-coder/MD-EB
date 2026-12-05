@@ -60,6 +60,11 @@ function comparer(nouveau, ancien) {
     else if (o.statut === 'non atteint' && a.statut === 'non atteint' && Math.abs((o.ecart || 0) - (a.ecart || 0)) > 0.05 * Math.max(0.1, a.ecart || 0)) sens = o.ecart < a.ecart ? 'amélioré' : 'dégradé';
     res.objectifs.push({ id: o.id, nom: o.nom, scenario: o.scenario, sens, avant: { statut: a.statut, valeur: a.valeur }, apres: { statut: o.statut, valeur: o.valeur } });
   }
+  // Objectifs présents d'un seul côté (objectif ajouté, scindé ou retiré entre les deux passages).
+  const ids = (l) => new Set(l.map((x) => x.id));
+  const iN = ids(nouveau.objectifs); const iA = ids(ancien.objectifs);
+  res.objectifsNouveaux = [...iN].filter((x) => !iA.has(x));
+  res.objectifsRetires = [...iA].filter((x) => !iN.has(x));
   // Problèmes.
   const kN = new Map(nouveau.problemes.map((p) => [cleProbleme(p), p]));
   const kA = new Map(ancien.problemes.map((p) => [cleProbleme(p), p]));
@@ -86,6 +91,7 @@ function comparaisonMarkdown(c) {
       for (const x of ch) md.push(`| ${x.nom} | ${x.scenario} | ${x.sens === 'amélioré' ? '🟢 amélioré' : '🔴 dégradé'} | ${x.avant.statut} : ${String(x.avant.valeur ?? '').replace(/\|/g, '/')} | ${x.apres.statut} : ${String(x.apres.valeur ?? '').replace(/\|/g, '/')} |`);
       md.push('');
     }
+    if (c.objectifsNouveaux && (c.objectifsNouveaux.length || c.objectifsRetires.length)) md.push(`**Objectifs sans équivalent** (définition changée entre les deux passages) : nouveaux ${c.objectifsNouveaux.join(', ') || 'aucun'} ; retirés ${c.objectifsRetires.join(', ') || 'aucun'}.`, '');
     md.push(`**Problèmes disparus** (${c.problemes.resolus.length}) : ${c.problemes.resolus.slice(0, 8).map((t) => `\n- ${t}`).join('') || 'aucun'}`, '');
     md.push(`**Problèmes apparus** (${c.problemes.nouveaux.length}) : ${c.problemes.nouveaux.slice(0, 8).map((t) => `\n- ${t}`).join('') || 'aucun'}`, '');
   }

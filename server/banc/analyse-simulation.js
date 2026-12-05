@@ -172,16 +172,14 @@ function analyserSimulation(brut, objectifs) {
   }
 
   // ------------------------------------------------------------ Masse monétaire
-  const oM = obj(objectifs, 'masse.stabilite');
+  // Deux objectifs (tour d'équilibrage n° 1) : la DÉRIVE (pente sur toute la période) et la SAISONNALITÉ
+  // (amplitude des moyennes mensuelles). L'écart à un mois de référence n'est plus un critère.
+  const oM = obj(objectifs, 'masse.derive');
+  const oS = obj(objectifs, 'masse.saisonnalite');
   const serie = releves.map((r) => r.masse);
-  const masse = { serie, evaluable: N >= (oM.joursMin || 30) };
-  const [ra, rb] = oM.referenceJours || [14, 21];
-  const refJours = serie.slice(Math.max(0, ra - 1), Math.min(N, rb));
-  masse.reference = refJours.length ? moyenne(refJours) : serie[0];
-  const apres = serie.slice(oM.joursIgnores || 0);
-  masse.ecartMax = 0; masse.ecartMaxJour = null;
-  apres.forEach((m, i) => { const e = m / masse.reference - 1; if (Math.abs(e) > Math.abs(masse.ecartMax)) { masse.ecartMax = e; masse.ecartMaxJour = i + 1 + (oM.joursIgnores || 0); } });
-  masse.ecartMax = r3(masse.ecartMax);
+  const ignores = oM.joursIgnores || 0;
+  const masse = { serie, evaluable: N >= (oM.joursMin || 30), joursIgnores: ignores };
+  const apres = serie.slice(ignores);
   const p90 = pente90(apres); const p90f = pente90(serie.slice(-Math.min(90, apres.length)));
   masse.pente90j = p90 == null ? null : r3(p90);
   masse.pente90jFin = p90f == null ? null : r3(p90f);
@@ -190,23 +188,33 @@ function analyserSimulation(brut, objectifs) {
   const parMois = new Map();
   for (let d = 1; d <= N; d++) {
     const m = dateDuJour(d).slice(0, 7);
-    if (!parMois.has(m)) parMois.set(m, { mois: m, jours: 0, masse: 0, flux: {} });
+    if (!parMois.has(m)) parMois.set(m, { mois: m, jours: 0, masse: 0, joursApres: 0, masseApres: 0, flux: {} });
     const x = parMois.get(m);
     x.jours += 1; x.masse += serie[d - 1];
+    if (d > ignores) { x.joursApres += 1; x.masseApres += serie[d - 1]; }
     for (const c of cats) x.flux[c] = (x.flux[c] || 0) + signe(c) * (releves[d - 1].flux[c] || 0);
   }
   const moisListe = [...parMois.values()].map((x) => ({ mois: x.mois, jours: x.jours, masse: Math.round(x.masse / x.jours), flux: Object.fromEntries(Object.entries(x.flux).filter(([, v]) => v).map(([c, v]) => [c, Math.round(v / x.jours)])) }));
-  const moyAnnuelle = moyenne(apres) || masse.reference;
+  const moyAnnuelle = moyenne(apres.length ? apres : serie);
+  masse.moyenne = Math.round(moyAnnuelle);
   masse.parMois = moisListe.map((x) => ({ ...x, ecartMoyenne: r3(x.masse / moyAnnuelle - 1) }));
-  masse.saisonnalite = moisListe.length >= 3 ? r3((Math.max(...moisListe.map((x) => x.masse)) - Math.min(...moisListe.map((x) => x.masse))) / moyAnnuelle) : null;
+  // Saisonnalité : seulement les mois (après la période ignorée) assez remplis pour avoir une moyenne.
+  const moisSaison = [...parMois.values()].filter((x) => x.joursApres >= (oS.joursMinParMois || 1)).map((x) => ({ mois: x.mois, masse: x.masseApres / x.joursApres }));
+  masse.moisSaison = moisSaison.length;
+  if (moisSaison.length >= (oS.moisMin || 3)) {
+    const haut = moisSaison.reduce((u, v) => (v.masse > u.masse ? v : u));
+    const bas = moisSaison.reduce((u, v) => (v.masse < u.masse ? v : u));
+    masse.saisonnalite = r3((haut.masse - bas.masse) / moyAnnuelle);
+    masse.moisHaut = haut.mois; masse.moisBas = bas.mois;
+  } else masse.saisonnalite = null;
   const fluxTotal = {};
   for (const c of cats) { let s = 0; for (let d = 1; d <= N; d++) s += releves[d - 1].flux[c] || 0; if (s) fluxTotal[c] = { total: s, parJour: Math.round(s / N), type: argent.CATEGORIES[c].type }; }
   masse.flux = fluxTotal;
-  // Décomposition : de la fin de la période de référence au jour le plus éloigné, qui a fait bouger la masse ?
-  if (masse.ecartMaxJour && masse.ecartMaxJour > rb) {
+  // Décomposition de la dérive : de la fin de la période ignorée au dernier jour, qui a fait bouger la masse ?
+  if (N > ignores + 1) {
     const dec = {};
-    for (let d = rb + 1; d <= masse.ecartMaxJour; d++) for (const c of cats) dec[c] = (dec[c] || 0) + signe(c) * (releves[d - 1].flux[c] || 0);
-    masse.decomposition = { de: rb, a: masse.ecartMaxJour, variation: serie[masse.ecartMaxJour - 1] - serie[rb - 1], parCategorie: Object.fromEntries(Object.entries(dec).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))) };
+    for (let d = ignores + 2; d <= N; d++) for (const c of cats) dec[c] = (dec[c] || 0) + signe(c) * (releves[d - 1].flux[c] || 0);
+    masse.decomposition = { de: ignores + 1, a: N, variation: serie[N - 1] - serie[ignores], parCategorie: Object.fromEntries(Object.entries(dec).filter(([, v]) => v).sort((u, v) => Math.abs(v[1]) - Math.abs(u[1]))) };
   }
   masse.serie = serie.map((x) => Math.round(x / 100)); // en euros, pour le fichier de données
 

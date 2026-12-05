@@ -207,7 +207,7 @@ function construireDonnees({ id, config, validation, objectifs, resultats, erreu
   const est = (coeurs) => { const n = Math.min(8, coeurs); return Math.round((Math.ceil(8 / n) * 365) / (v * (eff(n) / eff(enMeme)))); };
   const conservationKO = resultats.filter((r) => !r.conservation.ok);
   const oEss = objectifs.objectifs.find((o) => o.id === 'essentiels.horsEvenement') || {};
-  const oM = objectifs.objectifs.find((o) => o.id === 'masse.stabilite') || {};
+  const oM = objectifs.objectifs.find((o) => o.id === 'masse.derive') || {};
   const donnees = {
     version: 1,
     passage: {
@@ -217,7 +217,7 @@ function construireDonnees({ id, config, validation, objectifs, resultats, erreu
     },
     vitesse: { joursParSecondeParCoeur: v, standard8: est(7), standard16: est(15) },
     conservation: { ok: conservationKO.length === 0, detail: conservationKO.length ? conservationKO.slice(0, 3).map((r) => `${r.id} : ${[...r.conservation.argent.map((x) => `J${x.jour} masse ${x.masse} c ≠ sources − puits ${x.solde} c (comptes : ${x.somme} c)`), ...r.conservation.matiere.map((x) => `J${x.jour} matière (${x.produits.map((y) => y.produit).join(', ')})`), ...r.conservation.compta.map((x) => `J${x.jour} ${x.entreprise} : ${x.probleme}`)].slice(0, 2).join(' ; ')}`).join(' | ') : 'argent, matière et comptabilité exacts' },
-    reglagesObjectifs: { masseReference: oM.referenceJours || [14, 21], essentiels: { moyenneMin: oEss.moyenneMin, jourMin: oEss.jourMin } },
+    reglagesObjectifs: { masseJoursIgnores: oM.joursIgnores || 0, essentiels: { moyenneMin: oEss.moyenneMin, jourMin: oEss.jourMin } },
     valeursFichier,
     objectifs: agg.evaluations,
     problemes: agg.problemes.map(allegerProbleme),

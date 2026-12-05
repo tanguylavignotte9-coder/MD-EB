@@ -110,7 +110,8 @@ test('banc : passage en série — événements respectés, objectifs, rapport',
   assert.strictEqual(ob('conservation').statut, 'atteint');
   assert.strictEqual(ob('metiers.rendement').statut, 'non évalué');
   assert.match(ob('metiers.rendement').raison, /robots/);
-  assert.strictEqual(ob('masse.stabilite').statut, 'non évalué');
+  assert.strictEqual(ob('masse.derive').statut, 'non évalué');
+  assert.strictEqual(ob('masse.saisonnalite').statut, 'non évalué');
   assert.ok(['atteint', 'non atteint'].includes(ob('essentiels.horsEvenement').statut));
   // Rapport : empreinte, objectifs, taille raisonnable.
   const md = fs.readFileSync(path.join(serie.dossier, 'RAPPORT.md'), 'utf8');

@@ -23,10 +23,11 @@
     {
       "id": "metiers.rendement",
       "nom": "Rendement annuel médian d'un joueur compétent, par métier",
-      "explication": "Pour chaque métier (producteur, transporteur, spéculateur), la médiane des rendements annualisés de tous ses robots, toutes graines confondues, doit rester entre min et max. Trop bas : le métier ne vaut pas la peine ; trop haut : il écrase les autres et le monde.",
+      "explication": "Pour chaque métier (producteur, transporteur, spéculateur), la médiane des rendements annualisés de tous ses robots, toutes graines confondues, doit rester entre min et max. Trop bas : le métier ne vaut pas la peine ; trop haut : il écrase les autres et le monde. Les métiers de metiersAvecEvenements (le spéculateur) ne sont jugés que dans les scénarios avec événements : sans événement, leur rendement est mesuré et affiché, mais pas évalué (ici, ni dans l'écart entre métiers, ni dans l'effet ville).",
       "min": 0.20,
       "max": 0.80,
       "metiers": ["producteur", "transporteur", "speculateur"],
+      "metiersAvecEvenements": ["speculateur"],
       "decision": "mediane",
       "poids": 8,
       "exige": ["robots"]
@@ -36,6 +37,7 @@
       "nom": "Écart entre métiers",
       "explication": "La médiane du meilleur métier ne dépasse pas rapportMax fois celle du moins bon (si le moins bon est négatif ou nul, l'objectif échoue).",
       "rapportMax": 2,
+      "metiersAvecEvenements": ["speculateur"],
       "decision": "mediane",
       "poids": 6,
       "exige": ["robots"]
@@ -46,6 +48,7 @@
       "explication": "Pour un même métier, l'écart entre les 10 % meilleurs et les 10 % moins bons robots est mesuré (tableau métier × ville). Tout robot au-dessus de alerteHaut ou sous alerteBas (rendement annualisé) est signalé avec la décomposition de ses gains (produits, routes, lots, villes) et comparé au même métier ailleurs.",
       "alerteHaut": 1.5,
       "alerteBas": -0.3,
+      "metiersAvecEvenements": ["speculateur"],
       "decision": "pire",
       "poids": 5,
       "exige": ["robots"]
@@ -62,16 +65,25 @@
       "exige": []
     },
     {
-      "id": "masse.stabilite",
-      "nom": "Masse monétaire stable",
-      "explication": "Après joursIgnores jours, la masse monétaire reste dans ±ecartMax de sa référence (moyenne des jours referenceJours[0] à referenceJours[1]) et sa pente (régression linéaire sur toute la période après joursIgnores) reste sous penteMax90j par 90 jours. La saisonnalité (écart des moyennes mensuelles à la moyenne annuelle) est mesurée à part, sans seuil : voir la section « Masse monétaire ».",
+      "id": "masse.derive",
+      "nom": "Masse monétaire : pas de dérive",
+      "explication": "Après joursIgnores jours, la pente de la masse monétaire (régression linéaire sur toute la période) reste sous penteMax90j par 90 jours, en valeur absolue. Une saison régulière ne compte pas ici (voir masse.saisonnalite) ; l'écart à un mois de référence n'est plus un critère (décision du tour d'équilibrage n° 1).",
       "joursIgnores": 14,
-      "referenceJours": [14, 21],
-      "ecartMax": 0.10,
       "penteMax90j": 0.03,
       "joursMin": 30,
       "decision": "mediane",
       "poids": 7,
+      "exige": []
+    },
+    {
+      "id": "masse.saisonnalite",
+      "nom": "Masse monétaire : saisonnalité contenue",
+      "explication": "Amplitude des moyennes mensuelles de la masse (plus haut mois − plus bas mois, mois comptés après les joursIgnores premiers jours de masse.derive et d'au moins joursMinParMois jours) rapportée à la moyenne de toute la période : au plus amplitudeMax. Évaluée à partir de moisMin mois.",
+      "amplitudeMax": 0.12,
+      "moisMin": 3,
+      "joursMinParMois": 7,
+      "decision": "mediane",
+      "poids": 4,
       "exige": []
     },
     {

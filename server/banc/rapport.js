@@ -92,7 +92,7 @@ function decrireMasse(run, R) {
     L.push(`- **Ce qui a fait bouger la masse** entre J${dec.de} et J${dec.a} (graine ${run.graine}) : variation ${eurC(dec.variation)} = ${Object.entries(dec.parCategorie).slice(0, 7).map(([c, v]) => `${argent.CATEGORIES[c].nom.toLowerCase()} ${v >= 0 ? '+' : '−'}${eurC(Math.abs(v))}`).join(', ')}.`);
   }
   L.push(`- Sources et puits moyens par jour : ${Object.entries(m.flux).sort((a, b) => b[1].total - a[1].total).slice(0, 7).map(([c, f]) => `${argent.CATEGORIES[c].nom.toLowerCase()} ${f.type === 'source' ? '+' : '−'}${eurC(f.parJour)}`).join(', ')}.`);
-  L.push(`- Saisonnalité : amplitude des moyennes mensuelles ${pc0(m.saisonnalite)} de la moyenne ; pente ${pc(m.pente90j)} par 90 jours (derniers 90 jours : ${pc(m.pente90jFin)}). Voir la section « Masse monétaire ».`);
+  L.push(`- Dérive : pente ${pc(m.pente90j)} par 90 jours après J${m.joursIgnores} (derniers 90 jours : ${pc(m.pente90jFin)}) ; saisonnalité : amplitude des moyennes mensuelles ${pc0(m.saisonnalite)} de la moyenne${m.moisHaut ? ` (plus haut ${m.moisHaut}, plus bas ${m.moisBas})` : ''}. Voir la section « Masse monétaire ».`);
   return L;
 }
 
@@ -234,7 +234,7 @@ function sectionsDetaillees(donnees, R) {
   // Masse monétaire
   md.push('### Masse monétaire : sources, puits, saisonnalité', '');
   const m0 = runs[0].masse;
-  md.push(`Référence (moyenne J${donnees.reglagesObjectifs.masseReference.join('–J')}) ; écart maximal et pente par graine : ${runs.map((r) => `g${r.graine} ${r.masse.ecartMaxJour == null ? 'non évalué (période trop courte)' : `${pc(r.masse.ecartMax)} (J${r.masse.ecartMaxJour}) / ${pc(r.masse.pente90j)}`}`).join(' ; ')}.`, '');
+  md.push(`Deux objectifs : la dérive (pente après J${donnees.reglagesObjectifs.masseJoursIgnores}) et la saisonnalité (amplitude des moyennes mensuelles rapportée à la moyenne de la période). Par graine (pente / 90 j ; amplitude) : ${runs.map((r) => `g${r.graine} ${pc(r.masse.pente90j)} ; ${pc0(r.masse.saisonnalite)}`).join(' — ')}.`, '');
   const cats = Object.keys(m0.flux).sort((a, b) => m0.flux[b].total - m0.flux[a].total).slice(0, 6);
   md.push(`| Mois | Masse (écart à la moyenne, médiane des graines) | ${cats.map((x) => `${argent.CATEGORIES[x].nom} (€/j)`).join(' | ')} | Solde net (€/j) |`, `|---|---|${cats.map(() => '---').join('|')}|---|`);
   for (let i = 0; i < m0.parMois.length; i++) {
@@ -243,7 +243,7 @@ function sectionsDetaillees(donnees, R) {
     md.push(`| ${m0.parMois[i].mois} | ${pc(quantile(ms.map((x) => x.ecartMoyenne), 0.5))} | ${cats.map((k) => eurC(quantile(ms.map((x) => x.flux[k] || 0), 0.5))).join(' | ')} | ${eurC(solde)} |`);
   }
   md.push('', 'Les flux sont signés : + une source (argent qui entre), − un puits (argent qui sort). Solde net par jour = variation de la masse.', '');
-  md.push(...decrireMasse(runs.reduce((a, b) => (Math.abs(b.masse.ecartMax) > Math.abs(a.masse.ecartMax) ? b : a)), R), '');
+  md.push(...decrireMasse(runs.reduce((a, b) => (Math.abs(b.masse.pente90j || 0) > Math.abs(a.masse.pente90j || 0) ? b : a)), R), '');
 
   // Approvisionnement
   md.push('### Approvisionnement par ville (essentiels) : hors / pendant / récupération', '');
