@@ -77,6 +77,12 @@ Le moteur est **pur** : il ne lit ni l'heure, ni le disque, ni le réseau. Il re
 | `convois.js` | P4 : transporteurs PNJ (convois qui paient carburant, chauffeurs, location, durée réelle) |
 | `reseau.js` | P4 : réseau électrique (ordre d'appel des centrales, capacité par ville, pertes, prix horaire) |
 | `matiere.js` | P4 : bilan matière (stock initial + production + importations − consommation − exportations − pertes = stock final) |
+| `usure.js`, `entretien.js` | P5 : usure des sites (joueurs et PNJ), rendement, entretien par tranches (matériaux + main-d'œuvre), règles d'achat des matériaux |
+| `pnj-sites.js` | P5 : vie d'un établissement PNJ (usure, entretien, chantiers, liquidation, frais fixes) |
+| `societes.js` | P5 : sociétés PNJ (identité, tempérament, journal), zones industrielles et emplacements réservés, revue quotidienne (tension, fermetures, reprises, réactions aux voisins, investissements), fournisseurs de secours |
+| `convois.js`, `reseau.js` | P5 (réécrits) : flottes par groupes de véhicules identiques, occasion PNJ ; lignes à haute tension (Dijkstra par paire de villes, capacité par ligne et par pas, pertes, péage, prix de gros par ville, gestionnaire qui entretient et renforce) |
+
+**P5 — pas de nouvelle dépendance.** Tout reste en Node portable, `node:sqlite` et `ws`. Les sociétés PNJ, les lignes et les flottes sont des structures JSON dans l'état (version 5, migration `migrerV4`) ; les contenus (tempéraments, identités, lignes) sont dans `regles/`. Coût proportionnel à l'activité : les flottes sont **groupées** (un groupe de n véhicules identiques coûte n fois un véhicule mais se calcule une fois), les revues PNJ sont **quotidiennes** (10 h), les lignes ne sont recalculées que quand une ville tire du courant. Les vues publiques sont dans `server/vues-pnj.js`.
 
 **P4 — le monde dérivé des règles.** `server/derivation.js` calcule une fois, au chargement de `regles/`, tout le monde PNJ : établissements de chaque ville (socle), leur production (demande nationale répartie, des produits finis vers l'amont), négociants des villes déficitaires et leurs sources, douanes, transporteurs, prix de départ. Ajouter une ville ou un produit = modifier les JSON. Les agents « horaires » (négociants, douanes, transporteurs) n'agissent qu'à l'heure pile : c'est ce qui garde un pas sous 5 ms malgré ~600 agents.
 

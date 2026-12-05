@@ -68,6 +68,13 @@ La restauration depuis `restore.bat` (serveur arrêté) marche toujours, comme a
 - Un joueur se plaint de messages désagréables : suspendez le compte, puis discutez-en.
 - **Une ville manque d'un produit essentiel** (prix très haut, plaintes) : regardez le marché dans *Marchés* (qui le vend : producteur, négociant, port ?) et les événements en cours (grève des dockers, arrêt de centrale...). Le réglage `fret` et les marges des négociants se règlent en direct.
 
+### Depuis la version 0.5 (P5)
+
+- **Entreprises PNJ** : menu *PNJ* (liste, profils, décisions). Un PNJ qui ferme, investit ou fait faillite l'écrit dans le *Journal*. Les sociétés PNJ en faillite sont normales (quelques-unes par an) ; ce qui ne l'est pas : un produit essentiel absent de toute une région pendant plusieurs jours (regardez *Marchés*, puis *Réseau* pour l'électricité).
+- **Réseau électrique** : menu *Réseau*. Une ligne orange est saturée (les prix divergent de part et d'autre), une ligne rouge pointillée est en panne. Le gestionnaire (Haute Tension de France) renforce tout seul les lignes saturées. Vous pouvez déclencher une `panne-ligne` ou des `travaux-ligne` depuis *Événements* en choisissant une ville desservie.
+- **Réglages ajoutés** : accise reversée aux habitants (équilibre de la masse monétaire), marge maximale des PNJ sur les produits essentiels, emplacements réservés aux joueurs.
+- **Taille** : l'état reste sous 3 Mo ; la base ne grossit plus de façon illimitée (les bougies de plus d'un an sont regroupées par semaine, celles de plus de trois ans par mois).
+
 ## 5. Avant d'ouvrir le jeu aux joueurs
 
 - [ ] `start.bat` démarre, le navigateur s'ouvre, le premier compte (le vôtre) est administrateur.
@@ -77,3 +84,4 @@ La restauration depuis `restore.bat` (serveur arrêté) marche toujours, comme a
 - [ ] Un raccourci vers `start.bat` est dans le dossier *Démarrage* de Windows (facultatif).
 - [ ] Le PC ne se met pas en veille (Paramètres → Système → Alimentation : « Jamais » sur secteur).
 - [ ] Vous avez lu la page *Nouveautés* du wiki pour savoir quoi annoncer.
+- [ ] **Passage à la version 0.5** : une partie 0.4 est migrée automatiquement au premier démarrage (comptes, entreprises, argent et stocks gardés ; les entreprises PNJ reçoivent identité et tempérament). Pour un monde **parfaitement sain dès le premier jour** (sociétés PNJ d'origine, zones industrielles, flottes neuves), faites : *Admin → Sauvegardes → Sauvegarder maintenant*, téléchargez le fichier, puis *Admin → Remise à zéro*. Ne le faites qu'une fois, juste avant d'ouvrir.

@@ -34,6 +34,9 @@
     { "chemin": "revente.decoteVehiculePnj", "nom": "Décote des véhicules d'occasion", "unite": "%", "echelle": 100, "min": 0, "max": 90, "pas": 1,
       "explication": "Un véhicule revendu à un garage (acheteur PNJ) l'est à sa valeur nette comptable moins cette décote." },
     { "chemin": "revente.decoteTerrainPnj", "nom": "Décote des terrains revendus", "unite": "%", "echelle": 100, "min": 0, "max": 90, "pas": 1,
-      "explication": "Un terrain ou local revendu à un acheteur PNJ l'est au prix du marché moins cette décote." }
+      "explication": "Un terrain ou local revendu à un acheteur PNJ l'est au prix du marché moins cette décote." },
+    {"chemin": "argent.partAcciseReversee", "nom": "Accise reversée aux habitants", "unite": "%", "echelle": 100, "min": 0, "max": 100, "pas": 5, "explication": "Part de l'accise sur les carburants (plus gros puits d'argent) que l'État reverse chaque jour aux habitants (salaires publics, services). 0 % : la masse monétaire fond ; 100 % : elle ne perd plus rien par l'accise. Réglé pour garder la masse stable (±10 %)."},
+    {"chemin": "producteurs.margeMaxEssentiels", "nom": "Marge maximale sur les produits essentiels", "unite": "%", "echelle": 100, "min": 2, "max": 40, "pas": 1, "explication": "Au-delà de cette marge sur le coût de revient, un producteur PNJ de pain, de carburant ou d'électricité ne monte plus son prix : les habitants se rationnent plus vite qu'ils ne paient. Plus haut : plus de profit pour les PNJ, plus de pénuries locales."},
+    {"chemin": "pnj.reserveJoueursParTaille", "nom": "Emplacements réservés aux joueurs (par ville et par taille)", "unite": "emplacements", "echelle": 1, "min": 0, "max": 10, "pas": 1, "explication": "Nombre d'emplacements libres que chaque ville garde toujours pour les joueurs : un PNJ ne peut pas les convertir en site. Plus haut : plus de place pour les joueurs, moins d'expansion des PNJ."}
   ]
 }
