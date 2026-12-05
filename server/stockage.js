@@ -398,6 +398,14 @@ class Stockage {
         volume = volume + excluded.volume, valeur = valeur + excluded.valeur, pas = 86400000`);
       for (const x of parJour.values()) ins.run(x.ville, x.produit, x.debut, x.o, x.h, x.b, x.c, x.volume, x.valeur);
       res.bougies = anciennes.length;
+      // 1 bis (P5). Bougies journalières de plus d'un an → une bougie par semaine ; de plus de trois ans → une par mois
+      // (le monde tourne des années : la base reste bornée, seul le détail ancien s'efface).
+      res.bougiesHebdo = this.regrouperBougies(86400000, 7 * 86400000, debutJour(t - (H.bougiesJournalieresJours || 365) * J), (d) => {
+        // semaine commençant le lundi (le 5 janvier 1970 est un lundi)
+        return Math.floor((d + 4 * J + 12 * 3600000) / (7 * J));
+      });
+      res.bougiesMois = this.regrouperBougies(7 * 86400000, 30 * 86400000, debutJour(t - (H.bougiesHebdoJours || 1095) * J), (d) => jourDe(d).slice(0, 7));
+      res.bougiesMois += this.regrouperBougies(86400000, 30 * 86400000, debutJour(t - (H.bougiesHebdoJours || 1095) * J), (d) => jourDe(d).slice(0, 7));
       // 2. Comptabilité : détail analytique effacé, totaux quotidiens regroupés par mois au-delà de comptaJournaliereJours.
       res.comptaDetail = Number(this.r("DELETE FROM compta_jours WHERE objet <> '' AND length(jour) = 10 AND jour < ?").run(jourDe(t - H.comptaDetailJours * J)).changes);
       const jourMois = jourDe(t - H.comptaJournaliereJours * J);
@@ -413,6 +421,28 @@ class Stockage {
       res.actus = Number(this.r('DELETE FROM actus WHERE id NOT IN (SELECT id FROM actus ORDER BY id DESC LIMIT ?)').run(H.actusGardees).changes);
     });
     return res;
+  }
+
+  /*
+   * Regroupe les bougies de pas `de` plus anciennes que `limite` en bougies de pas `vers` : une par
+   * (ville, produit, groupe), où cleGroupe(debut) donne le groupe (semaine, mois). Retourne le nombre de lignes retirées.
+   */
+  regrouperBougies(de, vers, limite, cleGroupe) {
+    const anciennes = this.r('SELECT ville, produit, debut, o, h, b, c, volume, valeur FROM bougies WHERE pas = ? AND debut < ? ORDER BY ville, produit, debut').all(de, limite);
+    if (!anciennes.length) return 0;
+    const groupes = new Map();
+    for (const b of anciennes) {
+      const cle = `${b.ville}|${b.produit}|${cleGroupe(b.debut)}`;
+      const x = groupes.get(cle);
+      if (!x) groupes.set(cle, { ville: b.ville, produit: b.produit, debut: b.debut, o: b.o, h: b.h, b: b.b, c: b.c, volume: b.volume, valeur: b.valeur });
+      else Object.assign(x, { h: Math.max(x.h, b.h), b: Math.min(x.b, b.b), c: b.c, volume: x.volume + b.volume, valeur: x.valeur + b.valeur });
+    }
+    this.r('DELETE FROM bougies WHERE pas = ? AND debut < ?').run(de, limite);
+    const ins = this.r(`INSERT INTO bougies (ville, produit, debut, o, h, b, c, volume, valeur, pas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(ville, produit, debut) DO UPDATE SET h = max(h, excluded.h), b = min(b, excluded.b), c = excluded.c,
+      volume = volume + excluded.volume, valeur = valeur + excluded.valeur, pas = excluded.pas`);
+    for (const x of groupes.values()) ins.run(x.ville, x.produit, x.debut, x.o, x.h, x.b, x.c, x.volume, x.valeur, vers);
+    return anciennes.length - groupes.size;
   }
 
   /** Récupère la place libérée par le compactage (hebdomadaire ; quelques secondes au plus). */
