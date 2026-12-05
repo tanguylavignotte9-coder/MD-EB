@@ -161,13 +161,18 @@ function analyserSimulation(brut, objectifs) {
       for (let d = d2 + 1; d <= N; d++) { const x = prixDe(i, d); if (!Number.isNaN(x) && Math.abs(x / pre - 1) <= oPR.tolerance) { retour = d - d2; break; } }
       const observable = retour !== null || N - d2 >= oPR.joursMax;
       recPrix.push({ evenement: ev.id, type: ev.type, marche: cle, etiquette: direct ? 'direct' : 'indirect', ecartMax: r3(ecart), joursRetour: retour, observable });
-      if (observable) amp.retoursPrix.push(retour === null ? Infinity : retour);
+      if (observable) amp.retoursPrix.push(retour); // null = jamais revenu dans la période
     }
     for (const x of recEss.filter((y) => y.evenement === ev.id)) {
       if (amp.essentielMin === null || x.minPendant < amp.essentielMin) { amp.essentielMin = x.minPendant; amp.essentielOu = `${x.ville}|${x.produit}`; }
-      if (x.observable) amp.retoursEssentiels.push(x.joursRetour === null ? Infinity : x.joursRetour);
+      if (x.observable) amp.retoursEssentiels.push(x.joursRetour);
     }
-    const resume = (xs) => (xs.length ? { n: xs.length, max: Math.max(...xs), mediane: xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)] } : null);
+    // Durées de retour : « jamais » (null) compte comme la plus longue ; max et médiane valent null quand c'est « jamais revenu ».
+    const resume = (xs) => {
+      if (!xs.length) return null;
+      const tri = [...xs].sort((a, b) => (a === null ? 1 : b === null ? -1 : a - b));
+      return { n: xs.length, jamais: xs.filter((x) => x === null).length, max: tri[tri.length - 1], mediane: tri[Math.floor(tri.length / 2)] };
+    };
     amplitudes[ev.id] = { ...amp, directMax: r3(amp.directMax), indirectMax: r3(amp.indirectMax), retoursPrix: resume(amp.retoursPrix), retoursEssentiels: resume(amp.retoursEssentiels) };
   }
 
@@ -264,9 +269,12 @@ function analyserSimulation(brut, objectifs) {
       if (!o.startsWith('v')) continue;
       vehicules[o] = Object.fromEntries(Object.entries(lignesA).map(([p, v]) => [p, euros(v)]));
     }
-    const installe = rb2.metier === 'producteur' ? Boolean(rb2.site) : rb2.metier === 'transporteur' ? Boolean(rb2.ent && rb2.ent.vehicules && rb2.ent.vehicules.length) : Boolean(rb2.ent);
+    // Installation jugée à la création du monde, pour cette graine (voir banc/monde.js) ; une faillite ensuite ne l'exclut pas.
+    const inst = rb2.installation || { installe: true, raison: null };
+    const installe = inst.installe;
+    const finEntreprise = rb2.ent && rb2.ent.statut !== 'active' ? rb2.ent.statut : null;
     resRobots.push({
-      nom, metier: rb2.metier, filiere: rb2.filiere || null, ville: rb2.villeBanc, type: rb2.type || null, installe,
+      nom, metier: rb2.metier, filiere: rb2.filiere || null, ville: rb2.villeBanc, type: rb2.type || null, installe, raisonNonInstalle: inst.raison, finEntreprise,
       capital: euros(capital), final: euros(final), rendement: r3(rendement), rendementAnnuel: r3(rendement * 365 / N), volatilite: r3(ecartType(variations)),
       decomposition: {
         postes: Object.fromEntries(Object.entries(s.postes).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([p, v]) => [p, euros(v)])),

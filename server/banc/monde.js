@@ -99,6 +99,23 @@ function villeRobot(rb) {
 }
 
 /*
+ * Le robot s'est-il installé ? Jugé À LA CRÉATION (pas à la fin : un robot qui fait faillite en cours
+ * d'année reste compté, sinon les seuls survivants feraient la moyenne), pour CETTE graine.
+ * Producteur : un site en chantier ou en service ; transporteur : au moins un véhicule ; autres : une
+ * entreprise. Sinon, la raison : l'action refusée par le jeu, ou l'absence d'emplacement.
+ */
+function installation(rb, nonInstalles) {
+  const installe = rb.metier === 'producteur' ? Boolean(rb.site) : rb.metier === 'transporteur' ? Boolean(rb.ent && rb.ent.vehicules && rb.ent.vehicules.length) : Boolean(rb.ent);
+  if (installe) return { installe: true, raison: null };
+  const refus = Object.keys(rb.erreurs || {});
+  const place = nonInstalles.find((x) => x.startsWith(`${rb.pseudo} `));
+  const raison = refus.length ? `refusé par le jeu : ${refus.slice(0, 2).join(' ; ')}`
+    : place ? place.slice(rb.pseudo.length + 1).replace(/^\(|\)$/g, '')
+      : !rb.ent ? 'entreprise non fondée' : rb.metier === 'transporteur' ? 'aucun véhicule obtenu' : 'aucun site obtenu';
+  return { installe: false, raison };
+}
+
+/*
  * Crée le monde d'une simulation. Retourne { sim, robots, t0, regles, reglagesAppliques, nonInstalles }.
  */
 function creerMonde(scenario, graine, dateDepart, dossier = DOSSIER_REGLES) {
@@ -109,7 +126,7 @@ function creerMonde(scenario, graine, dateDepart, dossier = DOSSIER_REGLES) {
   let nonInstalles = [];
   if (scenario.robots.mode === 'standard') robots = creerRobotsStandard(sim);
   else if (scenario.robots.mode === 'grille') ({ robots, nonInstalles } = creerRobotsGrille(sim, scenario.robots));
-  for (const rb of Object.values(robots)) rb.villeBanc = villeRobot(rb);
+  for (const rb of Object.values(robots)) { rb.villeBanc = villeRobot(rb); rb.installation = installation(rb, nonInstalles); }
   return { sim, robots, t0, regles, reglagesAppliques, nonInstalles };
 }
 

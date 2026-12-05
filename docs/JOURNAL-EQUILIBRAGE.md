@@ -17,6 +17,20 @@ Registre de **chaque** changement d'équilibrage, dans l'ordre. Règle : une hyp
 
 ## Registre
 
+### 2026-12-05 — Robot transporteur : il jouait mal (correction du robot, pas une règle du jeu)
+
+- **Constat** (« complet test 1 ») : un fourgon du robot de Paris a rapporté 26 k€ pour 142 k€ de coûts, dont 51 k€ de carburant pour 25,7 k€ de fret.
+- **Cause** : après 6 h sans mission, le robot partait à vide vers la ville où le **total** des offres était le plus fort. Il ne vérifiait pas que ces offres tenaient dans le véhicule, qu'elles seraient encore ouvertes à son arrivée (les lots de négociant partent en convoi PNJ au bout de 4 h), qu'il pourrait les livrer à l'heure, ni que le trajet à vide était payé. Il gardait aussi des véhicules loués qui ne couvraient jamais leur location et leur chauffeur.
+- **Correction** (`server/robots/metiers.js`) :
+  - il ne part à vide que vers une offre qu'il peut prendre et livrer à l'heure, et qui paie le trajet à vide plus la mission (même couverture de coût de 1,5) ;
+  - tous les 14 jours, un véhicule loué qui n'a pas couvert sa location et son chauffeur est rendu, s'il en reste un autre.
+- **Mesure** (8 jours, graines 1 et 2, robots transporteurs à Paris, Rennes et Lyon, fourgon et semi-remorque, sans événement) :
+  - carburant du fourgon : 1 000 à 1 130 € avant, pour 230 à 940 € de fret (perte sur le seul carburant) ; 50 à 420 € après, pour 180 à 1 270 € de fret ;
+  - rendement des robots sur 8 jours : 0 à 3 % avant, 1,5 à 5,4 % après ;
+  - sur 20 jours (graine 1), les fourgons sont rendus au premier bilan (J14) et les robots finissent à +5,6 % à +8,4 %.
+- **Conséquence pour le banc** : le rendement des transporteurs du prochain passage n'est pas comparable à « complet test 1 ». Le robot jouait mal ; ce n'était pas le métier qui était peu rentable.
+- **Robots exclus** : transport-paris et transport-rennes ne manquaient pas leur installation. Ils étaient ruinés en fin de passage, n'avaient plus de véhicule, et l'ancien jugement « à la fin » les excluait (biais du survivant). L'installation est maintenant jugée à la création du monde, pour chaque graine, avec la raison d'un échec. Un robot ruiné reste compté, avec sa perte.
+
 ### 2026-12-05 — Objectifs du banc : spéculateur et masse monétaire (décisions, pas de réglage du jeu)
 
 - **Spéculateur** : il est jugé seulement dans les scénarios **avec événements** (`metiersAvecEvenements`). Sans événement, son rendement est mesuré et affiché, mais il n'est pas évalué. Raison : sans événement, la spéculation n'a pas d'objet. Dans « complet test 1 », il faisait échouer les objectifs « métiers » de la référence sans événement.

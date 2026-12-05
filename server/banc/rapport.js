@@ -109,7 +109,7 @@ function decrireProbleme(p, R) {
     L.push(`- Par graine : ${f.map((x, i) => `g${i + 1} meilleure ${x.meilleure ? `${x.meilleure.type} à ${nomVille(R, x.meilleure.ville)} ${pc0(x.meilleure.marge)} pour ${eur(x.meilleure.besoinCapital)}` : '—'}, la moins bonne ${x.pire ? `${pc0(x.pire.marge)}` : '—'}`).slice(0, 4).join(' ; ')}.`);
     if (f.some((x) => x.tropRentables.length)) L.push(`- Trop rentables (au-delà de la fourchette) : ${f.flatMap((x) => x.tropRentables).slice(0, 4).map((e) => `${e.type} à ${nomVille(R, e.ville)} ${pc0(e.marge)}`).join(', ')}.`);
   } else if (p.type === 'recuperation' || p.type === 'prix' || p.type === 'approvisionnement') {
-    if (p.cas) L.push(`- Cas : ${p.cas.map((c) => `graine ${c.graine}, ${c.evenement}${c.ecartMax != null ? `, écart max ${pc0(c.ecartMax)}` : ''}${c.minPendant != null ? `, au plus bas ${pc0(c.minPendant)}` : ''}, retour ${c.joursRetour == null ? 'jamais' : `${c.joursRetour} j`}`).join(' ; ')}.`);
+    if (p.cas) L.push(`- Cas : ${p.cas.map((c) => `graine ${c.graine}, ${c.evenement}${c.ecartMax != null ? `, écart max ${pc0(c.ecartMax)}` : ''}${c.minPendant != null ? `, au plus bas ${pc0(c.minPendant)}` : ''}, retour ${c.joursRetour == null ? 'jamais revenu' : `${c.joursRetour} j`}`).join(' ; ')}.`);
     L.push(...decrireDiagnostic(p.diagnostic, R));
   }
   if (p.lies && p.lies.length) L.push(`- **Problèmes liés** : ${p.lies.slice(0, 4).map((x) => `n° ${x.id} (${x.raisons.join(', ')})`).join(' ; ')}.`);
@@ -216,7 +216,9 @@ function sectionsDetaillees(donnees, R) {
     md.push('| Métier | Robots | Médiane | 10e centile | 90e centile | Pire | Meilleur |', '|---|---|---|---|---|---|---|');
     for (const [m, xs] of Object.entries(metiers)) { const d = distribution(xs); md.push(`| ${m} | ${d.n} | **${pc(d.mediane)}** | ${pc(d.p10)} | ${pc(d.p90)} | ${pc(d.min)} | ${pc(d.max)} |`); }
     const non = robots.filter((x) => !x.installe);
-    if (non.length) md.push('', `Robots non installés (exclus) : ${[...new Set(non.map((x) => x.nom))].slice(0, 10).join(', ')}.`);
+    if (non.length) md.push('', `Robots non installés (exclus de la graine où ils ont échoué seulement ; jugé à la création du monde) : ${non.slice(0, 12).map((x) => `${x.nom} (graine ${x.graine} : ${x.raisonNonInstalle || 'raison inconnue'})`).join(' ; ')}${non.length > 12 ? ` ; et ${non.length - 12} autre(s)` : ''}.`);
+    const tombes = robots.filter((x) => x.installe && x.finEntreprise);
+    if (tombes.length) md.push('', `Robots installés dont l'entreprise n'est plus active à la fin (comptés, avec leur perte) : ${tombes.slice(0, 12).map((x) => `${x.nom} (graine ${x.graine} : ${x.finEntreprise})`).join(' ; ')}.`);
     md.push('');
   }
 
@@ -298,6 +300,16 @@ function sectionsDetaillees(donnees, R) {
   }
   md.push('', `Quelques décisions (graine ${runs[0].graine}) : ${runs[0].pnj.journal.slice(-6).map((x) => `J${x.jour} ${x.texte}`).join(' ; ') || 'aucune'}.`, '');
 
+  // Retour des prix : médiane / max ; « jamais revenu » quand un marché n'est pas revenu avant la fin de la période.
+  const retourLisible = (retours) => {
+    const jamais = retours.some((x) => x.max === null || x.max === undefined);
+    const medianes = retours.map((x) => x.mediane);
+    const med = medianes.filter((x) => x == null).length > medianes.length / 2 ? null : quantile(medianes.filter((x) => x != null), 0.5);
+    const max = jamais ? null : Math.max(...retours.map((x) => x.max));
+    const j = (x) => (x == null ? 'jamais revenu' : `${x} j`);
+    const n = retours.reduce((a, x) => a + (x.jamais || 0), 0);
+    return `${j(med)} / ${j(max)}${n ? ` (${n} marché(s) jamais revenu(s))` : ''}`;
+  };
   // Événements (tous les scénarios : les isolés sont faits pour ça)
   md.push('### Événements : amplitude, propagation, récupération', '');
   const tousEv = donnees.simulationsDetail.flatMap((r) => r.evenements.filter((x) => x.amplitude).map((x) => ({ ...x, scenario: r.scenario, graine: r.graine })));
@@ -310,7 +322,7 @@ function sectionsDetaillees(donnees, R) {
     for (const [t, xs] of Object.entries(parType).sort((a, b) => b[1].length - a[1].length)) {
       const retours = xs.filter((x) => x.amplitude.retoursPrix).map((x) => x.amplitude.retoursPrix);
       const ess2 = xs.map((x) => x.amplitude.essentielMin).filter((x) => x != null);
-      md.push(`| ${xs[0].nom} (\`${t}\`) | ${xs.length} | ${pc0(quantile(xs.map((x) => x.amplitude.directMax), 0.5), 0)} | ${quantile(xs.map((x) => x.amplitude.indirectBouges), 0.5)} | ${ess2.length ? pc0(Math.min(...ess2), 0) : '—'} | ${retours.length ? `${quantile(retours.map((x) => x.mediane), 0.5)} / ${Math.max(...retours.map((x) => x.max))}` : '—'} |`);
+      md.push(`| ${xs[0].nom} (\`${t}\`) | ${xs.length} | ${pc0(quantile(xs.map((x) => x.amplitude.directMax), 0.5), 0)} | ${quantile(xs.map((x) => x.amplitude.indirectBouges), 0.5)} | ${ess2.length ? pc0(Math.min(...ess2), 0) : '—'} | ${retours.length ? retourLisible(retours) : '—'} |`);
     }
     md.push('');
   }

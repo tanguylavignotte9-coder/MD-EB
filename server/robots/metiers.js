@@ -46,6 +46,8 @@ const TRANSPORTEUR = {
   couvertureCout: 1.5, // une mission vaut la peine si sa rémunération dépasse 1,5 × son coût
   attenteMaxH: 6, // après 6 h sans mission, le véhicule va là où il y a des offres
   rayonRechercheKm: 500, // ... à moins de 500 km
+  bilanJours: 14, // tous les 14 jours, chaque véhicule loué fait son bilan : ce qu'il a rapporté (missions − coût
+  //                 des trajets, à vide compris) couvre-t-il sa location et son chauffeur ? Sinon il est rendu (s'il en reste un autre).
 };
 const SPECULATEUR_MOYENNE = {
   historiqueH: 72, // moyenne des cours sur les 72 dernières heures
@@ -159,7 +161,9 @@ class Transporteur extends Robot {
     this.metier = 'transporteur';
     this.ent = this.fonder(`${pseudo} Transports`, ville, CAPITAL_METIER);
     this.attente = {};
+    this.bilan = {}; // par véhicule : { depuis, marge } (marge des missions sur la période du bilan)
     this.missions = 0;
+    this.rendus = 0;
     for (const type of types) this.agir('acquerirVehicule', { entreprise: this.ent.id, type, mode: 'location', ville });
   }
 
@@ -180,18 +184,23 @@ class Transporteur extends Robot {
         if (this.t + e.duree.heures * H > o.echeanceT) continue;
         const marge = o.remuneration - e.total * TRANSPORTEUR.couvertureCout;
         const parHeure = marge / e.duree.heures;
-        if (marge > 0 && (!meilleure || parHeure > meilleure.parHeure)) meilleure = { o, parHeure };
+        if (marge > 0 && (!meilleure || parHeure > meilleure.parHeure)) meilleure = { o, parHeure, cout: e.total };
       }
       if (meilleure) {
-        if (this.agir('accepterFret', { offre: meilleure.o.id, vehicule: v.id, partir: true })) { this.missions += 1; this.attente[v.id] = 0; }
+        if (this.agir('accepterFret', { offre: meilleure.o.id, vehicule: v.id, partir: true })) { this.missions += 1; this.attente[v.id] = 0; this.compterMarge(v, meilleure.o.remuneration - meilleure.cout); }
         continue;
       }
       this.attente[v.id] = (this.attente[v.id] || 0) + 1;
+      // Bilan du véhicule : un véhicule loué qui ne paie pas sa location et son chauffeur est rendu.
+      const b = this.bilan[v.id] || (this.bilan[v.id] = { depuis: this.t, marge: 0 });
+      if (this.t - b.depuis >= TRANSPORTEUR.bilanJours * 24 * H) {
+        const fixes = (type.locationJour + type.chauffeurJour) * TRANSPORTEUR.bilanJours;
+        if (v.mode === 'location' && b.marge < fixes && this.ent.vehicules.length > 1 && lieux.estVide(v) && this.agir('rendreVehicule', { vehicule: v.id })) { this.rendus += 1; continue; }
+        this.bilan[v.id] = { depuis: this.t, marge: 0 };
+      }
       if (this.attente[v.id] >= TRANSPORTEUR.attenteMaxH) {
-        const parVille = {};
-        for (const o of offres) if (convient(o) && this.R.distances[v.ville][o.origine] <= TRANSPORTEUR.rayonRechercheKm && o.origine !== v.ville) parVille[o.origine] = (parVille[o.origine] || 0) + o.remuneration;
-        const cible = Object.entries(parVille).sort((a, b) => b[1] - a[1])[0];
-        if (cible && this.agir('partir', { vehicule: v.id, vers: cible[0] })) this.attente[v.id] = 0;
+        const cible = this.villeAvecTravail(v, type, libre, offres, convient);
+        if (cible && this.agir('partir', { vehicule: v.id, vers: cible.ville })) { this.attente[v.id] = 0; this.compterMarge(v, -cible.coutVide); }
       }
     }
     if (heure % (24 * 7) === HEURE_DIVIDENDE && this.ent.argent > this.ent.compta.capital * DIVIDENDE_SEUIL) {
@@ -199,6 +208,39 @@ class Transporteur extends Robot {
     }
   }
 }
+
+/*
+ * Où aller à vide ? Comme un transporteur prévoyant : seulement vers une ville où une offre
+ *  - convient au véhicule (conditionnement, tonnes et m³ libres),
+ *  - sera encore ouverte à l'arrivée (un lot de négociant part en convoi PNJ à limitePnjT),
+ *  - peut être livrée à l'heure en partant de là,
+ *  - et paie le trajet à vide PLUS la mission avec la même couverture de coût qu'une mission sur place.
+ * On choisit la meilleure marge par heure (trajet à vide compris). Rien de tel : on attend sur place.
+ * (Avant le tour d'équilibrage n° 1, le robot allait vers la ville au plus gros total d'offres, même
+ * inaccessibles ou trop petites : un fourgon roulait à vide et dépensait plus en carburant qu'il ne gagnait.)
+ */
+Transporteur.prototype.villeAvecTravail = function villeAvecTravail(v, type, libre, offres, convient) {
+  let meilleure = null;
+  const vides = {};
+  for (const o of offres) {
+    if (o.origine === v.ville || !convient(o) || o.t > libre.t || o.m3 > libre.m3) continue;
+    if (this.R.distances[v.ville][o.origine] > TRANSPORTEUR.rayonRechercheKm) continue;
+    const vide = vides[o.origine] || (vides[o.origine] = transport.estimerTrajet(this.etat, this.R, this.ent, v, o.origine));
+    const arrivee = this.t + vide.duree.heures * H;
+    const fermeture = o.limitePnjT ? Math.min(o.limitePnjT, o.limitePriseT) : o.limitePriseT;
+    if (arrivee > fermeture) continue;
+    const plein = transport.estimerTrajet(this.etat, this.R, this.ent, { ...v, ville: o.origine }, o.destination);
+    if (arrivee + plein.duree.heures * H > o.echeanceT) continue;
+    const marge = o.remuneration - (vide.total + plein.total) * TRANSPORTEUR.couvertureCout;
+    const parHeure = marge / (vide.duree.heures + plein.duree.heures);
+    if (marge > 0 && (!meilleure || parHeure > meilleure.parHeure)) meilleure = { ville: o.origine, parHeure, coutVide: vide.total };
+  }
+  return meilleure;
+};
+Transporteur.prototype.compterMarge = function compterMarge(v, montant) {
+  const b = this.bilan[v.id] || (this.bilan[v.id] = { depuis: this.t, marge: 0 });
+  b.marge += montant;
+};
 
 // --------------------------------------------------------- Spéculateur « moyenne »
 
