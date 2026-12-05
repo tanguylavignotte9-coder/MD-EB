@@ -726,4 +726,6 @@ function profil(etat, regles, id) {
 module.exports = {
   creerSocietes, creerZones, zoneDisponible, zonePrendre, zoneLiberer, reglesDuMonde, enregistrerDef, oublierDef,
   revueQuotidienne, profil, retirerSiteVendu, assurerApprovisionnement, temperamentDe, rattacher, nouvelleSociete, tirerTemperament, anneeDuMonde, noter, nomDe, siteVivant,
+  // exposés pour les tests
+  societeEligible, investir, majTension, fermerSite, abandonnerSite, demolirSite, reprendreSite, lancerNouveauSite,
 };
