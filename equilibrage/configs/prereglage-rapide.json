@@ -1,0 +1,6 @@
+{
+  "ordre": 1,
+  "titre": "Rapide",
+  "description": "90 jours, 3 graines, robots standard, événements tirés au sort. Pour vérifier vite l'effet d'un changement (les rendements annuels y sont encore fragiles).",
+  "config": { "prereglage": "rapide", "nom": "rapide", "jours": 90, "grainesNombre": 3, "evenements": { "mode": "hasard", "frequence": 1 }, "robots": { "mode": "standard" } }
+}

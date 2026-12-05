@@ -1,0 +1,6 @@
+{
+  "ordre": 2,
+  "titre": "Standard",
+  "description": "365 jours (toutes les saisons), 8 graines, robots standard, événements tirés au sort. Le passage de référence d'un tour d'équilibrage.",
+  "config": { "prereglage": "standard", "nom": "standard", "jours": 365, "grainesNombre": 8, "evenements": { "mode": "hasard", "frequence": 1 }, "robots": { "mode": "standard" } }
+}

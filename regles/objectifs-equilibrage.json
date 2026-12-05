@@ -1,0 +1,163 @@
+{
+  "_commentaire": "Objectifs du banc d'équilibrage (scripts/banc.js, banc.bat). Ce fichier ne change RIEN au jeu : il dit seulement au banc ce qu'est un monde « sain » et quand un résultat doit être signalé. On peut le modifier sans toucher au code ; l'interface du banc l'affiche en lecture. Chaque objectif a : id (connu du banc, ne pas le changer), nom, explication, ses seuils, 'decision' (quelle statistique, calculée sur toutes les graines, décide si l'objectif est atteint : 'mediane', 'p90' (les 90 % meilleures graines), 'pire' (toutes les graines)), 'poids' (gravité relative d'un échec dans le classement des problèmes) et 'exige' (les mécanismes sans lesquels l'objectif n'a pas de sens : il n'est alors pas évalué, et le rapport le dit). Les rendements sont annualisés linéairement (rendement × 365 / jours simulés).",
+  "propagation": {
+    "_commentaire": "Règle d'étiquetage des mesures (ville × produit × jour) autour d'un événement. Influence DIRECTE : les villes de l'événement (toutes pour un événement national) et les produits qu'il vise (production, demande, recette, cours mondial ; tous les produits pour une grève des transports ou des dockers ; l'électricité pour une panne de ligne ou de centrale). Influence INDIRECTE : (1) l'aval de la filière — les produits fabriqués à partir d'un produit touché, sur profondeurAval étages, dans les mêmes villes ; (2) les villes voisines — à moins de rayonKm km par la route d'une ville touchée, pour les produits touchés directement et leur aval ; (3) si amont vaut true, aussi les intrants des produits touchés. RÉCUPÉRATION : pendant joursRecuperation jours après la fin, les mêmes (ville, produit) portent l'étiquette « récupération ». Si plusieurs étiquettes s'appliquent, la plus forte gagne : direct > indirect > récupération > hors événement.",
+    "profondeurAval": 2,
+    "rayonKm": 250,
+    "amont": false,
+    "joursRecuperation": 14
+  },
+  "periodeChauffe": {
+    "_commentaire": "Les premiers jours d'un monde neuf (stocks de départ, premiers chantiers des joueurs) ne sont pas représentatifs : les objectifs « hors événement » des approvisionnements et des prix ignorent les joursIgnores premiers jours.",
+    "joursIgnores": 2
+  },
+  "objectifs": [
+    {
+      "id": "conservation",
+      "nom": "Argent et matière exactement conservés",
+      "explication": "Garde-fou, pas un objectif d'équilibrage : chaque jour, masse monétaire = sources − puits = somme des comptes (au centime), bilan matière exact pour chaque produit, et comptabilité de chaque entreprise juste. Un écart est un BUG du moteur : il est signalé en rouge en tête du rapport.",
+      "decision": "pire",
+      "poids": 100,
+      "exige": []
+    },
+    {
+      "id": "metiers.rendement",
+      "nom": "Rendement annuel médian d'un joueur compétent, par métier",
+      "explication": "Pour chaque métier (producteur, transporteur, spéculateur), la médiane des rendements annualisés de tous ses robots, toutes graines confondues, doit rester entre min et max. Trop bas : le métier ne vaut pas la peine ; trop haut : il écrase les autres et le monde.",
+      "min": 0.20,
+      "max": 0.80,
+      "metiers": ["producteur", "transporteur", "speculateur"],
+      "decision": "mediane",
+      "poids": 8,
+      "exige": ["robots"]
+    },
+    {
+      "id": "metiers.ecart",
+      "nom": "Écart entre métiers",
+      "explication": "La médiane du meilleur métier ne dépasse pas rapportMax fois celle du moins bon (si le moins bon est négatif ou nul, l'objectif échoue).",
+      "rapportMax": 2,
+      "decision": "mediane",
+      "poids": 6,
+      "exige": ["robots"]
+    },
+    {
+      "id": "metiers.effetVille",
+      "nom": "Effet ville : aucun robot hors norme",
+      "explication": "Pour un même métier, l'écart entre les 10 % meilleurs et les 10 % moins bons robots est mesuré (tableau métier × ville). Tout robot au-dessus de alerteHaut ou sous alerteBas (rendement annualisé) est signalé avec la décomposition de ses gains (produits, routes, lots, villes) et comparé au même métier ailleurs.",
+      "alerteHaut": 1.5,
+      "alerteBas": -0.3,
+      "decision": "pire",
+      "poids": 5,
+      "exige": ["robots"]
+    },
+    {
+      "id": "filieres.entreeDebutant",
+      "nom": "Une entrée débutant par filière",
+      "explication": "Pour chaque filière, il existe au moins un site débutant (dans une ville où il est possible) qui coûte moins de capitalMax € (site, matériaux, quelques jours de fonctionnement) et dont la marge estimée aux prix de fin de période est entre margeMin et margeMax. Estimation : la même que celle des concurrents PNJ (effectif aux deux tiers, intrants et électricité au prix du marché, salaires, loyer).",
+      "capitalMax": 100000,
+      "margeMin": 0.10,
+      "margeMax": 0.45,
+      "decision": "mediane",
+      "poids": 4,
+      "exige": []
+    },
+    {
+      "id": "masse.stabilite",
+      "nom": "Masse monétaire stable",
+      "explication": "Après joursIgnores jours, la masse monétaire reste dans ±ecartMax de sa référence (moyenne des jours referenceJours[0] à referenceJours[1]) et sa pente (régression linéaire sur toute la période après joursIgnores) reste sous penteMax90j par 90 jours. La saisonnalité (écart des moyennes mensuelles à la moyenne annuelle) est mesurée à part, sans seuil : voir la section « Masse monétaire ».",
+      "joursIgnores": 14,
+      "referenceJours": [14, 21],
+      "ecartMax": 0.10,
+      "penteMax90j": 0.03,
+      "joursMin": 30,
+      "decision": "mediane",
+      "poids": 7,
+      "exige": []
+    },
+    {
+      "id": "essentiels.horsEvenement",
+      "nom": "Essentiels servis hors événement",
+      "explication": "Hors événement (étiquette « hors » : ni influence directe ni indirecte ni récupération), chaque essentiel (groupe « essentiel » de regles/ressources.json : pain, carburant, électricité) est servi en moyenne à moyenneMin au moins dans chaque ville, et à jourMin au moins chaque jour dans chaque ville. Part servie d'un jour = consommé ÷ besoin des habitants ce jour-là.",
+      "moyenneMin": 0.90,
+      "jourMin": 0.80,
+      "decision": "pire",
+      "poids": 10,
+      "exige": []
+    },
+    {
+      "id": "essentiels.recuperation",
+      "nom": "Essentiels : retour à la normale après un événement",
+      "explication": "Pendant un événement, aucune chute n'est interdite (c'est voulu). Mais après sa fin, chaque essentiel touché (directement ou indirectement) revient au-dessus de seuil dans les joursMax jours.",
+      "seuil": 0.90,
+      "joursMax": 7,
+      "decision": "pire",
+      "poids": 6,
+      "exige": ["evenements"]
+    },
+    {
+      "id": "prix.horsEvenement",
+      "nom": "Prix bornés hors événement",
+      "explication": "Hors événement, le prix de chaque marché actif (dernier échange du jour) reste entre min et max fois sa référence. Référence : le prix de départ calculé par les règles (server/derivation.js), si reference vaut 'depart' ; la moyenne du marché sur les jours referenceJours si reference vaut 'periode'.",
+      "min": 0.5,
+      "max": 2,
+      "reference": "depart",
+      "referenceJours": [7, 14],
+      "decision": "mediane",
+      "poids": 5,
+      "exige": []
+    },
+    {
+      "id": "prix.pendantEvenement",
+      "nom": "Prix bornés pendant un événement",
+      "explication": "Pendant un événement (influence directe ou indirecte), un marché reste entre min et max fois sa référence.",
+      "min": 0.3,
+      "max": 3,
+      "decision": "mediane",
+      "poids": 3,
+      "exige": ["evenements"]
+    },
+    {
+      "id": "prix.recuperation",
+      "nom": "Prix : retour à la normale après un événement",
+      "explication": "Après la fin d'un événement, chaque marché qu'il a touché revient dans ±tolerance de son niveau d'avant l'événement (moyenne des 7 jours précédant le début) en moins de joursMax jours. Les marchés qui ne s'étaient pas écartés de plus de tolerance ne comptent pas.",
+      "tolerance": 0.15,
+      "joursMax": 14,
+      "decision": "mediane",
+      "poids": 3,
+      "exige": ["evenements"]
+    },
+    {
+      "id": "congestion.horsEvenement",
+      "nom": "Congestion électrique hors événement",
+      "explication": "Hors événement sur la ligne (panne) ou sur les centrales de ses deux villes, aucune ligne à haute tension ne reste saturée plus de joursConsecutifsMax jours d'affilée. Un jour « saturé » = la ligne a été au maximum de sa capacité pendant au moins un pas ce jour-là.",
+      "joursConsecutifsMax": 30,
+      "decision": "mediane",
+      "poids": 4,
+      "exige": ["congestion"]
+    },
+    {
+      "id": "pnj.vie",
+      "nom": "Vie des entreprises PNJ",
+      "explication": "Sur un an (les nombres sont ramenés à 365 jours), les sociétés PNJ ouvrent des sites (creations), en agrandissent ou en ferment, sont reprises ou font faillite dans des fourchettes raisonnables : assez pour que le monde vive, pas au point d'être instable. Proposition de départ, à ajuster.",
+      "creationsParAn": [1, 15],
+      "fermeturesParAn": [1, 15],
+      "faillitesParAn": [0, 4],
+      "reprisesParAn": [0, 10],
+      "joursMin": 60,
+      "decision": "mediane",
+      "poids": 2,
+      "exige": []
+    },
+    {
+      "id": "performance",
+      "nom": "Performance du moteur",
+      "explication": "Temps moyen d'un pas de 5 minutes sous msParPasMax (mesuré dans le banc : sans sauvegarde, donc un peu plus rapide qu'en jeu), taille de l'état sous etatOctetsMax, et, si l'option « mesurer la base » est cochée, croissance de la base sous lignesParAnMax lignes par an.",
+      "msParPasMax": 10,
+      "etatOctetsMax": 3000000,
+      "lignesParAnMax": 600000,
+      "decision": "pire",
+      "poids": 3,
+      "exige": []
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "ordre": 4,
+  "titre": "Référence sans événement",
+  "description": "365 jours, 8 graines, robots standard, AUCUN événement : le monde « calme ». Tout ce qui y échoue est structurel.",
+  "config": { "prereglage": "reference", "nom": "reference-sans-evenement", "jours": 365, "grainesNombre": 8, "evenements": { "mode": "aucun" }, "robots": { "mode": "standard" } }
+}

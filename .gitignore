@@ -10,3 +10,9 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Banc d'équilibrage : résultats et configurations personnelles (seuls les préréglages fournis sont suivis)
+/equilibrage/rapports/
+/equilibrage/configs/*
+!/equilibrage/configs/prereglage-*.json
+/equilibrage/vitesse-mesuree.json

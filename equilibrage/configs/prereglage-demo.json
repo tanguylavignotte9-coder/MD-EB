@@ -1,0 +1,6 @@
+{
+  "ordre": 9,
+  "titre": "Démonstration (tout petit)",
+  "description": "5 jours, 2 graines, plus un événement isolé (pénurie de carburant au jour 2). Pour vérifier en une minute que le banc fonctionne et voir à quoi ressemble un rapport : AUCUNE conclusion d'équilibrage à en tirer.",
+  "config": { "prereglage": "demo", "nom": "demonstration", "jours": 5, "grainesNombre": 2, "evenements": { "mode": "coches", "types": ["penurie-carburant"], "frequence": 1, "isoles": true, "isolesJour": 2, "isolesVille": "marseille" }, "robots": { "mode": "standard" } }
+}

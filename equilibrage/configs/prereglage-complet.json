@@ -1,0 +1,6 @@
+{
+  "ordre": 3,
+  "titre": "Complet",
+  "description": "365 jours, 16 graines, robots standard, plus les scénarios de comparaison : référence sans événement, sans concurrents PNJ, sans négociants de secours, sans congestion. Long : à lancer la nuit.",
+  "config": { "prereglage": "complet", "nom": "complet", "jours": 365, "grainesNombre": 16, "evenements": { "mode": "hasard", "frequence": 1 }, "robots": { "mode": "standard" }, "scenarios": { "sansEvenement": true, "sansConcurrents": true, "sansSecours": true, "sansCongestion": true } }
+}
