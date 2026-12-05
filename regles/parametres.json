@@ -26,7 +26,7 @@
     "capitalDepartJoueur": 10000000,
     "taxeTransaction": 0.003,
     "revenuExterieurParHabitantJour": 460,
-    "epargneReferenceParHabitant": 2000,
+    "epargneReferenceParHabitant": 1860,
     "tauxDepenseHorsFilieresParJour": 1.0,
     "partAcciseReversee": 0.6,
     "pouvoirAchatMin": 0.6,

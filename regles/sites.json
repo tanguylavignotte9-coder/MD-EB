@@ -67,7 +67,7 @@
       "description": "Front de taille, pelleteuse et concasseur. Le calcaire (vrac) part en camion-benne vers les cimenteries et les verreries." },
     { "id": "sabliere", "nom": "Sablière", "categorie": "production", "emplacement": "terrain", "recette": "sabliere", "debutant": true,
       "implantation": { "si": "sable" },
-      "employesMax": 5, "capaciteJour": 65, "stockageM3": 800,
+      "employesMax": 5, "capaciteJour": 95, "stockageM3": 800,
       "construction": { "cout": 5000000, "heures": 36, "materiaux": { "beton": 20, "acier": 6, "planches": 5 } }, "amortissementAns": 20,
       "description": "Gravière et crible. Le sable (vrac) part en camion-benne vers les centrales à béton et les verreries." },
     { "id": "mine-fer", "nom": "Mine de fer", "categorie": "production", "emplacement": "terrain", "recette": "mine-fer",
