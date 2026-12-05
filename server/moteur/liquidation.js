@@ -66,7 +66,12 @@ function rendreFret(ctx, veh) {
     o.finT = t;
     if (!o.expediteur.startsWith('pop:')) {
       const exp = etat.agents[o.expediteur];
-      if (exp) {
+      if (exp && o.pnj) {
+        // Lot d'un négociant PNJ : la marchandise retourne dans son stock de départ (elle ne disparaît pas).
+        exp.argentEngage -= o.remuneration;
+        ordres.ajouterStock(exp, o.origine, o.produit, o.quantite);
+        exp.enRoute = Math.max(0, (exp.enRoute || 0) - o.quantite);
+      } else if (exp) {
         exp.argentEngage -= o.remuneration;
         const A = etat.sites[o.lieuOrigine];
         if (A) lieux.ajouter(A, o.produit, o.quantite, o.valeurMarchandise);
