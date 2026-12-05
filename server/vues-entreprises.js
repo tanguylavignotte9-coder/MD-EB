@@ -21,11 +21,9 @@ const valorisation = require('./moteur/valorisation');
 const cessions = require('./moteur/cessions');
 const evenements = require('./moteur/evenements');
 const usureMod = require('./moteur/usure');
+const { H, J, EPS, EPS_VIDE } = require('./constantes');
+const { arrondi, pct } = require('./utilitaires');
 
-const H = 3600000;
-const J = 86400000;
-const arrondi = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
-const pct = (x) => Math.round(x * 1000) / 10;
 const fmtH = (h) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
 class VuesEntreprises {
@@ -143,13 +141,13 @@ class VuesEntreprises {
   // ----------------------------------------------------------- Lieux
 
   stockLieu(l) {
-    return Object.keys(l.stocks).filter((p) => l.stocks[p] > 1e-6).map((p) => {
+    return Object.keys(l.stocks).filter((p) => l.stocks[p] > EPS_VIDE).map((p) => {
       const q = l.stocks[p];
       const eng = lieux.engage(l, p);
       const cm = lieux.coutMoyen(l, p);
       const pertes = this.regles.ressourceParId[p].pertesParJour;
       return {
-        produit: p, nom: this.nomProduit(p), symbole: this.sym(p), disponible: Math.floor(lieux.disponible(l, p) + 1e-9),
+        produit: p, nom: this.nomProduit(p), symbole: this.sym(p), disponible: Math.floor(lieux.disponible(l, p) + EPS),
         quantite: explique(arrondi(q, 1), this.sym(p), [
           ligne('En stock', arrondi(q, 2), this.sym(p)),
           ligne('Réservé (ordres de vente, fret)', arrondi(eng, 2), this.sym(p), '−'),
@@ -175,11 +173,11 @@ class VuesEntreprises {
   /** Un chantier qui attend ses matériaux : ce qui est là, ce qui manque (infobulle). */
   chantier(s) {
     const manque = immobilier.materiauxManquants(this.regles, s);
-    const lignes = Object.entries(manque).map(([p, m]) => ligne(`${this.nomProduit(p)} : ${arrondi(m.presents, 1)} sur ${m.requis} ${this.sym(p)}${m.manque > 1e-9 ? ` — il manque ${arrondi(m.manque, 1)} ${this.sym(p)}` : ' ✓'}`));
-    const reste = Object.values(manque).filter((m) => m.manque > 1e-9).length;
+    const lignes = Object.entries(manque).map(([p, m]) => ligne(`${this.nomProduit(p)} : ${arrondi(m.presents, 1)} sur ${m.requis} ${this.sym(p)}${m.manque > EPS ? ` — il manque ${arrondi(m.manque, 1)} ${this.sym(p)}` : ' ✓'}`));
+    const reste = Object.values(manque).filter((m) => m.manque > EPS).length;
     lignes.push(ligne(reste ? 'Les travaux commenceront dès que tous les matériaux seront livrés sur le chantier (achat sur le marché de la ville avec ce chantier comme lieu de livraison, ou par camion).' : 'Tout est là : les travaux commencent.'));
     return {
-      manque: Object.entries(manque).filter(([, m]) => m.manque > 1e-9).map(([p, m]) => ({ produit: p, nom: this.nomProduit(p), symbole: this.sym(p), manque: arrondi(m.manque, 1), requis: m.requis })),
+      manque: Object.entries(manque).filter(([, m]) => m.manque > EPS).map(([p, m]) => ({ produit: p, nom: this.nomProduit(p), symbole: this.sym(p), manque: arrondi(m.manque, 1), requis: m.requis })),
       etat: explique(reste ? `${reste} matériau(x) manquant(s)` : 'complet', '', lignes, 'construire-un-site', `Chantier — ${s.nom}`),
     };
   }

@@ -21,6 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { DOSSIER_REGLES, lireChemin } = require('../regles');
+const { EPS } = require('../constantes');
 
 const RACINE = path.join(__dirname, '..', '..');
 const DOSSIER_EQUILIBRAGE = path.join(RACINE, 'equilibrage');
@@ -154,7 +155,7 @@ function verifierValeur(P, chemin, valeur, admin) {
   // Bornes de l'écran d'administration quand elles existent (min et max sont exprimés dans l'unité affichée).
   if (g) {
     const e = g.echelle || 1;
-    if (valeur * e < g.min - 1e-9 || valeur * e > g.max + 1e-9) return `« ${chemin} » doit rester entre ${g.min / e} et ${g.max / e} (bornes de regles/reglages.json)`;
+    if (valeur * e < g.min - EPS || valeur * e > g.max + EPS) return `« ${chemin} » doit rester entre ${g.min / e} et ${g.max / e} (bornes de regles/reglages.json)`;
     return null;
   }
   if (actuelle >= 0 && valeur < 0) return `« ${chemin} » ne peut pas être négatif (valeur actuelle ${actuelle})`;

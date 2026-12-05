@@ -208,7 +208,7 @@ function creerServeur({ port, racine = cfg.DOSSIER_RAPPORTS, portJeu, quitter } 
 /** Démarre l'interface : cherche un port libre à partir de 3210, puis ouvre le navigateur. */
 async function demarrerInterface({ ouvrir = true, port, racine } = {}) {
   let portJeu = 3000;
-  try { portJeu = chargerRegles().parametres.serveur.port || 3000; } catch { /* défaut */ }
+  try { portJeu = chargerRegles().parametres.serveur.port; } catch { /* défaut */ }
   const premier = port || PORT_DEFAUT;
   let serveur = null; let p = premier;
   const quitter = () => {

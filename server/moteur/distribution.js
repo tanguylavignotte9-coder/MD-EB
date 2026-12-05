@@ -21,9 +21,9 @@ const matiere = require('./matiere');
 const fret = require('./fret');
 const { agentPnjVide, appliquerPertesPnj, gererTresorerie, compter } = require('./producteurs');
 const { vehiculePnj, unitesParVehicule } = require('../derivation');
+const { H, EPS } = require('../constantes');
+const { borner } = require('../utilitaires');
 
-const H = 3600000;
-const borner = (x, min, max) => Math.min(max, Math.max(min, x));
 
 function creerDistributeur(regles, def) {
   const prix = regles.prixDepart[def.ville][def.produit];
@@ -68,7 +68,7 @@ function agirDistributeur(ctx, agent, def) {
 
   // 1. Ventes de l'heure écoulée (moyenne glissante sur ~3 jours : un négociant voit au-delà
   //    du rythme de la semaine), péremption.
-  const alpha = 1 - Math.exp(-1 / 72);
+  const alpha = 1 - Math.exp(-1 / regles.parametres.distribution.lissageVentesHeures);
   agent.venteMoyenne += alpha * (agent.ventesPas - agent.venteMoyenne);
   agent.ventesPas = 0;
   agent.achatsPas = {};
@@ -80,10 +80,10 @@ function agirDistributeur(ctx, agent, def) {
   // Lots ouverts au plus : le paramètre, ou davantage pour un gros négociant (de quoi couvrir
   // 1,5 fois ses ventes pendant que les lots attendent un transporteur).
   const FP = regles.parametres.fretPnj;
-  const lotsMax = Math.max(FP.lotsOuvertsMaxParNegociant, Math.ceil(1.5 * Math.max(def.demandeJour, agent.venteMoyenne * 24) / parCamion * (FP.delaiPublicationH + 2) / 24));
+  const lotsMax = Math.max(FP.lotsOuvertsMaxParNegociant, Math.ceil(FP.lotsCouvertureVentes * Math.max(def.demandeJour, agent.venteMoyenne * 24) / parCamion * (FP.delaiPublicationH + FP.lotsMargeAttenteH) / 24));
   for (const s of Object.keys(agent.stocks)) {
     if (s === ville) continue;
-    let dispo = Math.floor(ordres.stockDisponible(agent, s, p) + 1e-9);
+    let dispo = Math.floor(ordres.stockDisponible(agent, s, p) + EPS);
     if (dispo <= 0) { delete agent.attente[s]; continue; }
     if (agent.attente[s] === undefined) agent.attente[s] = t;
     const assez = dispo >= parCamion * D.lotMinPartVehicule || t - agent.attente[s] >= D.attenteMaxH * H;
@@ -103,8 +103,8 @@ function agirDistributeur(ctx, agent, def) {
 
   // 3. Prix de vente : coût rendu + marge, corrigé selon le stock (lissé sur ~24 h).
   const stock = ordres.stock(agent, ville, p);
-  const cible = Math.max(3, def.cibleStock * 0.5, agent.venteMoyenne * D.stockCibleHeures);
-  const ratioInstant = borner(stock / Math.max(cible, 1e-9), 0, 2);
+  const cible = Math.max(D.stockCibleMin, def.cibleStock * D.partCibleStockMin, agent.venteMoyenne * D.stockCibleHeures);
+  const ratioInstant = borner(stock / Math.max(cible, EPS), 0, 2);
   const lissage = 1 - Math.exp(-1 / P.lissagePrixHeures);
   agent.ratioStock = agent.ratioStock === undefined ? ratioInstant : agent.ratioStock + lissage * (ratioInstant - agent.ratioStock);
   // (moitié moins sensible qu'un producteur : ses arrivages se font par camions entiers)
@@ -128,7 +128,7 @@ function agirDistributeur(ctx, agent, def) {
   //    bourse de fret, une journée de route au plus).
   let position = stock + agent.enRoute;
   for (const s of Object.keys(agent.stocks)) if (s !== ville) position += ordres.stock(agent, s, p);
-  const acheminementH = D.attenteMaxH + regles.parametres.fretPnj.delaiPublicationH + 24;
+  const acheminementH = D.attenteMaxH + regles.parametres.fretPnj.delaiPublicationH + D.acheminementMargeH;
   const besoin = Math.ceil(cible + agent.venteMoyenne * acheminementH - position);
   agent.sourceChoisie = null;
   if (besoin > 0) {
@@ -143,7 +143,7 @@ function agirDistributeur(ctx, agent, def) {
     }
     if (meilleure) {
       agent.sourceChoisie = meilleure;
-      const prixOrdre = Math.max(1, Math.ceil(meilleure.prix * 1.02));
+      const prixOrdre = Math.max(1, Math.ceil(meilleure.prix * regles.parametres.distribution.surenchereAchat));
       const q = Math.min(besoin, Math.floor(ordres.argentDisponible(agent) / (prixOrdre * (1 + taux) + 1)));
       if (q > 0) ordres.placerOrdre(ctx, agent, { ville: meilleure.ville, produit: p, sens: 'achat', prix: prixOrdre, qte: q });
     }
@@ -159,7 +159,7 @@ function recevoirLot(ctx, agent, offre, fretPaye) {
   const q = offre.quantite;
   // Coût moyen pondéré, lissé : l'ancien coût pèse au moins une journée de ventes (un petit lot
   // arrivé sur un stock vide ne fait pas bondir le prix).
-  const avant = Math.max(0, ordres.stock(agent, ville, offre.produit), agent.venteMoyenne * 24);
+  const avant = Math.max(0, ordres.stock(agent, ville, offre.produit), agent.venteMoyenne * ctx.regles.parametres.distribution.poidsCoutAncienHeures);
   const prixAchat = offre.prixAchat || agent.prixMoyenAchat[offre.produit] || agent.coutRendu;
   const coutLot = prixAchat + fretPaye / q;
   agent.coutRendu = (avant * agent.coutRendu + q * coutLot) / (avant + q);

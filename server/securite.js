@@ -5,6 +5,7 @@
  * Le jeu est exposé sur Internet via le tunnel : on part du principe que n'importe qui
  * peut envoyer n'importe quoi. Tout ce qui vient du client est vérifié ici, côté serveur.
  */
+const { EPS_VIDE } = require('./constantes');
 
 /*
  * Limiteur à fenêtre glissante, en mémoire : « au plus N évènements par clé et par période ».
@@ -101,7 +102,7 @@ function validerPrixEuros(v, maxEuros) {
     throw new ErreurValidation(`Prix : nombre positif inférieur à ${maxEuros} € attendu.`);
   }
   const centimes = Math.round(v * 100);
-  if (Math.abs(centimes - v * 100) > 1e-6) throw new ErreurValidation('Prix : au plus deux décimales.');
+  if (Math.abs(centimes - v * 100) > EPS_VIDE) throw new ErreurValidation('Prix : au plus deux décimales.');
   if (centimes < 1) throw new ErreurValidation('Prix : au moins 0,01 €.');
   return centimes;
 }

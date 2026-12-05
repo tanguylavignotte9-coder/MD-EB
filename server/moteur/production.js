@@ -21,6 +21,7 @@ const matiere = require('./matiere');
 const reseau = require('./reseau');
 const usure = require('./usure');
 const entretien = require('./entretien');
+const { EPS, EPS_FIN } = require('../constantes');
 
 const RAISONS = {
   actif: 'En production',
@@ -151,14 +152,14 @@ function pasSite(ctx, ent, site, dtJ) {
   q = Math.max(0, q);
   // Électricité tirée du réseau : en cas de délestage, on produit moins.
   let coutElec = 0;
-  if (q > 1e-9 && rec.electriciteKWh) {
+  if (q > EPS && rec.electriciteKWh) {
     const voulu = q * rec.electriciteKWh / 1000;
     const livre = reseau.fournir(ctx, site.ville, voulu);
-    if (livre < voulu - 1e-12) { q *= livre / voulu; raison = 'energie'; }
+    if (livre < voulu - EPS_FIN) { q *= livre / voulu; raison = 'energie'; }
     coutElec = reseau.cout(etat, regles, livre, site.ville).total;
     reseau.payerEntreprise(ctx, ent, site, livre);
   }
-  if (q > 1e-9) {
+  if (q > EPS) {
     let valeur = 0;
     for (const [e, qe] of Object.entries(rec.entrees)) {
       valeur += lieux.retirer(site, e, qe * q);

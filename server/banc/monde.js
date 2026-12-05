@@ -6,8 +6,8 @@
  * copié ni simplifié. Les différences avec une partie réelle sont toutes ici, et toutes en mémoire :
  *   - réglages d'essai : des valeurs de regles/parametres.json remplacées pour ce passage
  *     (chargerRegles les fusionne AVANT de dériver le monde, comme le font les tests) ;
- *   - graine : comme scripts/simuler-p5.js, la graine n du banc donne monde.graine + n × 7919
- *     (la graine 1 du banc rejoue donc la graine 1 du rapport P5) ; la graine 0 = celle du fichier ;
+ *   - graine : la graine n du banc donne monde.graine + n × 7919 (la même formule que l'ancien script
+ *     de simulation P5 : la graine 1 du banc rejoue la graine 1 du rapport P5) ; la graine 0 = celle du fichier ;
  *   - mécanismes désactivés (pour isoler un effet) :
  *       événements « aucun »          → evenements.frequence = 0 (l'admin pourrait toujours en déclencher)
  *       événements « seulement cochés » → les types non cochés ont une probabilité nulle (la suite des
@@ -28,8 +28,8 @@ const evenements = require('../moteur/evenements');
 const { heureLocale } = require('../temps-paris');
 const { creerRobotsStandard } = require('../robots/standard');
 const { creerRobotsGrille } = require('../robots/grille');
+const { H } = require('../constantes');
 
-const H = 3600000;
 
 // Objet imbriqué à partir de chemins (« argent.taxeTransaction » → { argent: { taxeTransaction } }).
 function versObjet(chemins) {
@@ -43,7 +43,7 @@ function versObjet(chemins) {
   return res;
 }
 
-/** Graine du monde pour la graine n du banc (même formule que scripts/simuler-p5.js). */
+/** Graine du monde pour la graine n du banc. */
 function graineMonde(baseFichier, n) {
   return n ? (baseFichier + n * 7919) >>> 0 : baseFichier >>> 0;
 }

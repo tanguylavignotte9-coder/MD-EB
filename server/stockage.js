@@ -400,12 +400,12 @@ class Stockage {
       res.bougies = anciennes.length;
       // 1 bis (P5). Bougies journalières de plus d'un an → une bougie par semaine ; de plus de trois ans → une par mois
       // (le monde tourne des années : la base reste bornée, seul le détail ancien s'efface).
-      res.bougiesHebdo = this.regrouperBougies(86400000, 7 * 86400000, debutJour(t - (H.bougiesJournalieresJours || 365) * J), (d) => {
+      res.bougiesHebdo = this.regrouperBougies(86400000, 7 * 86400000, debutJour(t - H.bougiesJournalieresJours * J), (d) => {
         // semaine commençant le lundi (le 5 janvier 1970 est un lundi)
         return Math.floor((d + 4 * J + 12 * 3600000) / (7 * J));
       });
-      res.bougiesMois = this.regrouperBougies(7 * 86400000, 30 * 86400000, debutJour(t - (H.bougiesHebdoJours || 1095) * J), (d) => jourDe(d).slice(0, 7));
-      res.bougiesMois += this.regrouperBougies(86400000, 30 * 86400000, debutJour(t - (H.bougiesHebdoJours || 1095) * J), (d) => jourDe(d).slice(0, 7));
+      res.bougiesMois = this.regrouperBougies(7 * 86400000, 30 * 86400000, debutJour(t - H.bougiesHebdoJours * J), (d) => jourDe(d).slice(0, 7));
+      res.bougiesMois += this.regrouperBougies(86400000, 30 * 86400000, debutJour(t - H.bougiesHebdoJours * J), (d) => jourDe(d).slice(0, 7));
       // 2. Comptabilité : détail analytique effacé, totaux quotidiens regroupés par mois au-delà de comptaJournaliereJours.
       res.comptaDetail = Number(this.r("DELETE FROM compta_jours WHERE objet <> '' AND length(jour) = 10 AND jour < ?").run(jourDe(t - H.comptaDetailJours * J)).changes);
       const jourMois = jourDe(t - H.comptaJournaliereJours * J);

@@ -23,9 +23,9 @@
  *   5. RÉCUPÉRATION : les (ville, produit) directs ou indirects, pendant `joursRecuperation` jours après la fin.
  */
 
+const { J } = require('../constantes');
 const CODES = { hors: 0, recuperation: 1, indirect: 2, direct: 3 };
 const NOMS = ['hors', 'recuperation', 'indirect', 'direct'];
-const J = 86400000;
 
 /** Produits directement visés par un événement (d'après ses effets). */
 function produitsDirects(R, ev) {

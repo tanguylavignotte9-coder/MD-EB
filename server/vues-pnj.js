@@ -9,10 +9,9 @@
 const { explique, ligne, euros } = require('./explication');
 const usureMod = require('./moteur/usure');
 const reseauMod = require('./moteur/reseau');
+const { J } = require('./constantes');
+const { arrondi, pct } = require('./utilitaires');
 
-const J = 86400000;
-const pct = (x) => Math.round(x * 1000) / 10;
-const arrondi = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
 
 class VuesPnj {
   constructor(app) {

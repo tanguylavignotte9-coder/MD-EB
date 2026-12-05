@@ -21,8 +21,8 @@ const ordres = require('./ordres');
 const aleatoire = require('../aleatoire');
 const reseau = require('./reseau');
 const matiere = require('./matiere');
+const { borner } = require('../utilitaires');
 
-const borner = (x, min, max) => Math.min(max, Math.max(min, x));
 
 function epargneReference(regles, ville) {
   return Math.round(ville.population * ville.revenuRelatif * regles.parametres.argent.epargneReferenceParHabitant);
@@ -103,7 +103,7 @@ function agirPopulation(ctx, pop) {
     const besoin = pop.besoinPas[id] || 0;
     if (besoin > 0) {
       const taux = Math.min(1, achete / besoin);
-      const alpha = Math.min(1, dtH / 6); // moyenne glissante sur ~6 heures
+      const alpha = Math.min(1, dtH / regles.parametres.population.lissageSatisfactionHeures); // moyenne glissante
       pop.satisfaction[id] += alpha * (taux - pop.satisfaction[id]);
     }
     pop.consoJour[id] += achete;
@@ -169,7 +169,7 @@ function tirerReseau(ctx, pop, id, quantite, budget, dtH) {
   const livre = voulu > 0 ? reseau.fournir(ctx, pop.ville, voulu) : 0;
   const paye = livre > 0 ? reseau.payerPnj(ctx, pop, pop.ville, livre) : 0;
   if (quantite > 0) {
-    const alpha = Math.min(1, dtH / 6);
+    const alpha = Math.min(1, dtH / regles.parametres.population.lissageSatisfactionHeures);
     pop.satisfaction[id] += alpha * (Math.min(1, livre / quantite) - pop.satisfaction[id]);
   }
   pop.consoJour[id] += livre;
@@ -190,7 +190,7 @@ function nouveauJour(pop) {
  * même temps que l'accise a été détruite : la part reversée ne change pas la masse monétaire.
  */
 function reverserAccise(regles, etat) {
-  const part = regles.parametres.argent.partAcciseReversee || 0;
+  const part = regles.parametres.argent.partAcciseReversee;
   const total = Math.floor((etat.flux.hier.accise || 0) * part);
   if (total <= 0) return;
   const pops = regles.villes.reduce((s, v) => s + v.population, 0);

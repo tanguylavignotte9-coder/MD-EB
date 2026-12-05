@@ -25,8 +25,8 @@ const ordres = require('./ordres');
 const E = require('./entreprises');
 const fret = require('./fret');
 const matiere = require('./matiere');
+const { H, EPS, EPS_VIDE } = require('../constantes');
 
-const H = 3600000;
 
 function vehiculeDe(ctx, ent, id) {
   const v = ctx.etat.vehicules[id];
@@ -39,8 +39,8 @@ function dureeTrajet(regles, typeId, km) {
   const T = regles.parametres.transport;
   const type = regles.vehiculeParId[typeId];
   const conduite = km / type.vitesseKmH;
-  const repos = Math.max(0, Math.floor((conduite - 1e-9) / T.conduiteMaxJourH));
-  const pauses = Math.max(0, Math.floor((conduite - 1e-9) / T.conduiteAvantPauseH) - repos);
+  const repos = Math.max(0, Math.floor((conduite - EPS) / T.conduiteMaxJourH));
+  const pauses = Math.max(0, Math.floor((conduite - EPS) / T.conduiteAvantPauseH) - repos);
   return { conduite, pauses, repos, heures: conduite + pauses * T.pauseH + repos * T.reposH };
 }
 
@@ -66,7 +66,7 @@ function acquerirVehicule(ctx, ent, typeId, mode, ville, nom = null) {
     id, ent: ent.id, type: typeId, nom: nom || `${type.nom} n°${etat.seq.vehicule}`, mode, ville, villeAttache: ville,
     statut: 'parque', trajet: null, km: 0, usure: 0, finRevision: null, revisionAuto: true,
     reservoir: { q: 0, valeur: 0 }, ...lieux.nouveauStock(), fret: [], navette: null,
-    valeurAchat: 0, valeurAmortissable: 0, amortissementAns: type.amortissementAns || 5, amorti: 0,
+    valeurAchat: 0, valeurAmortissable: 0, amortissementAns: type.amortissementAns, amorti: 0,
     restes: {}, stats: { trajets: 0 }, creeLe: t,
   };
   if (mode === 'achat') {
@@ -126,14 +126,14 @@ function transferer(ctx, ent, de, vers, produit, q, options = {}) {
   if (!regles.ressourceParId[produit]) throw new Error('Produit inconnu.');
   if (!lieux.accepte(regles, vers, produit)) throw new Error(lieux.raisonRefus(regles, vers, produit));
   let quantite = Math.min(q, lieux.disponible(de, produit));
-  if (!options.partiel && quantite + 1e-9 < q) throw new Error('Stock disponible insuffisant.');
+  if (!options.partiel && quantite + EPS < q) throw new Error('Stock disponible insuffisant.');
   const place = lieux.quantiteQuiTient(regles, vers, produit);
-  if (quantite > place + 1e-9) {
+  if (quantite > place + EPS) {
     if (!options.partiel) throw new Error(`Pas assez de place : ${Math.floor(place)} unités au plus.`);
     quantite = place;
   }
-  if (options.entier) quantite = Math.floor(quantite + 1e-9);
-  if (!(quantite > 1e-9)) return 0;
+  if (options.entier) quantite = Math.floor(quantite + EPS);
+  if (!(quantite > EPS)) return 0;
   manutention(ctx, ent, de.ville, quantite * regles.ressourceParId[produit].poidsT, [lieux.estVehicule(de) ? de.id : vers.id], options.forcer);
   lieux.deplacer(de, vers, produit, quantite);
   return quantite;
@@ -183,7 +183,7 @@ function acheterCarburant(ctx, ent, veh, qte) {
 function fairePlein(ctx, ent, veh, besoin) {
   const { etat, regles } = ctx;
   let manque = besoin - veh.reservoir.q;
-  if (manque <= 1e-9) return;
+  if (manque <= EPS) return;
   // Sites de l'entreprise dans la ville qui ont du carburant (dépôt d'abord).
   const sources = ent.sites.map((id) => etat.sites[id])
     .filter((s) => s.ville === veh.ville && s.statut === 'actif' && lieux.disponible(s, 'carburant') > 0)
@@ -193,9 +193,9 @@ function fairePlein(ctx, ent, veh, besoin) {
     const q = Math.min(manque, lieux.disponible(s, 'carburant'));
     prises.push([s, q]);
     manque -= q;
-    if (manque <= 1e-9) break;
+    if (manque <= EPS) break;
   }
-  const aAcheter = manque > 1e-9 ? Math.ceil(manque - 1e-9) : 0;
+  const aAcheter = manque > EPS ? Math.ceil(manque - EPS) : 0;
   if (aAcheter > 0) acheterCarburant(ctx, ent, veh, aAcheter); // lève une erreur si impossible
   for (const [s, q] of prises) {
     const v = lieux.retirer(s, 'carburant', q);
@@ -225,9 +225,9 @@ function partir(ctx, ent, veh, vers, destination = null) {
   const besoin = carburantNecessaire(regles, veh, km);
   fairePlein(ctx, ent, veh, besoin);
   // Carburant brûlé (au coût moyen du réservoir).
-  const valeurBrulee = veh.reservoir.q > 1e-9 ? veh.reservoir.valeur * Math.min(1, besoin / veh.reservoir.q) : 0;
+  const valeurBrulee = veh.reservoir.q > EPS ? veh.reservoir.valeur * Math.min(1, besoin / veh.reservoir.q) : 0;
   veh.reservoir.q = Math.max(0, veh.reservoir.q - besoin);
-  veh.reservoir.valeur = veh.reservoir.q > 1e-9 ? veh.reservoir.valeur - valeurBrulee : 0;
+  veh.reservoir.valeur = veh.reservoir.q > EPS ? veh.reservoir.valeur - valeurBrulee : 0;
   compta.ecrire(ent, 'conso_carburant', -valeurBrulee, [veh.id]);
   matiere.consommer(etat, 'carburant', besoin);
   // Entretien au km (réduit si l'entreprise a un dépôt dans la ville de départ).
@@ -258,8 +258,8 @@ function arriver(ctx, ent, veh) {
     const s = etat.sites[tr.destination];
     for (const p of Object.keys(veh.stocks)) {
       const q = Math.min(lieux.disponible(veh, p), lieux.quantiteQuiTient(regles, s, p));
-      if (q > 1e-9) transferer(ctx, ent, veh, s, p, q, { partiel: true, forcer: true });
-      if (lieux.stock(veh, p) > 1e-6) reste = true;
+      if (q > EPS) transferer(ctx, ent, veh, s, p, q, { partiel: true, forcer: true });
+      if (lieux.stock(veh, p) > EPS_VIDE) reste = true;
     }
   }
   if (!veh.navette) {
@@ -338,7 +338,7 @@ function pasNavette(ctx, ent, veh) {
   // 1. Décharger tout ce qui reste à bord dans le site où l'on est.
   for (const p of Object.keys(veh.stocks)) {
     const q = Math.min(lieux.disponible(veh, p), lieux.quantiteQuiTient(regles, X, p));
-    if (q > 1e-9) transferer(ctx, ent, veh, X, p, q, { partiel: true, forcer: true });
+    if (q > EPS) transferer(ctx, ent, veh, X, p, q, { partiel: true, forcer: true });
   }
   // 2. Charger ce qui est prévu pour la prochaine étape.
   for (const c of charge) {
@@ -350,7 +350,7 @@ function pasNavette(ctx, ent, veh) {
   }
   // 3. Partir si le véhicule est assez rempli (ou s'il n'y a rien à charger dans ce sens).
   const plein = remplissage(regles, veh);
-  if (charge.length === 0 || plein + 1e-9 >= nav.remplissageMin) {
+  if (charge.length === 0 || plein + EPS >= nav.remplissageMin) {
     try {
       partir(ctx, ent, veh, Y.ville, Y.id);
       nav.blocage = null;

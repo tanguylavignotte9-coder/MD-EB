@@ -17,10 +17,10 @@ const E = require('./moteur/entreprises');
 const lieux = require('./moteur/lieux');
 const effets = require('./moteur/effets');
 const reseauMod = require('./moteur/reseau');
+const { arrondi, pct } = require('./utilitaires');
+const { EPS } = require('./constantes');
 
 const H24 = 86400000;
-const pct = (x) => Math.round(x * 1000) / 10;
-const arrondi = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
 
 class Indicateurs {
   constructor(app) {
@@ -292,7 +292,7 @@ class Indicateurs {
       prixVente: explique(euros(a.prixVente), u, [
         ligne('Coût de revient', euros(c.total), u),
         ligne(`Marge visée`, pct(P.margeCible), '%', '×'),
-        ligne(`Correction selon le stock (stock moyen des ${P.lissagePrixHeures || 0} dernières heures = ${pct(a.ratioStock || 1)} % de la cible)`, arrondi(a.facteurStock || 1, 3), '', '×'),
+        ligne(`Correction selon le stock (stock moyen des ${P.lissagePrixHeures} dernières heures = ${pct(a.ratioStock || 1)} % de la cible)`, arrondi(a.facteurStock || 1, 3), '', '×'),
         ligne(`Borné entre ${P.plancherPrix} et ${P.plafondPrix} fois le coût de revient`),
         ligne('Prix demandé', euros(a.prixVente), u, '='),
       ], 'origine-des-prix', `Prix demandé — ${def.nom}`),
@@ -608,7 +608,7 @@ class Indicateurs {
           quota: (() => { const q = ordres.quotaAchat(this.etat, R, ent, ville, produit); return { reste: Math.max(0, Math.floor(q.reste)), quota: Math.floor(q.quota), part: Math.round(R.parametres.entreprises.antiAccaparementPartDemande * 100), plancher: R.parametres.entreprises.antiAccaparementPlancher }; })(),
           lieux: [...ent.sites.map((sid) => this.etat.sites[sid]), ...ent.vehicules.map((vid) => this.etat.vehicules[vid])]
             .filter((l) => l.ville === ville && (lieux.estVehicule(l) ? l.statut === 'parque' : l.statut === 'actif' || l.statut === 'chantier') && lieux.accepte(R, l, produit))
-            .map((l) => ({ id: l.id, nom: l.nom, vehicule: lieux.estVehicule(l), disponible: Math.floor(lieux.disponible(l, produit) + 1e-9), placeLibre: Math.floor(lieux.quantiteQuiTient(R, l, produit)) })),
+            .map((l) => ({ id: l.id, nom: l.nom, vehicule: lieux.estVehicule(l), disponible: Math.floor(lieux.disponible(l, produit) + EPS), placeLibre: Math.floor(lieux.quantiteQuiTient(R, l, produit)) })),
         })),
         ordres: ents.flatMap((ent) => ordres.ordresOuverts(this.etat, ent).filter((o) => o.ville === ville && o.produit === produit).map((o) => ({ ...this.ordreVue(o), entreprise: ent.nom, regle: o.regle || null }))),
       };

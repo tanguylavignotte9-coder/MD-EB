@@ -18,6 +18,7 @@
  * (missions de fret, convois). Les tests et la simulation de 90 jours vérifient l'égalité.
  */
 
+const { EPS_RESTE } = require('../constantes');
 const RUBRIQUES = ['production', 'consommation', 'importations', 'exportations', 'pertes'];
 
 function creer(etat, regles) {
@@ -85,7 +86,7 @@ function bilan(etat, regles) {
 }
 
 /** Le bilan est-il juste (à la précision des calculs près) ? Retourne la liste des produits en écart. */
-function ecarts(etat, regles, tolerance = 1e-7) {
+function ecarts(etat, regles, tolerance = EPS_RESTE) {
   const b = bilan(etat, regles);
   return Object.entries(b).filter(([, l]) => l.ecartRelatif > tolerance).map(([p, l]) => ({ produit: p, ...l }));
 }

@@ -3,15 +3,14 @@
  * Simulation accélérée sans joueur : fait tourner le monde N jours d'un coup et relève,
  * chaque jour à midi (heure de Paris), quelques indicateurs.
  *
- * Utilisée par :
- *   - le test automatique « 30 jours » (test/simulation-30-jours.test.js) ;
- *   - le script `npm run simuler` qui écrit le rapport docs/RAPPORT-SIMULATION.md.
+ * Utilisée par le test automatique « 30 jours » (test/simulation-30-jours.test.js). Pour étudier
+ * l'équilibre du monde, utiliser le banc d'équilibrage (docs/EQUILIBRAGE.md).
  */
 const { Simulation } = require('./moteur/simulation');
 const argent = require('./moteur/argent');
 const matiere = require('./moteur/matiere');
+const { J: JOUR } = require('./constantes');
 
-const JOUR = 86400000;
 
 /**
  * @param regles  règles chargées

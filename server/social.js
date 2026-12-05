@@ -11,8 +11,8 @@ const { explique, ligne, euros } = require('./explication');
 const E = require('./moteur/entreprises');
 const valorisation = require('./moteur/valorisation');
 const S = require('./securite');
+const { J } = require('./constantes');
 
-const J = 86400000;
 
 // Les catégories du classement. valeur(x) lit la ligne calculée pour un joueur.
 const CATEGORIES = [

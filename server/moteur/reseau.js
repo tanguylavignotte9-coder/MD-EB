@@ -45,12 +45,13 @@ const ordres = require('./ordres');
 const matiere = require('./matiere');
 const E = require('./entreprises');
 const U = require('./usure');
+const { EPS_FIN } = require('../constantes');
 
 const ID = 'reseau';
 const GESTIONNAIRE = 'htf';
 
 function creer(regles, etat, dotation = true) {
-  const d = regles.reseauDepart || { prixGros: 4000, prixDetail: 10000 };
+  const d = regles.reseauDepart || { prixGros: regles.parametres.reseau.prixGrosDefaut, prixDetail: regles.parametres.reseau.prixDetailDefaut };
   etat.agents[ID] = {
     id: ID, type: 'reseau', argent: 0, argentEngage: 0, stocks: {}, engages: {}, ordres: {}, restes: {},
   };
@@ -89,7 +90,7 @@ function creerGestionnaire(regles, etat, dotation) {
 }
 
 // Caisse minimale du gestionnaire (centimes).
-const tresorerieMin = (regles) => regles.parametres.reseau.tresorerieInitiale || 2000000000;
+const tresorerieMin = (regles) => regles.parametres.reseau.tresorerieInitiale;
 
 function creerLignes(regles, etat) {
   etat.reseau.lignes = {};
@@ -105,7 +106,7 @@ function migrerV5(regles, etat) {
   if (a.argent !== 0) return;
   const pops = regles.villes.map((v) => etat.agents[`pop:${v.id}`]);
   const total = pops.reduce((s, p) => s + Math.max(0, p.argent - p.argentEngage), 0);
-  const besoin = Math.min(tresorerieMin(regles), Math.floor(total / 20));
+  const besoin = Math.min(tresorerieMin(regles), Math.floor(total / regles.parametres.reseau.dotationDiviseurEpargne));
   let reste = besoin;
   pops.forEach((p, i) => {
     const part = i === pops.length - 1 ? reste : Math.floor(besoin * Math.max(0, p.argent - p.argentEngage) / Math.max(1, total));
@@ -268,8 +269,8 @@ function fournir(ctx, ville, mwh) {
       const reste = capaciteLigneMWh(ctx, id) - (pas.flux[id] || 0);
       if (reste < q) { q = Math.max(0, reste); limitee = true; pas.sat[id] = 1; }
     }
-    if (limitee && q <= 1e-12) return null;
-    if (q <= 1e-12) return null;
+    if (limitee && q <= EPS_FIN) return null;
+    if (q <= EPS_FIN) return null;
     for (const idx of ch.aretes) {
       const id = regles.lignes[idx].id;
       pas.flux[id] = (pas.flux[id] || 0) + q;
@@ -291,7 +292,7 @@ function fournir(ctx, ville, mwh) {
   };
   // 1. Centrales des joueurs.
   for (const j of res.joueurs) {
-    if (aArriver <= 1e-12) break;
+    if (aArriver <= EPS_FIN) break;
     const r = prendre(j.ville, j.dispo - j.pris, 0);
     if (!r) continue;
     j.pris += r.q;
@@ -299,9 +300,9 @@ function fournir(ctx, ville, mwh) {
   }
   // 2. Centrales PNJ, de la moins chère à la plus chère.
   for (const id of res.ordre) {
-    if (aArriver <= 1e-12) break;
+    if (aArriver <= EPS_FIN) break;
     const d = res.dispo[id];
-    if (d <= 1e-12) continue;
+    if (d <= EPS_FIN) continue;
     const def = regles.pnjParId[id];
     const r = prendre(def.ville, d, res.couts[id]);
     if (!r) continue;
@@ -311,7 +312,7 @@ function fournir(ctx, ville, mwh) {
   }
   const livre = arrive * (1 - pertes);
   pas.tire[ville] = (pas.tire[ville] || 0) + livre;
-  if (mwh > livre + 1e-12) pas.delestage[ville] = (pas.delestage[ville] || 0) + (mwh - livre);
+  if (mwh > livre + EPS_FIN) pas.delestage[ville] = (pas.delestage[ville] || 0) + (mwh - livre);
   // Matière : tout ce qui est injecté est produit ; ce qui n'arrive pas (lignes, distribution) est perdu ; le reste est consommé.
   matiere.produire(etat, 'electricite', injecte);
   matiere.perdre(etat, 'electricite', injecte - livre);
@@ -466,9 +467,9 @@ function revueJour(ctx) {
     const s = res.lignes[l.id];
     const charge = Math.min(1, (jour.fluxLignes[l.id] || 0) / Math.max(1, s.cap * 24));
     s.usure = Math.min(1, s.usure + R.usureJour + R.usureChargeJour * charge);
-    s.charge = s.charge * 0.8 + charge * 0.2;
+    s.charge = s.charge * (1 - R.lissageCharge) + charge * R.lissageCharge;
     const sat = (jour.satLignes[l.id] || 0) / regles.pasParJour;
-    s.saturation = s.saturation * 0.8 + sat * 0.2;
+    s.saturation = s.saturation * (1 - R.lissageCharge) + sat * R.lissageCharge;
     s.joursSat = s.saturation > R.seuilSaturation ? s.joursSat + 1 : 0;
     const enCours = g.projets.some((p) => p.ligne === l.id);
     if (enCours) continue;
@@ -476,7 +477,7 @@ function revueJour(ctx) {
     else if (s.joursSat >= R.renfortJours) g.projets.push({ ligne: l.id, genre: 'renfort', part: R.renfortPart });
   }
   // Dépenses moyennes (pour la trésorerie visée).
-  g.depenseMoy = g.depenseMoy * 0.9 + g.depenseJour * 0.1;
+  g.depenseMoy = g.depenseMoy * (1 - R.lissageDepenses) + g.depenseJour * R.lissageDepenses;
   g.depenseJour = 0;
 }
 
@@ -502,7 +503,7 @@ function agirGestionnaire(ctx) {
       complet = false;
       const m = etat.marches[ordres.cleMarche(siege, p)];
       const ref = m.ventes[0] ? m.ventes[0].prix : m.dernierPrix || regles.prixDepart[siege][p];
-      const prix = Math.max(1, Math.floor(ref * 1.25));
+      const prix = Math.max(1, Math.floor(ref * R.majorationAchatMateriaux));
       const qte = Math.min(manque, Math.floor(ordres.argentDisponible(g) / (prix * (1 + taux) + 1)));
       if (qte > 0) ordres.placerOrdre(ctx, g, { ville: siege, produit: p, sens: 'achat', prix, qte });
     }

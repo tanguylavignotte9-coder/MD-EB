@@ -19,8 +19,8 @@ const aleatoire = require('../aleatoire');
 const effets = require('./effets');
 const { remplir } = require('./actus');
 const { heureLocale } = require('../temps-paris');
+const { H } = require('../constantes');
 
-const H = 3600000;
 const EN_COURS = ['rumeur', 'programme', 'actif'];
 
 const tirer = (etat) => aleatoire.suivant(etat, 'rngEvenements');

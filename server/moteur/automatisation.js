@@ -23,6 +23,7 @@
 const ordres = require('./ordres');
 const lieux = require('./lieux');
 const transport = require('./transport');
+const { EPS, EPS_VIDE } = require('../constantes');
 
 const TYPES = ['achat', 'vente', 'transfert'];
 
@@ -90,7 +91,7 @@ function appliquerVente(ctx, ent, r) {
   const marche = etat.marches[ordres.cleMarche(l.ville, r.produit)];
   const actuel = trouverOrdre(etat, ent, r.ordre);
   const dejaEnVente = actuel ? actuel.qte : 0;
-  const q = Math.floor(lieux.disponible(l, r.produit) + dejaEnVente - r.stockMin + 1e-9);
+  const q = Math.floor(lieux.disponible(l, r.produit) + dejaEnVente - r.stockMin + EPS);
   const prix = r.mode === 'aligne' ? prixAligne(etat, ent, marche, r.prix) : r.prix;
   if (actuel && actuel.prix === prix && actuel.qte === q) return noter(r, `En vente : ${q} à ${(prix / 100).toFixed(2)} €.`);
   if (actuel) ordres.annulerOrdre(etat, ent, actuel.id);
@@ -111,7 +112,7 @@ function appliquerTransfert(ctx, ent, r) {
   const stock = lieux.stock(vers, r.produit);
   if (stock >= r.seuil) return noter(r, 'Stock suffisant.');
   const q = Math.min(r.stockCible - stock, lieux.disponible(de, r.produit), lieux.quantiteQuiTient(regles, vers, r.produit));
-  if (q < 1e-6) return noter(r, `Rien à transférer (${de.nom} est vide ou ${vers.nom} est plein).`);
+  if (q < EPS_VIDE) return noter(r, `Rien à transférer (${de.nom} est vide ou ${vers.nom} est plein).`);
   try {
     const fait = transport.transferer(ctx, ent, de, vers, r.produit, q, { partiel: true, forcer: true });
     r.faitJour = (r.faitJour || 0) + fait;

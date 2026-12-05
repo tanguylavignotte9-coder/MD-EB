@@ -13,6 +13,7 @@
  *   4. les problèmes qui partagent un lieu (même ville, même produit, mêmes jours) sont rapprochés.
  */
 
+const { r3 } = require('../utilitaires');
 const quantile = (xs, q) => {
   const s = xs.filter((x) => x !== null && Number.isFinite(x)).sort((a, b) => a - b);
   if (!s.length) return null;
@@ -20,7 +21,6 @@ const quantile = (xs, q) => {
   const a = Math.floor(i);
   return s[a] + (s[Math.min(s.length - 1, a + 1)] - s[a]) * (i - a);
 };
-const r3 = (x) => (x == null || !Number.isFinite(x) ? x : Math.round(x * 1000) / 1000);
 const pc = (x, d = 1) => (x == null || !Number.isFinite(x) ? '—' : `${x >= 0 ? '+' : ''}${(x * 100).toFixed(d).replace('.', ',')} %`);
 const pc0 = (x, d = 1) => (x == null || !Number.isFinite(x) ? '—' : `${(x * 100).toFixed(d).replace('.', ',')} %`);
 

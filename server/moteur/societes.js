@@ -36,6 +36,7 @@ const { definirEtablissement, villesCommerce, fretUnitaire } = require('../deriv
 const distribution = require('./distribution');
 const cessions = require('./cessions');
 const { siteImplantable } = require('../regles');
+const { J } = require('../constantes');
 
 // Vente d'un site fermé à un joueur : la société le retire de ses sites (voir cessions.accepter).
 function retirerSiteVendu(ctx, a) {
@@ -52,7 +53,6 @@ function retirerSiteVendu(ctx, a) {
   if (!soc.sites.length) { soc.statut = 'faillite'; soc.faillT = ctx.t; }
 }
 
-const J = 86400000;
 
 const nombrePrefixe = (rang) => (rang === 1 ? '1er' : `${rang}e`);
 
@@ -81,7 +81,7 @@ function genererIdentite(regles, etat, recette, villeId, temperament, anneeMonde
   }
   const prenom = tirer(etat, I.prenoms);
   const dirigeant = `${prenom} ${tirer(etat, I.noms)}`;
-  const annee = anneeMonde - 8 - Math.floor(aleatoire.suivant(etat, 'rngSoc') * 55);
+  const annee = anneeMonde - regles.parametres.pnj.ageSocieteMinAns - Math.floor(aleatoire.suivant(etat, 'rngSoc') * regles.parametres.pnj.ageSocieteEtendueAns);
   const debut = tirer(etat, I.debuts).replace('{annee}', annee).replace('{ville}', ville.nom).replace('{dirigeant}', dirigeant).replace('{metier}', tirer(etat, I.metiers));
   const histoire = `${debut} ${I.evolutions[temperament.id] || ''}`.trim();
   return { nom, dirigeant, annee, histoire };
@@ -125,9 +125,9 @@ function creerSocietes(regles, etat) {
     const restants = [...defs];
     while (restants.length) {
       const premier = restants.shift();
-      const taille = [1, 1, 2, 2, 3][Math.floor(aleatoire.suivant(etat, 'rngSoc') * 5)];
+      const taille = P.taillesGroupe[Math.floor(aleatoire.suivant(etat, 'rngSoc') * P.taillesGroupe.length)];
       const groupe = [premier];
-      const proches = restants.filter((d) => regles.distances[premier.ville][d.ville] <= (P.rayonGroupeKm || 450)).sort((a, b) => regles.distances[premier.ville][a.ville] - regles.distances[premier.ville][b.ville]);
+      const proches = restants.filter((d) => regles.distances[premier.ville][d.ville] <= P.rayonGroupeKm).sort((a, b) => regles.distances[premier.ville][a.ville] - regles.distances[premier.ville][b.ville]);
       for (const d of proches.slice(0, taille - 1)) { groupe.push(d); restants.splice(restants.indexOf(d), 1); }
       const soc = nouvelleSociete(regles, etat, { recette: recId, ville: premier.ville, temperament: tirerTemperament(regles, etat), anneeMonde: annee, creeT: etat.creeLe });
       for (const d of groupe) rattacher(etat, soc, etat.agents[d.id]);
@@ -267,12 +267,12 @@ function assurerApprovisionnement(ctx, ville, produit) {
   const def = {
     id, genre: 'distributeur', ville, produit, nom: `Négociant en ${p.nom.toLowerCase()} de ${regles.villeParId[ville].nom}`,
     demandeJour: demande, sources: choix.map((s) => ({ ville: s, km: regles.distances[ville][s], fretUnitaire: fretUnitaire(regles, produit, regles.distances[ville][s]) })),
-    cibleStock: Math.max(3, (demande / 24) * D.stockCibleHeures), tresorerieCible: Math.round(demande * regles.prixDepart[ville][produit] * 4),
+    cibleStock: Math.max(D.stockCibleMin, (demande / 24) * D.stockCibleHeures), tresorerieCible: Math.round(demande * regles.prixDepart[ville][produit] * D.tresorerieJoursVentes),
   };
   const agent = distribution.creerDistributeur(regles, def);
   agent.stocks[ville][produit] = 0; // il commence avec un rayon vide : il devra acheter et transporter
   const pop = etat.agents[`pop:${ville}`];
-  const capital = Math.min(def.tresorerieCible, Math.floor(ordres.argentDisponible(pop) * regles.parametres.pnj.partEpargneMax * 4));
+  const capital = Math.min(def.tresorerieCible, Math.floor(ordres.argentDisponible(pop) * regles.parametres.pnj.partEpargneMax * regles.parametres.pnj.capitalNegociantFacteur));
   if (capital > 0) argent.transferer(etat, pop, agent, capital, 'capital_societes');
   etat.agents[id] = agent;
   etat.defsDyn[id] = def;
@@ -320,13 +320,13 @@ function majTension(ctx) {
       const pop = etat.agents[`pop:${v.id}`];
       if (pop.satisfaction && pop.satisfaction[p] !== undefined && d > 0) { sat += d * pop.satisfaction[p]; poidsSat += d; }
       const satV = pop.satisfaction && pop.satisfaction[p];
-      if (d > 0 && ((satV !== undefined && satV < P.tensionSatisfaction - 0.05) || (m.dernierPrix && base && m.dernierPrix / base > P.tensionPrix))) poidsTendu += d;
+      if (d > 0 && ((satV !== undefined && satV < P.tensionSatisfaction - P.tensionEcartVille) || (m.dernierPrix && base && m.dernierPrix / base > P.tensionPrix))) poidsTendu += d;
     }
     const partTendue = (regles.demandeTotale && regles.demandeTotale[p]) ? poidsTendu / regles.demandeTotale[p] : (poids > 0 ? poidsTendu / poids : 0);
     const t = etat.tension[p] || { j: 0, ratio: 1, sat: 1 };
     t.ratio = poids > 0 ? somme / poids : 1;
     t.sat = poidsSat > 0 ? sat / poidsSat : 1;
-    const tendu = t.sat < P.tensionSatisfaction || t.ratio > P.tensionPrix || partTendue >= (P.tensionPartRegionale || 0.2);
+    const tendu = t.sat < P.tensionSatisfaction || t.ratio > P.tensionPrix || partTendue >= P.tensionPartRegionale;
     t.j = tendu ? t.j + 1 : Math.max(0, t.j - 1);
     etat.tension[p] = t;
   }
@@ -340,19 +340,19 @@ function majResultats(ctx) {
     if (a.statut === 'chantier' || a.statut === 'abandonne') continue;
     const h = (a.compte && a.compte.hier) || {};
     const ventes = h.ventes || 0;
-    a.caLisse = (a.caLisse === undefined ? ventes : a.caLisse * 0.9 + ventes * 0.1);
+    a.caLisse = (a.caLisse === undefined ? ventes : a.caLisse * (1 - P.lissageResultats) + ventes * P.lissageResultats);
     // Marge sur les unités VENDUES : chiffre d'affaires − coût de revient complet (salaires, intrants, énergie, entretien, frais fixes) de ces unités.
     // (On ne compte pas les achats de stocks ni la production invendue : ils ne sont ni un gain ni une perte.)
     const margeJ = ventes > 0 ? (ventes - a.coutUnitaire * (h.qVendue || 0)) / ventes : 0;
-    a.margeLisse = a.margeLisse === undefined ? 0.05 : a.margeLisse * 0.9 + margeJ * 0.1;
+    a.margeLisse = a.margeLisse === undefined ? P.margeLisseeDepart : a.margeLisse * (1 - P.lissageResultats) + margeJ * P.lissageResultats;
     if (a.statut === 'actif') {
       const def = regles.pnjParId[a.id];
-      const inactif = (h.production || 0) < 0.03 * def.demandeJour * sites.echelle(a);
+      const inactif = (h.production || 0) < P.seuilInactivite * def.demandeJour * sites.echelle(a);
       a.joursInactif = inactif ? (a.joursInactif || 0) + 1 : 0;
-      a.joursPerte = a.margeLisse < P.fermetureMarge || a.joursInactif >= 20 ? (a.joursPerte || 0) + 1 : 0;
+      a.joursPerte = a.margeLisse < P.fermetureMarge || a.joursInactif >= P.joursInactiviteFermeture ? (a.joursPerte || 0) + 1 : 0;
       a.joursSature = (a.utilisation || 0) >= P.extensionUtilisationMin ? (a.joursSature || 0) + 1 : 0;
     }
-    a.recapCumul = (a.recapCumul || 0) * (1 - 1 / 60);
+    a.recapCumul = (a.recapCumul || 0) * (1 - 1 / P.memoireRecapitalisationsJours);
   }
 }
 
@@ -370,7 +370,7 @@ function fermerSite(ctx, a, def, motif) {
     // Dernier site de ce métier dans le monde : des investisseurs le reprennent (jamais de trou d'approvisionnement d'un coup).
     a.joursPerte = 0;
     a.recapCumul = 0;
-    a.margeLisse = 0.02;
+    a.margeLisse = regles.parametres.pnj.margeLisseeReprise;
     soc.stats.reprises += 1;
     noter(ctx, soc, `${def.nom} (${regles.villeParId[a.ville].nom}) frôle la faillite : des investisseurs locaux la renflouent, c'est le dernier site de ${regles.ressourceParId[a.produit].nom.toLowerCase()} du pays.`, { titre: `${def.nom} sauvée par des investisseurs`, texte: `Dernier site du pays pour ${regles.ressourceParId[a.produit].nom.toLowerCase()}, ${soc.nom} a été renfloué.`, ville: a.ville });
     return;
@@ -437,7 +437,8 @@ function demolirSite(ctx, a, def) {
 function valeurPlaceReprise(ctx, a) {
   const { etat } = ctx;
   const t = etat.tension[a.produit];
-  return t && (t.ratio > 1.05 || t.sat < 0.98 || t.j > 0);
+  const P = ctx.regles.parametres.pnj;
+  return t && (t.ratio > P.repriseTensionPrix || t.sat < P.repriseTensionSatisfaction || t.j > 0);
 }
 
 function reprendreSite(ctx, a, def, soc) {
@@ -449,7 +450,7 @@ function reprendreSite(ctx, a, def, soc) {
   const ancienne = etat.societes.liste[a.societe];
   argent.transferer(etat, popA, popV, prix, 'sites_occasion');
   // Nouveau capital d'exploitation apporté par les investisseurs de la société repreneuse.
-  const capital = Math.min(Math.round(def.tresorerieCible * 0.6), Math.floor(ordres.argentDisponible(popA) * regles.parametres.pnj.partEpargneMax));
+  const capital = Math.min(Math.round(def.tresorerieCible * regles.parametres.pnj.capitalReprisePart), Math.floor(ordres.argentDisponible(popA) * regles.parametres.pnj.partEpargneMax));
   if (capital > 0) argent.transferer(etat, popA, a, capital, 'capital_societes');
   ancienne.sites = ancienne.sites.filter((x) => x !== a.id);
   cessions.retirerOffreSitePnj(etat, a.id);
@@ -458,7 +459,7 @@ function reprendreSite(ctx, a, def, soc) {
   a.temp = soc.temperament;
   a.joursPerte = 0;
   a.recapCumul = 0;
-  a.margeLisse = 0.02;
+  a.margeLisse = regles.parametres.pnj.margeLisseeReprise;
   a.baisse = null;
   soc.sites.push(a.id);
   soc.stats.reprises += 1;
@@ -491,7 +492,7 @@ function societeEligible(ctx, soc, produit) {
 function coutDuProjet(ctx, ville, def, besoin) {
   const { etat, regles } = ctx;
   let c = besoin.cout;
-  for (const [p, q] of Object.entries(besoin.materiaux)) c += q * sites.prixReference(etat, regles, ville, p) * 1.3;
+  for (const [p, q] of Object.entries(besoin.materiaux)) c += q * sites.prixReference(etat, regles, ville, p) * regles.parametres.pnj.majorationEstimationMateriaux;
   return Math.round(c);
 }
 
@@ -532,7 +533,7 @@ function choisirVille(ctx, soc, rec) {
     const m = etat.marches[ordres.cleMarche(v.id, rec.sortie)];
     const base = regles.prixDepart[v.id][rec.sortie];
     const ratio = m.dernierPrix && base ? m.dernierPrix / base : 1;
-    const score = ratio * 100 + (v.id === soc.ville ? 5 : 0) - regles.distances[soc.ville][v.id] / 200;
+    const score = ratio * 100 + (v.id === soc.ville ? regles.parametres.pnj.bonusVilleSiege : 0) - regles.distances[soc.ville][v.id] / regles.parametres.pnj.distancePenaliteKm;
     if (!meilleur || score > meilleur.score) meilleur = { ville: v.id, score };
   }
   return meilleur ? meilleur.ville : null;
@@ -656,15 +657,15 @@ function reagirAuxVoisins(ctx) {
         soc.evite[a.ville] = t + P.oubliRivalJours * J;
         noter(ctx, soc, `Un concurrent s'installe à ${villeNom} sur ${produitNom} : ${soc.nom} cherche un autre marché pour ses prochains projets.`);
       } else if (R.type === 'alliance') {
-        const alliee = Object.values(etat.societes.liste).find((s) => s.id !== soc.id && s.statut === 'active' && !s.transport && !soc.allies.includes(s.id) && s.sites.some((x) => etat.agents[x] && regles.distances[a.ville][etat.agents[x].ville] <= 400));
+        const alliee = Object.values(etat.societes.liste).find((s) => s.id !== soc.id && s.statut === 'active' && !s.transport && !soc.allies.includes(s.id) && s.sites.some((x) => etat.agents[x] && regles.distances[a.ville][etat.agents[x].ville] <= P.rayonAllianceKm));
         if (alliee) {
           soc.allies.push(alliee.id);
           alliee.allies.push(soc.id);
-          a.prixAmi = 0.985;
+          a.prixAmi = P.prixAmi;
           noter(ctx, soc, `Un concurrent s'installe à ${villeNom} : ${soc.nom} s'allie à ${alliee.nom} (achats préférentiels entre voisins, prix d'ami de −1,5 %).`, { titre: `${soc.nom} et ${alliee.nom} s'allient`, texte: `Face à un nouveau concurrent à ${villeNom}, deux sociétés voisines se serrent les coudes.`, ville: a.ville });
         }
       } else if (R.type === 'stock') {
-        a.stockJusquaT = t + 30 * J;
+        a.stockJusquaT = t + P.reactionStockJours * J;
         noter(ctx, soc, `Un concurrent s'installe à ${villeNom} sur ${produitNom} : ${soc.nom} garde ses prix et constitue du stock.`);
       }
     }

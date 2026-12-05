@@ -32,8 +32,8 @@ const ordres = require('./ordres');
 const aleatoire = require('../aleatoire');
 const evenements = require('./evenements');
 const { heureLocale } = require('../temps-paris');
+const { J } = require('../constantes');
 
-const J = 86400000;
 
 function liste(etat) {
   return etat.idsEntreprises.map((id) => etat.agents[id]).filter((e) => e && e.concurrent);
@@ -245,14 +245,14 @@ function revue(ctx, ent) {
   if (ent.statut !== 'active') return;
   ajusterPrix(ctx, ent);
   const pop = etat.agents[ent.proprietaire];
-  // Dividendes : ce qui dépasse 1,2 × le capital revient aux habitants.
-  const surplus = ent.argent - ent.argentEngage - Math.round(1.2 * ent.compta.capital);
+  // Dividendes : ce qui dépasse tresorerieGardeeCapital × le capital revient aux habitants.
+  const surplus = ent.argent - ent.argentEngage - Math.round(C.tresorerieGardeeCapital * ent.compta.capital);
   if (surplus > 0 && pop) {
     argent.transferer(etat, ent, pop, surplus, 'dividendes_concurrents');
     compta.verserDividende(ent, surplus, t);
   }
   if (t - ent.creeLe < C.joursAvantBilan * J) return;
-  const recents = (ent.historique || []).slice(-14);
+  const recents = (ent.historique || []).slice(-C.joursPertesBilan);
   const res = recents.reduce((s, x) => s + x.res, 0);
   if (res < C.seuilRetrait * ent.compta.capital) {
     ent.retrait = true;

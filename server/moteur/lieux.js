@@ -18,8 +18,8 @@
  * nulle part. Un site en CHANTIER (P4) ne reçoit que ses matériaux de construction.
  */
 const { peutTransporter, NOMS_CONDITIONNEMENTS } = require('../regles');
+const { EPS, EPS_RESTE, EPS_VIDE } = require('../constantes');
 
-const EPS = 1e-9;
 
 function lieu(etat, id) {
   if (typeof id !== 'string') return null;
@@ -108,10 +108,10 @@ function ajouter(l, produit, q, valeur) {
 function retirer(l, produit, q) {
   if (!(q > 0)) return 0;
   const avant = stock(l, produit);
-  if (q > avant + 1e-6) throw new Error(`Stock insuffisant de ${produit} dans ${l.id}`);
+  if (q > avant + EPS_VIDE) throw new Error(`Stock insuffisant de ${produit} dans ${l.id}`);
   const valeur = avant > EPS ? (l.valeurs[produit] || 0) * Math.min(1, q / avant) : 0;
   const reste = avant - q;
-  if (reste <= 1e-7) {
+  if (reste <= EPS_RESTE) {
     delete l.stocks[produit];
     delete l.valeurs[produit];
   } else {
@@ -123,7 +123,7 @@ function retirer(l, produit, q) {
 
 function ajouterEngage(l, produit, q) {
   const v = (l.engages[produit] || 0) + q;
-  if (v <= 1e-7) delete l.engages[produit];
+  if (v <= EPS_RESTE) delete l.engages[produit];
   else l.engages[produit] = v;
 }
 
@@ -131,8 +131,8 @@ function reserverPlace(regles, l, produit, q) {
   const r = regles.ressourceParId[produit];
   l.reserve.t += q * r.poidsT;
   l.reserve.m3 += q * r.volumeM3;
-  if (l.reserve.t < 1e-7) l.reserve.t = 0;
-  if (l.reserve.m3 < 1e-7) l.reserve.m3 = 0;
+  if (l.reserve.t < EPS_RESTE) l.reserve.t = 0;
+  if (l.reserve.m3 < EPS_RESTE) l.reserve.m3 = 0;
 }
 
 // Valeur totale de la marchandise du lieu (hors fret appartenant à d'autres).
@@ -163,7 +163,7 @@ function appliquerPertes(regles, l, dtJ, etat = null) {
     if (!taux) continue;
     const libre = disponible(l, p);
     const q = libre * (1 - (1 - taux) ** dtJ);
-    if (q > 1e-9) {
+    if (q > EPS) {
       perdu += retirer(l, p, q);
       if (etat) require('./matiere').perdre(etat, p, q);
     }

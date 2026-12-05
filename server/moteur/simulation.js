@@ -47,6 +47,7 @@ const liquidation = require('./liquidation');
 const cessions = require('./cessions');
 const societes = require('./societes');
 const { ecrireChemin } = require('../regles');
+const { EPS_FIN } = require('../constantes');
 
 const VERSION_ETAT = 5;
 
@@ -135,7 +136,7 @@ function ajouterStructuresP4(regles, etat) {
   etat.convois = [];
   etat.seq.convoi = 0;
   etat.statsConvois = { jour: { convois: 0, vehicules: 0, lots: 0 }, hier: null };
-  for (const nom of Object.keys(regles.parametres.conjoncture || {})) if (!nom.startsWith('_') && etat.cours[nom] === undefined) etat.cours[nom] = 1;
+  for (const nom of Object.keys(regles.parametres.conjoncture)) if (!nom.startsWith('_') && etat.cours[nom] === undefined) etat.cours[nom] = 1;
 }
 
 /*
@@ -348,7 +349,7 @@ class Simulation {
       flux: argent.creerGrandLivre(),
       cours: {},
     };
-    for (const nom of Object.keys(regles.parametres.conjoncture || {})) if (!nom.startsWith('_')) etat.cours[nom] = 1;
+    for (const nom of Object.keys(regles.parametres.conjoncture)) if (!nom.startsWith('_')) etat.cours[nom] = 1;
     etat.flux.jour = heureLocale(etat.dernierPas, regles.parametres.temps.fuseau).date;
     for (const v of regles.villes) {
       for (const p of regles.ressources) etat.marches[ordres.cleMarche(v.id, p.id)] = carnet.creerMarche(v.id, p.id);
@@ -561,12 +562,12 @@ class Simulation {
    * sur le logarithme du cours), bornée entre min et max.
    */
   majConjoncture() {
-    const conj = this.regles.parametres.conjoncture || {};
+    const conj = this.regles.parametres.conjoncture;
     const dtJ = this.regles.parametres.temps.pasMinutes / 1440;
     for (const [nom, c] of Object.entries(conj)) {
       if (nom.startsWith('_')) continue;
       // Tirage gaussien (méthode de Box-Muller) à partir du générateur déterministe.
-      const u1 = Math.max(1e-12, aleatoire.suivant(this.etat));
+      const u1 = Math.max(EPS_FIN, aleatoire.suivant(this.etat));
       const u2 = aleatoire.suivant(this.etat);
       const gauss = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
       let x = Math.log(this.etat.cours[nom] || 1);

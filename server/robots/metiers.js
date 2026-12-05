@@ -19,9 +19,9 @@ const { Robot } = require('./base');
 const lieux = require('../moteur/lieux');
 const transport = require('../moteur/transport');
 const evenements = require('../moteur/evenements');
+const { H } = require('../constantes');
+const { euros } = require('../utilitaires');
 
-const H = 3600000;
-const euros = (c) => Math.round(c) / 100;
 
 // Prix de référence d'un produit dans une ville (dernier cours, sinon meilleure offre).
 function cours(etat, ville, produit) {

@@ -21,9 +21,9 @@ const sauvegardes = require('./sauvegardes');
 const { lireChemin, ecrireChemin } = require('./regles');
 const { euros } = require('./explication');
 const S = require('./securite');
+const { arrondi } = require('./utilitaires');
 
 const PHRASE_REMISE_A_ZERO = 'REMETTRE LE MONDE A ZERO';
-const arrondi = (x, n = 4) => Math.round(x * 10 ** n) / 10 ** n;
 
 function refuser(message, statut = 400) {
   const e = new Error(message);
@@ -101,13 +101,13 @@ class Administration {
     return {
       reglages: R.reglages.map((g) => ({
         chemin: g.chemin, nom: g.nom, unite: g.unite, min: g.min, max: g.max, pas: g.pas, explication: g.explication,
-        valeur: arrondi(lireChemin(R.parametres, g.chemin) * g.echelle), defaut: arrondi(g.defaut * g.echelle),
+        valeur: arrondi(lireChemin(R.parametres, g.chemin) * g.echelle, 4), defaut: arrondi(g.defaut * g.echelle, 4),
         modifie: Object.prototype.hasOwnProperty.call(this.sim.etat.reglages, g.chemin),
       })),
       historique: this.app.stockage.historiqueReglages(50).map((h) => {
         const g = R.reglageParChemin[h.chemin];
         const ech = g ? g.echelle : 1;
-        return { t: h.t, chemin: h.chemin, nom: g ? g.nom : h.chemin, unite: g ? g.unite : '', avant: arrondi(h.avant * ech), apres: arrondi(h.apres * ech), motif: h.motif, par: h.pseudo };
+        return { t: h.t, chemin: h.chemin, nom: g ? g.nom : h.chemin, unite: g ? g.unite : '', avant: arrondi(h.avant * ech, 4), apres: arrondi(h.apres * ech, 4), motif: h.motif, par: h.pseudo };
       }),
     };
   }
@@ -139,8 +139,8 @@ class Administration {
     ecrireChemin(R.parametres, chemin, brut);
     this.app.stockage.noterReglage(t, compte.id, chemin, avant, brut, motifPropre || (valeur === null ? 'Retour à la valeur par défaut' : null));
     this.app.sauver();
-    this.app.journal(`Réglage « ${g.nom} » : ${arrondi(avant * g.echelle)} → ${arrondi(brut * g.echelle)} ${g.unite} (par ${compte.pseudo}).`);
-    return { chemin, valeur: arrondi(brut * g.echelle) };
+    this.app.journal(`Réglage « ${g.nom} » : ${arrondi(avant * g.echelle, 4)} → ${arrondi(brut * g.echelle, 4)} ${g.unite} (par ${compte.pseudo}).`);
+    return { chemin, valeur: arrondi(brut * g.echelle, 4) };
   }
 
   // -------------------------------------------------------------- Événements

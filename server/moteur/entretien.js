@@ -17,11 +17,12 @@ const lieux = require('./lieux');
 const matiere = require('./matiere');
 const automatisation = require('./automatisation');
 const ordres = require('./ordres');
+const { EPS } = require('../constantes');
 
 /** Manque-t-il des matériaux sur place pour cet entretien ? Retourne la liste des manques. */
 function manques(regles, site, need) {
   return Object.entries(need.materiaux)
-    .filter(([p, q]) => lieux.disponible(site, p) + 1e-9 < q)
+    .filter(([p, q]) => lieux.disponible(site, p) + EPS < q)
     .map(([p, q]) => ({ produit: p, requis: q, presents: lieux.disponible(site, p) }));
 }
 
@@ -81,7 +82,7 @@ function programmerEntretien(ctx, ent, site) {
     const existante = ent.regles.find((r) => r.type === 'achat' && r.lieu === site.id && r.produit === p);
     const m = etat.marches[ordres.cleMarche(site.ville, p)];
     const ref = (m && m.dernierPrix) || regles.prixDepart[site.ville][p] || 100;
-    const prix = Math.max(1, Math.round(ref * 1.25));
+    const prix = Math.max(1, Math.round(ref * regles.parametres.usure.majorationAchatMateriaux));
     if (existante) {
       existante.stockCible = Math.max(existante.stockCible, q);
       existante.prix = prix;

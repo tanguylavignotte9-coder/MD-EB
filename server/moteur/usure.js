@@ -19,9 +19,10 @@
  * paie la main-d'œuvre (une entreprise passe par E.payer, un établissement PNJ par argent.transferer).
  */
 
-const borner = (x, min, max) => Math.min(max, Math.max(min, x));
 
 /** Rendement d'un site selon son usure (1 = plein rendement, 0 = à l'arrêt). */
+const { borner } = require('../utilitaires');
+const { EPS } = require('../constantes');
 function rendement(regles, usure) {
   const U = regles.parametres.usure;
   if (usure >= 1) return 0;
@@ -52,7 +53,7 @@ function besoins(regles, typeSite, part) {
   const U = regles.parametres.usure;
   const materiaux = {};
   for (const [p, q] of Object.entries(typeSite.construction.materiaux || {})) {
-    const n = Math.ceil(q * U.materiauxPartConstruction * part - 1e-9);
+    const n = Math.ceil(q * U.materiauxPartConstruction * part - EPS);
     if (n > 0) materiaux[p] = n;
   }
   return { materiaux, cout: Math.round(typeSite.construction.cout * U.coutPartConstruction * part) };
@@ -67,4 +68,4 @@ function etatTexte(regles, usure) {
   return 'Bon état';
 }
 
-module.exports = { rendement, usureDuPas, usureParJour, besoins, etatTexte, borner };
+module.exports = { rendement, usureDuPas, usureParJour, besoins, etatTexte };

@@ -7,7 +7,7 @@
  *     moteur prépare pour la base (bougies, échanges...) est simplement jeté chaque jour ;
  *     (option « mesurer la base » : la base est tenue en mémoire, sauvée toutes les 6 h et compactée
  *     chaque jour comme en production, pour mesurer sa croissance — plus lent) ;
- *   - les robots décident une fois par heure de jeu (comme dans les simulations P3 à P5) ;
+ *   - les robots décident une fois par heure de jeu (comme les robots des jalons P3 à P5) ;
  *   - les mesures sont prises UNE fois par jour, juste après minuit (heure de Paris) ;
  *   - les DIAGNOSTICS sont capturés au moment où un problème apparaît (un essentiel mal servi, un prix
  *     hors bornes) : chaîne d'approvisionnement de ce jour-là, stocks, lots en route, qui a acheté quoi.
@@ -25,8 +25,8 @@ const lieux = require('../moteur/lieux');
 const valorisation = require('../moteur/valorisation');
 const { creerMonde, injecter } = require('./monde');
 const { analyserSimulation } = require('./analyse-simulation');
+const { H } = require('../constantes');
 
-const H = 3600000;
 
 class Arret extends Error {
   constructor() { super('Simulation arrêtée à la demande.'); this.arret = true; }

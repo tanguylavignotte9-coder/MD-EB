@@ -19,6 +19,7 @@ const E = require('../moteur/entreprises');
 const compta = require('../moteur/compta');
 const ordres = require('../moteur/ordres');
 const immobilier = require('../moteur/immobilier');
+const { EPS } = require('../constantes');
 
 class Robot {
   constructor(sim, compteId, pseudo, ville) {
@@ -81,7 +82,7 @@ class Robot {
         const ouverts = ordres.ordresDuLieu(this.etat, ent, s.id);
         for (const [p, m] of Object.entries(immobilier.materiauxManquants(this.R, s))) {
           const enCommande = ouverts.filter((o) => o.produit === p).reduce((a, o) => a + o.qte, 0);
-          const q = Math.ceil(m.manque - enCommande - 1e-9);
+          const q = Math.ceil(m.manque - enCommande - EPS);
           if (q < 1) continue;
           const marche = this.etat.marches[`${s.ville}|${p}`];
           if (!marche.ventes.length) continue;

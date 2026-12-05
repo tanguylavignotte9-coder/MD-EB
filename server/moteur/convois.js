@@ -37,9 +37,8 @@ const { agentPnjVide, appliquerPertesPnj, gererTresorerie, compter } = require('
 const { vehiculePnj } = require('../derivation');
 const aleatoire = require('../aleatoire');
 const lieux = require('./lieux');
+const { H, J, EPS } = require('../constantes');
 
-const H = 3600000;
-const J = 86400000;
 
 // ---------------------------------------------------------------- Flotte : groupes de véhicules identiques
 
@@ -66,7 +65,7 @@ function creerTransporteur(regles, def) {
 }
 
 // Taille d'une « tranche d'âge » : deux groupes du même type dont les âges diffèrent de moins d'une tranche fusionnent.
-const tranche = (regles, typeId) => vieKm(regles, typeId) / 8;
+const tranche = (regles, typeId) => vieKm(regles, typeId) / regles.parametres.flotte.tranchesAge;
 
 /** Ajoute n véhicules (km moyen, usure moyenne) au parc : fusion avec le groupe de même type et d'âge voisin. */
 function ajouterAuParc(regles, agent, typeId, n, km, usure) {
@@ -93,11 +92,11 @@ function initFlottes(regles, etat) {
     const a = etat.agents[def.id];
     for (const [typeId, n] of Object.entries(def.flotteDepart || {})) {
       let reste = n;
-      const parts = n >= 3 ? 3 : 1;
+      const parts = n >= F.groupesDepart ? F.groupesDepart : 1;
       for (let i = 0; i < parts; i++) {
         const m = i === parts - 1 ? reste : Math.floor(n / parts);
         reste -= m;
-        const age = F.ageDepartMax * (0.15 + 0.85 * aleatoire.suivant(etat, 'rngSoc'));
+        const age = F.ageDepartMax * (F.ageDepartMin + (1 - F.ageDepartMin) * aleatoire.suivant(etat, 'rngSoc'));
         const km = Math.round(vieKm(regles, typeId) * age);
         ajouterAuParc(regles, a, typeId, m, km, (km % regles.vehiculeParId[typeId].kmRevision) / regles.vehiculeParId[typeId].kmRevision);
       }
@@ -142,7 +141,7 @@ function planVehicules(regles, agent, typeId, n, km) {
   let reste = n;
   for (const g of [...(agent.flotte[typeId] || [])].sort((a, b) => a.usure - b.usure)) {
     if (reste <= 0) break;
-    if (g.usure + usureAR > 1 + 1e-9) continue;
+    if (g.usure + usureAR > 1 + EPS) continue;
     const m = Math.min(reste, g.n);
     parts.push({ g, n: m });
     reste -= m;
@@ -174,7 +173,7 @@ function payerReel(etat, agent, montant, cle, versOuPuits, interne) {
 
 const temperamentFlotte = (regles, agent) => {
   const t = regles.temperamentParId && regles.temperamentParId[agent.temp];
-  return t && t.flotte ? t.flotte : { renouvellement: 0.75, reserve: 0.1 };
+  return t && t.flotte ? t.flotte : regles.parametres.flotte.temperamentDefaut;
 };
 
 // ---------------------------------------------------------------- Entretien de la flotte (chaque heure)
@@ -194,8 +193,8 @@ function pasFlotte(ctx, agent, def) {
   const enRoute = {};
   for (const c of etat.convois) if (c.transporteur === agent.id) enRoute[c.type] = (enRoute[c.type] || 0) + c.vehicules;
   for (const typeId of new Set([...Object.keys(agent.flotte), ...Object.keys(enRoute), ...Object.keys(agent.pic)])) {
-    agent.pic[typeId] = Math.max(enRoute[typeId] || 0, (agent.pic[typeId] || 0) * (1 - 1 / 168));
-    if (agent.pic[typeId] < 0.05 && !agent.flotte[typeId]) delete agent.pic[typeId];
+    agent.pic[typeId] = Math.max(enRoute[typeId] || 0, (agent.pic[typeId] || 0) * (1 - 1 / F.memoirePicHeures));
+    if (agent.pic[typeId] < F.picOubli && !agent.flotte[typeId]) delete agent.pic[typeId];
   }
   // Révisions : un groupe usé jusqu'au seuil part en révision.
   const pop = etat.agents[`pop:${ville}`];
@@ -257,10 +256,10 @@ function revueFlotte(ctx, agent, def) {
   // 2. Achat : le parc possédé doit couvrir le besoin de pointe × (1 + réserve).
   for (const [typeId, pic] of Object.entries(agent.pic)) {
     const type = regles.vehiculeParId[typeId];
-    const cible = Math.ceil(pic * (1 + tf.reserve) - 1e-9);
+    const cible = Math.ceil(pic * (1 + tf.reserve) - EPS);
     let manque = Math.min(F.achatMaxParJour, cible - nbPossedes(agent, typeId));
     while (manque > 0) {
-      const marge = Math.round(def.tresorerieCible * 0.3);
+      const marge = Math.round(def.tresorerieCible * F.tresorerieGardeeAchat);
       if (ordres.argentDisponible(agent) < type.prixAchat + marge) break;
       argent.detruire(etat, 'equipements', agent, type.prixAchat);
       compter(agent, 'equipements', type.prixAchat);
@@ -280,13 +279,13 @@ function proposerOccasion(ctx, agent, def, typeId, g) {
   const vie = vieKm(regles, typeId);
   etat.seq.vehicule += 1;
   const id = `v${etat.seq.vehicule}`;
-  const residuel = Math.max(0.05, 1 - g.km / vie);
+  const residuel = Math.max(F.valeurResiduelleMin, 1 - g.km / vie);
   const prix = Math.max(100, Math.round(type.prixAchat * residuel * (1 - F.decoteOccasion)));
   const veh = {
     id, ent: agent.id, type: typeId, nom: `${type.nom} d'occasion n°${etat.seq.vehicule}`, mode: 'achat', ville: def.ville, villeAttache: def.ville,
     statut: 'parque', trajet: null, km: Math.round(g.km), usure: g.usure, finRevision: null, revisionAuto: true,
     reservoir: { q: 0, valeur: 0 }, ...lieux.nouveauStock(), fret: [], navette: null,
-    valeurAchat: prix, valeurAmortissable: prix, amortissementAns: type.amortissementAns || 5, amorti: 0,
+    valeurAchat: prix, valeurAmortissable: prix, amortissementAns: type.amortissementAns, amorti: 0,
     restes: {}, stats: { trajets: 0 }, creeLe: t, pnj: true,
   };
   etat.vehicules[id] = veh;
@@ -305,7 +304,7 @@ function agirTransporteur(ctx, agent, def) {
   const { etat, regles, t } = ctx;
   const TP = regles.parametres.transporteursPnj;
   const ville = def.ville;
-  const alpha = 1 - Math.exp(-1 / 24);
+  const alpha = 1 - Math.exp(-1 / TP.lissageConsoHeures);
   agent.consoMoyenne += alpha * (agent.consoHeure - agent.consoMoyenne);
   agent.consoHeure = 0;
   agent.achatsPas = {};
@@ -324,7 +323,7 @@ function agirTransporteur(ctx, agent, def) {
   }
   let carburantVoulu = 0;
   for (const g of Object.values(groupes)) {
-    const n = Math.max(1, Math.ceil(Math.max(g.t / g.type.chargeT, g.m3 / g.type.volumeM3) - 1e-9));
+    const n = Math.max(1, Math.ceil(Math.max(g.t / g.type.chargeT, g.m3 / g.type.volumeM3) - EPS));
     const km = regles.distances[ville][g.destination];
     const plan = planVehicules(regles, agent, g.type.id, n, km);
     const usureMoy = plan.parts.length ? plan.parts.reduce((s, x) => s + x.g.usure * x.n, 0) / Math.max(1, n - plan.loues) : 0;
@@ -344,7 +343,7 @@ function agirTransporteur(ctx, agent, def) {
     const marche = etat.marches[ordres.cleMarche(ville, 'carburant')];
     const meilleure = marche.ventes.find((o) => o.agent !== agent.id);
     if (meilleure) {
-      const prix = Math.ceil(meilleure.prix * 1.02);
+      const prix = Math.ceil(meilleure.prix * regles.parametres.transporteursPnj.surenchereCarburant);
       const taux = regles.parametres.argent.taxeTransaction;
       const q = Math.min(besoin, Math.floor(ordres.argentDisponible(agent) / (prix * (1 + taux) + 1)));
       if (q > 0) ordres.placerOrdre(ctx, agent, { ville, produit: 'carburant', sens: 'achat', prix, qte: q });

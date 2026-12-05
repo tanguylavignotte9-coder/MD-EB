@@ -23,9 +23,9 @@ const argent = require('./argent');
 const ordres = require('./ordres');
 const matiere = require('./matiere');
 const { agentPnjVide, appliquerPertesPnj, gererTresorerie, compter } = require('./producteurs');
+const { H, EPS } = require('../constantes');
+const { borner } = require('../utilitaires');
 
-const H = 3600000;
-const borner = (x, min, max) => Math.min(max, Math.max(min, x));
 
 // Coût d'une unité importée aujourd'hui (centimes) : prix mondial × cours × (1 + frais) + accise.
 function coutImport(ctx, produit) {
@@ -48,7 +48,7 @@ function prixExport(ctx, produit) {
 function cibleImport(regles, def, agent, p) {
   const X = regles.parametres.exterieur;
   const i = def.imports[p];
-  if (i.masse) return Math.max(i.masse / 24 * X.stockCibleHeures * 0.2, (agent.venteMoyenne[p] || 0) * X.stockCibleHeures);
+  if (i.masse) return Math.max(i.masse / 24 * X.stockCibleHeures * X.partCibleMasseMin, (agent.venteMoyenne[p] || 0) * X.stockCibleHeures);
   return (regles.demandeJour[def.ville][p] || 0) / 24 * X.stockSecuriteHeures;
 }
 
@@ -77,7 +77,7 @@ function agirDouane(ctx, agent, def) {
   agent.bloque = !ouvert;
 
   // 1. Ventes de l'heure, péremption.
-  const alpha = 1 - Math.exp(-1 / 24);
+  const alpha = 1 - Math.exp(-1 / X.lissageVentesHeures);
   for (const p of Object.keys(def.imports)) {
     agent.venteMoyenne[p] = (agent.venteMoyenne[p] || 0) + alpha * ((agent.ventesProduit[p] || 0) - (agent.venteMoyenne[p] || 0));
     agent.ventesProduit[p] = 0;
@@ -137,7 +137,7 @@ function agirDouane(ctx, agent, def) {
     let prix;
     if (i.masse) {
       // Correction selon le stock, lissée comme celle des producteurs.
-      const ratioInstant = borner(stock / Math.max(cible, 1e-9), 0, 2);
+      const ratioInstant = borner(stock / Math.max(cible, EPS), 0, 2);
       agent.ratioStock = agent.ratioStock || {};
       const lissage = 1 - Math.exp(-1 / P.lissagePrixHeures);
       agent.ratioStock[p] = agent.ratioStock[p] === undefined ? ratioInstant : agent.ratioStock[p] + lissage * (ratioInstant - agent.ratioStock[p]);

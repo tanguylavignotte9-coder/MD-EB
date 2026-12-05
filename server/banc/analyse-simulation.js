@@ -11,11 +11,10 @@ const argent = require('../moteur/argent');
 const concurrents = require('../moteur/concurrents');
 const { heureLocale } = require('../temps-paris');
 const { etiqueter } = require('./etiquetage');
+const { euros, r3 } = require('../utilitaires');
 
 const moyenne = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const ecartType = (xs) => { const m = moyenne(xs); return xs.length ? Math.sqrt(moyenne(xs.map((x) => (x - m) ** 2))) : 0; };
-const r3 = (x) => (x == null || !Number.isFinite(x) ? x : Math.round(x * 1000) / 1000);
-const euros = (c) => Math.round(c) / 100;
 
 function obj(objectifs, id) {
   return objectifs.objectifs.find((o) => o.id === id) || {};

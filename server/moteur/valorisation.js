@@ -17,6 +17,7 @@
  */
 const lieux = require('./lieux');
 const ordres = require('./ordres');
+const { EPS } = require('../constantes');
 
 /** Prix prudent d'une unité (centimes, non arrondi) et sa décomposition. */
 function prixPrudent(etat, regles, ville, produit) {
@@ -51,7 +52,7 @@ function valeurStocksPrudente(etat, regles, ent) {
   const parCle = {};
   let cout = 0;
   const ajouter = (ville, produit, q, valeurCout) => {
-    if (!(q > 1e-9) || !ville) return;
+    if (!(q > EPS) || !ville) return;
     const cle = `${ville}|${produit}`;
     parCle[cle] = parCle[cle] || { ville, produit, quantite: 0 };
     parCle[cle].quantite += q;
@@ -61,7 +62,7 @@ function valeurStocksPrudente(etat, regles, ent) {
   for (const l of lieuxEnt) {
     const ville = villeDuLieu(l);
     for (const p of Object.keys(l.stocks)) ajouter(ville, p, lieux.stock(l, p), l.valeurs[p] || 0);
-    if (l.reservoir && l.reservoir.q > 1e-9) ajouter(ville, 'carburant', l.reservoir.q, l.reservoir.valeur);
+    if (l.reservoir && l.reservoir.q > EPS) ajouter(ville, 'carburant', l.reservoir.q, l.reservoir.valeur);
   }
   // Marchandise confiée à un transporteur (valorisée dans la ville d'arrivée).
   for (const o of etat.fret.offres) if (o.expediteur === ent.id && o.statut === 'en_route') ajouter(o.destination, o.produit, o.quantite, o.valeurMarchandise);

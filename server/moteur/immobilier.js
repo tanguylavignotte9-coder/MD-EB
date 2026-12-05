@@ -20,14 +20,16 @@ const compta = require('./compta');
 const E = require('./entreprises');
 const matiere = require('./matiere');
 const { siteImplantable } = require('../regles');
+const { borner } = require('../utilitaires');
+const { EPS_VIDE } = require('../constantes');
 
-const borner = (x, min, max) => Math.min(max, Math.max(min, x));
 
 /** Prix d'un emplacement, avec sa décomposition (pour l'infobulle et le wiki). */
 function prixEmplacement(regles, ville, taille, numero) {
   const def = regles.immobilier.emplacements[taille];
-  const fTaille = (ville.population / 500000) ** 0.3;
-  const fVariation = 0.9 + 0.2 * (((numero * 37) % 11) / 10);
+  const I = regles.parametres.immobilier;
+  const fTaille = (ville.population / I.populationReference) ** I.exposantTaille;
+  const fVariation = I.variationMin + I.variationAmplitude * (((numero * 37) % 11) / 10);
   const facteur = fTaille * ville.revenuRelatif * fVariation;
   return {
     prixAchat: Math.round(def.prixAchat * facteur / 100) * 100,
@@ -149,7 +151,7 @@ function construire(ctx, ent, id, typeId, nom = null) {
     finConstruction: aMateriaux ? null : t + type.construction.heures * 3600000,
     employes: 0, etatProd: aMateriaux ? 'chantier' : 'construction', usure: 0, entretienAuto: true,
     ...lieux.nouveauStock(),
-    valeurConstruction: cout, valeurAmortissable: 0, amortissementAns: type.amortissementAns || 10, amorti: 0,
+    valeurConstruction: cout, valeurAmortissable: 0, amortissementAns: type.amortissementAns, amorti: 0,
     production: { pas: 0, jour: 0, hier: 0 }, restes: {},
   };
   etat.sites[sid] = site;
@@ -178,7 +180,7 @@ function creerSiteOccasion(ctx, ent, type, villeId, usure, prix, nom) {
     id: sid, ent: ent.id, type: type.id, nom: nom || `${type.nom} de ${ville.nom}`, ville: villeId, emplacement: eid, statut: 'actif',
     debutConstruction: t, finConstruction: t, employes: 0, etatProd: 'actif', usure, entretienAuto: true,
     ...lieux.nouveauStock(),
-    valeurConstruction: prix - terrain, valeurAmortissable: prix - terrain, amortissementAns: type.amortissementAns || 10, amorti: 0,
+    valeurConstruction: prix - terrain, valeurAmortissable: prix - terrain, amortissementAns: type.amortissementAns, amorti: 0,
     production: { pas: 0, jour: 0, hier: 0 }, restes: {},
   };
   ent.emplacements.push(eid);
@@ -227,7 +229,7 @@ function pasImmobilier(ctx, ent, dtJ) {
     }
     if (e.site) {
       const s = etat.sites[e.site];
-      if (s.statut === 'chantier' && Object.values(materiauxManquants(regles, s)).every((m) => m.manque <= 1e-6)) demarrerTravaux(ctx, ent, s);
+      if (s.statut === 'chantier' && Object.values(materiauxManquants(regles, s)).every((m) => m.manque <= EPS_VIDE)) demarrerTravaux(ctx, ent, s);
       if (s.statut === 'construction' && t >= s.finConstruction) {
         s.statut = 'actif';
         s.etatProd = 'actif';

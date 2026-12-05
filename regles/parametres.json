@@ -66,7 +66,7 @@
   },
 
   "fret": {
-    "_commentaire": "Bourse de fret. Depuis P4, les missions PNJ sont les expéditions RÉELLES des négociants PNJ (marchandise physique, voir distribution et fretPnj) ; les anciennes missions « marchandises diverses » payées par les habitants ne sont plus créées (celles d'une partie migrée vont à leur terme). Rémunération = (fixe + tarif × tonnes × km) × aléa, avec tarif (centimes par tonne-km) = tarifTkmBase + tarifTkmPetitsLots ÷ (tonnes + 1) : les petits lots paient plus cher à la tonne. Livré en retard : seule la part partRetard est payée.",
+    "_commentaire": "Bourse de fret. Depuis P4, les missions PNJ sont les expéditions RÉELLES des négociants PNJ (marchandise physique, voir distribution et fretPnj) ; les anciennes missions « marchandises diverses » payées par les habitants ne sont plus créées (celles d'une partie migrée vont à leur terme). Rémunération = (fixe + tarif × tonnes × km) × aléa, avec tarif (centimes par tonne-km) = tarifTkmBase + tarifTkmPetitsLots ÷ (tonnes + 1) : les petits lots paient plus cher à la tonne. Livré en retard : seule la part partRetard est payée. Constantes sorties du code en V1 (valeurs inchangées) : vitesseReferenceKmH = 70 (vitesse moyenne de référence (km/h) pour la durée de référence d'une mission) ; gardeLotsPnjH = 4 (un lot de négociant PNJ terminé reste affiché ce nombre d'heures (taille de l'état)) ; gardeOffresH = 24 (une autre offre terminée reste affichée ce nombre d'heures).",
     "fixe": 6500,
     "tarifTkmBase": 5.6,
     "tarifTkmPetitsLots": 50,
@@ -75,26 +75,34 @@
     "delaiMinFacteur": 1.5,
     "delaiMaxFacteur": 3,
     "delaiMargeH": 2,
-    "partRetard": 0.5
+    "partRetard": 0.5,
+    "vitesseReferenceKmH": 70,
+    "gardeLotsPnjH": 4,
+    "gardeOffresH": 24
   },
 
   "fretPnj": {
-    "_commentaire": "Expéditions des négociants PNJ. Chaque lot est d'abord publié sur la bourse de fret, réservé aux transporteurs joueurs pendant delaiPublicationH heures ; s'il n'est pas pris, le transporteur PNJ de la ville de départ l'emmène en convoi. Rémunération = tarif de la bourse de fret × un aléa entre fret.aleaMin et fret.aleaMax. Échéance = durée du trajet (camion porteur) × delaiFacteur + delaiMargeH. Au plus lotsOuvertsMaxParNegociant lots ouverts à la fois par négociant (davantage pour un gros négociant : de quoi couvrir 1,5 fois ses ventes pendant delaiPublicationH + 2 heures).",
+    "_commentaire": "Expéditions des négociants PNJ. Chaque lot est d'abord publié sur la bourse de fret, réservé aux transporteurs joueurs pendant delaiPublicationH heures ; s'il n'est pas pris, le transporteur PNJ de la ville de départ l'emmène en convoi. Rémunération = tarif de la bourse de fret × un aléa entre fret.aleaMin et fret.aleaMax. Échéance = durée du trajet (camion porteur) × delaiFacteur + delaiMargeH. Au plus lotsOuvertsMaxParNegociant lots ouverts à la fois par négociant (davantage pour un gros négociant : de quoi couvrir 1,5 fois ses ventes pendant delaiPublicationH + 2 heures). Constantes sorties du code en V1 (valeurs inchangées) : lotsCouvertureVentes = 1.5 (un gros négociant peut avoir de quoi couvrir lotsCouvertureVentes × ses ventes en lots ouverts) ; lotsMargeAttenteH = 2 (heures ajoutées à delaiPublicationH pour ce calcul).",
     "delaiPublicationH": 4,
     "delaiFacteur": 2,
     "delaiMargeH": 8,
-    "lotsOuvertsMaxParNegociant": 6
+    "lotsOuvertsMaxParNegociant": 6,
+    "lotsCouvertureVentes": 1.5,
+    "lotsMargeAttenteH": 2
   },
 
   "transporteursPnj": {
-    "_commentaire": "Transporteurs PNJ (un par ville). Ils emmènent en convoi les lots que personne n'a pris : autant de véhicules loués que nécessaire (le type dépend du conditionnement du produit), aux conditions des joueurs : location et entretien (puits), chauffeurs payés aux habitants de la ville de départ, carburant PHYSIQUE acheté sur le marché de la ville de départ et brûlé en route. Ils gardent un stock de carburant d'environ carburantStockHeures de leur consommation. Un convoi ne part que s'il a son carburant. Ils sont payés par le négociant à la livraison.",
+    "_commentaire": "Transporteurs PNJ (un par ville). Ils emmènent en convoi les lots que personne n'a pris : autant de véhicules loués que nécessaire (le type dépend du conditionnement du produit), aux conditions des joueurs : location et entretien (puits), chauffeurs payés aux habitants de la ville de départ, carburant PHYSIQUE acheté sur le marché de la ville de départ et brûlé en route. Ils gardent un stock de carburant d'environ carburantStockHeures de leur consommation. Un convoi ne part que s'il a son carburant. Ils sont payés par le négociant à la livraison. Constantes sorties du code en V1 (valeurs inchangées) : lissageConsoHeures = 24 (moyenne glissante de la consommation de carburant (heures)) ; surenchereCarburant = 1.02 (prix d'achat du carburant = meilleure offre × surenchereCarburant) ; tresorerieParRacineCentMilleHab = 1500000 (trésorerie visée d'un transporteur = ce montant × racine(population ÷ 100 000)).",
     "vehiculeParConditionnement": { "general": "semi-remorque", "liquide": "camion-citerne", "alimentaire": "citerne-alimentaire", "vrac": "camion-benne" },
     "carburantStockHeures": 24,
-    "tresorerieJours": 4
+    "tresorerieJours": 4,
+    "lissageConsoHeures": 24,
+    "surenchereCarburant": 1.02,
+    "tresorerieParRacineCentMilleHab": 1500000
   },
 
   "usure": {
-    "_commentaire": "P5 : l'usure des sites (joueurs ET établissements PNJ), de 0 (neuf) à 1 (à l'arrêt). Elle monte chaque jour de parJourRepos, plus parJourActivite × le taux d'utilisation du site (production réelle ÷ capacité), le tout × le facteur du type de site (usureFacteur dans sites.json). Jusqu'à seuilGene, aucun effet. Au-delà, le rendement baisse en ligne droite jusqu'à rendementMin à 100 % ; à 100 % le site s'arrête. Un ENTRETIEN remet à neuf une part de l'usure : pour remettre un site tout à fait à neuf (1 → 0), il faut materiauxPartConstruction × les matériaux de sa construction (béton, acier, planches... livrés sur place) et coutPartConstruction × son coût de construction en main-d'œuvre (payée aux habitants de la ville). L'entretien automatique d'un site se déclenche dès que l'usure atteint seuilEntretienAuto, par tranches de partEntretien (si les matériaux sont en stock). alerte = seuil d'alerte affiché au joueur.",
+    "_commentaire": "P5 : l'usure des sites (joueurs ET établissements PNJ), de 0 (neuf) à 1 (à l'arrêt). Elle monte chaque jour de parJourRepos, plus parJourActivite × le taux d'utilisation du site (production réelle ÷ capacité), le tout × le facteur du type de site (usureFacteur dans sites.json). Jusqu'à seuilGene, aucun effet. Au-delà, le rendement baisse en ligne droite jusqu'à rendementMin à 100 % ; à 100 % le site s'arrête. Un ENTRETIEN remet à neuf une part de l'usure : pour remettre un site tout à fait à neuf (1 → 0), il faut materiauxPartConstruction × les matériaux de sa construction (béton, acier, planches... livrés sur place) et coutPartConstruction × son coût de construction en main-d'œuvre (payée aux habitants de la ville). L'entretien automatique d'un site se déclenche dès que l'usure atteint seuilEntretienAuto, par tranches de partEntretien (si les matériaux sont en stock). alerte = seuil d'alerte affiché au joueur. Constantes sorties du code en V1 (valeurs inchangées) : majorationAchatMateriaux = 1.25 (entretien automatique d'un joueur : prix limite d'achat des matériaux = prix de référence × majorationAchatMateriaux).",
     "seuilGene": 0.35,
     "rendementMin": 0.4,
     "parJourRepos": 0.0012,
@@ -104,11 +112,20 @@
     "coutPartConstruction": 0.03,
     "seuilEntretienAuto": 0.3,
     "partEntretien": 0.25,
-    "alerte": 0.6
+    "alerte": 0.6,
+    "majorationAchatMateriaux": 1.25
+  },
+
+  "immobilier": {
+    "_commentaire": "Prix des emplacements (voir aussi regles/immobilier.json) : prix = prix de base × (population ÷ populationReference)^exposantTaille × niveau de revenu de la ville × une variation propre à chaque emplacement, entre variationMin et variationMin + variationAmplitude.",
+    "populationReference": 500000,
+    "exposantTaille": 0.3,
+    "variationMin": 0.9,
+    "variationAmplitude": 0.2
   },
 
   "pnj": {
-    "_commentaire": "P5 : les entreprises PNJ d'approvisionnement (établissements) vivent comme celles des joueurs. Emplacements : chaque ville garde toujours reserveJoueursParTaille emplacements libres de chaque taille (local, terrain) pour les joueurs : un PNJ ne peut pas prendre l'un d'eux. À la création du monde, on ajoute des zones industrielles (zonesMarge emplacements de plus que les besoins des PNJ) pour que les joueurs aient toute la place. Investissement : une pénurie DURABLE d'un produit (la satisfaction des habitants moyenne passe sous tensionSatisfaction, ou le prix dépasse tensionPrix × le prix de départ, pendant au moins tensionJoursMin jours × le facteur du tempérament) pousse une société à investir : un nouveau site (chantier à matériaux livrés) ou l'agrandissement d'un site saturé (utilisation ≥ extensionUtilisationMin pendant extensionJours jours : +extensionPart de capacité). Un nouveau site couvre partDemandeNouveauSite de la demande nationale. Au plus un projet par produit tous les joursEntreProjets jours, et projetsMaxSimultanes en tout. Les investisseurs sont les habitants de la ville : ils apportent le capital (au plus partEpargneMax de leur épargne). Fermeture : un site qui perd plus de |fermetureMarge| de son chiffre d'affaires pendant patienceJours jours (selon le tempérament) est vendu ou fermé ; recapitalisationsMax = nombre de fois où les habitants renflouent une société qui a perdu de l'argent. Un site fermé est proposé d'occasion pendant offreSiteJours jours (prix = valeur nette × (1 − decoteSite)), puis démoli ; ses stocks sont liquidés pendant liquidationJours jours. Rumeurs : voir temperaments.json. fraisFixesParJour = frais fixes d'un établissement (assurances, taxes locales, versés aux habitants) en part de sa valeur de construction par jour.",
+    "_commentaire": "P5 : les entreprises PNJ d'approvisionnement (établissements) vivent comme celles des joueurs. Emplacements : chaque ville garde toujours reserveJoueursParTaille emplacements libres de chaque taille (local, terrain) pour les joueurs : un PNJ ne peut pas prendre l'un d'eux. À la création du monde, on ajoute des zones industrielles (zonesMarge emplacements de plus que les besoins des PNJ) pour que les joueurs aient toute la place. Investissement : une pénurie DURABLE d'un produit (la satisfaction des habitants moyenne passe sous tensionSatisfaction, ou le prix dépasse tensionPrix × le prix de départ, pendant au moins tensionJoursMin jours × le facteur du tempérament) pousse une société à investir : un nouveau site (chantier à matériaux livrés) ou l'agrandissement d'un site saturé (utilisation ≥ extensionUtilisationMin pendant extensionJours jours : +extensionPart de capacité). Un nouveau site couvre partDemandeNouveauSite de la demande nationale. Au plus un projet par produit tous les joursEntreProjets jours, et projetsMaxSimultanes en tout. Les investisseurs sont les habitants de la ville : ils apportent le capital (au plus partEpargneMax de leur épargne). Fermeture : un site qui perd plus de |fermetureMarge| de son chiffre d'affaires pendant patienceJours jours (selon le tempérament) est vendu ou fermé ; recapitalisationsMax = nombre de fois où les habitants renflouent une société qui a perdu de l'argent. Un site fermé est proposé d'occasion pendant offreSiteJours jours (prix = valeur nette × (1 − decoteSite)), puis démoli ; ses stocks sont liquidés pendant liquidationJours jours. Rumeurs : voir temperaments.json. fraisFixesParJour = frais fixes d'un établissement (assurances, taxes locales, versés aux habitants) en part de sa valeur de construction par jour. Constantes sorties du code en V1 (valeurs inchangées) : soldePrixVente = 0.85 (prix de solde du produit d'un site qui ferme = prix de vente × soldePrixVente) ; soldePrixAchat = 0.8 (prix de solde d'un intrant = prix moyen d'achat × soldePrixAchat) ; reactionStockFacteur = 1.4 (réaction « réserves » à un concurrent : stock visé × reactionStockFacteur) ; reactionStockJours = 30 (pendant ce nombre de jours) ; ageSocieteMinAns = 8 (une société PNJ d'origine a été fondée au moins ageSocieteMinAns ans avant le début du monde) ; ageSocieteEtendueAns = 55 (et au plus ageSocieteMinAns + ageSocieteEtendueAns ans avant) ; taillesGroupe = [1,  1,  2,  2,  3] (nombre d'établissements d'une société d'origine, tiré au sort dans cette liste) ; rayonGroupeKm = 450 (les établissements d'une même société sont à moins de rayonGroupeKm km l'un de l'autre) ; capitalNegociantFacteur = 4 (capital d'un nouveau négociant : au plus partEpargneMax × capitalNegociantFacteur de l'épargne des habitants) ; tensionEcartVille = 0.05 (une ville est tendue si sa satisfaction est sous tensionSatisfaction − tensionEcartVille) ; lissageResultats = 0.1 (poids du jour dans le chiffre d'affaires et la marge lissés d'un établissement) ; margeLisseeDepart = 0.05 (marge lissée d'un établissement neuf) ; margeLisseeReprise = 0.02 (marge lissée après une reprise ou une recapitalisation) ; seuilInactivite = 0.03 (un site produisant moins de cette part de sa demande de référence est inactif) ; joursInactiviteFermeture = 20 (après ce nombre de jours d'inactivité, il compte comme perdant de l'argent) ; memoireRecapitalisationsJours = 60 (les recapitalisations sont oubliées progressivement sur environ ce nombre de jours) ; repriseTensionPrix = 1.05 (un site fermé vaut la peine d'être repris si le prix dépasse repriseTensionPrix × le prix de départ) ; repriseTensionSatisfaction = 0.98 (ou si la satisfaction est sous repriseTensionSatisfaction) ; capitalReprisePart = 0.6 (capital apporté au site repris : capitalReprisePart × sa trésorerie visée) ; majorationEstimationMateriaux = 1.3 (coût estimé d'un projet : matériaux au prix de référence × majorationEstimationMateriaux) ; bonusVilleSiege = 5 (choix de la ville d'un projet : bonus de la ville du siège (points)) ; distancePenaliteKm = 200 (choix de la ville d'un projet : un point de pénalité par distancePenaliteKm km) ; rayonAllianceKm = 400 (une entente d'achats se noue avec une société à moins de rayonAllianceKm km) ; prixAmi = 0.985 (prix réservé entre sociétés alliées : prixAmi × le prix).",
     "fraisFixesParJour": 0.00008,
     "reserveJoueursParTaille": 3,
     "zonesMarge": 2,
@@ -134,11 +151,35 @@
     "journalGarde": 10,
     "rivauxGardes": 6,
     "oubliRivalJours": 60,
-    "capitalChantierJours": 5
+    "capitalChantierJours": 5,
+    "soldePrixVente": 0.85,
+    "soldePrixAchat": 0.8,
+    "reactionStockFacteur": 1.4,
+    "reactionStockJours": 30,
+    "ageSocieteMinAns": 8,
+    "ageSocieteEtendueAns": 55,
+    "taillesGroupe": [1,  1,  2,  2,  3],
+    "rayonGroupeKm": 450,
+    "capitalNegociantFacteur": 4,
+    "tensionEcartVille": 0.05,
+    "lissageResultats": 0.1,
+    "margeLisseeDepart": 0.05,
+    "margeLisseeReprise": 0.02,
+    "seuilInactivite": 0.03,
+    "joursInactiviteFermeture": 20,
+    "memoireRecapitalisationsJours": 60,
+    "repriseTensionPrix": 1.05,
+    "repriseTensionSatisfaction": 0.98,
+    "capitalReprisePart": 0.6,
+    "majorationEstimationMateriaux": 1.3,
+    "bonusVilleSiege": 5,
+    "distancePenaliteKm": 200,
+    "rayonAllianceKm": 400,
+    "prixAmi": 0.985
   },
 
   "flotte": {
-    "_commentaire": "P5 : les flottes des transporteurs PNJ. Un transporteur PNJ possède des véhicules rangés par GROUPES de véhicules identiques (même type, même âge) : les coûts, l'usure, la durée de vie et le carburant sont ceux d'un véhicule de joueur, multipliés par le nombre de véhicules du groupe. vieKmRevisions = durée de vie d'un véhicule en nombre de révisions (vie en km = kmRevision × ce nombre) ; un groupe qui atteint reviseSeuil d'usure part en révision (par le moins usé... tous les véhicules garés), au prix et pour la durée du véhicule. Avant un trajet, un véhicule trop usé ne part pas. Renouvellement : à renouvellementPart de sa vie, un véhicule garé est remplacé par un neuf et le vieux est mis en vente sur le marché de l'occasion (décote = valeur résiduelle × (1 − decoteOccasion), pendant dureeOffreOccasionJours jours, au plus offresMaxParTransporteur), puis à la casse (ferraillePart du prix neuf, payé par les habitants). Achat : si les véhicules loués dépassent partLocationAchat des véhicules utilisés ces 7 derniers jours, il en achète (au plus achatMaxParJour par type et par jour) ; il loue seulement en dépannage, aux conditions des joueurs. Au départ du monde, flotteDepart est la part des véhicules nécessaires déjà possédée.",
+    "_commentaire": "P5 : les flottes des transporteurs PNJ. Un transporteur PNJ possède des véhicules rangés par GROUPES de véhicules identiques (même type, même âge) : les coûts, l'usure, la durée de vie et le carburant sont ceux d'un véhicule de joueur, multipliés par le nombre de véhicules du groupe. vieKmRevisions = durée de vie d'un véhicule en nombre de révisions (vie en km = kmRevision × ce nombre) ; un groupe qui atteint reviseSeuil d'usure part en révision (par le moins usé... tous les véhicules garés), au prix et pour la durée du véhicule. Avant un trajet, un véhicule trop usé ne part pas. Renouvellement : à renouvellementPart de sa vie, un véhicule garé est remplacé par un neuf et le vieux est mis en vente sur le marché de l'occasion (décote = valeur résiduelle × (1 − decoteOccasion), pendant dureeOffreOccasionJours jours, au plus offresMaxParTransporteur), puis à la casse (ferraillePart du prix neuf, payé par les habitants). Achat : si les véhicules loués dépassent partLocationAchat des véhicules utilisés ces 7 derniers jours, il en achète (au plus achatMaxParJour par type et par jour) ; il loue seulement en dépannage, aux conditions des joueurs. Au départ du monde, flotteDepart est la part des véhicules nécessaires déjà possédée. Constantes sorties du code en V1 (valeurs inchangées) : tranchesAge = 8 (deux groupes de véhicules dont les âges diffèrent de moins de (vie ÷ tranchesAge) km fusionnent) ; groupesDepart = 3 (une flotte de départ d'au moins groupesDepart véhicules est répartie en groupesDepart groupes d'âges différents) ; ageDepartMin = 0.15 (âge de départ d'un groupe : entre ageDepartMin et 1 × ageDepartMax de la vie du véhicule) ; temperamentDefaut = {\"renouvellement\": 0.75,  \"reserve\": 0.1} (politique de flotte d'un transporteur dont le tempérament n'en précise pas) ; memoirePicHeures = 168 (le pic de véhicules en route est oublié progressivement sur environ ce nombre d'heures) ; picOubli = 0.05 (sous ce pic, un type de véhicule sans flotte est oublié) ; tresorerieGardeeAchat = 0.3 (un transporteur n'achète un véhicule que s'il lui reste cette part de sa trésorerie visée) ; valeurResiduelleMin = 0.05 (valeur résiduelle minimale d'un véhicule d'occasion (part du prix neuf)) ; margeDimensionnement = 1.15 (flotte de départ = besoin estimé × margeDimensionnement × flotteDepart).",
     "vieKmRevisions": 14,
     "reviseSeuil": 0.85,
     "dureeOffreOccasionJours": 21,
@@ -149,21 +190,37 @@
     "achatMaxParJour": 3,
     "flotteDepart": 0.85,
     "ageDepartMax": 0.6,
-    "revueHeure": 5
+    "revueHeure": 5,
+    "tranchesAge": 8,
+    "groupesDepart": 3,
+    "ageDepartMin": 0.15,
+    "temperamentDefaut": {"renouvellement": 0.75,  "reserve": 0.1},
+    "memoirePicHeures": 168,
+    "picOubli": 0.05,
+    "tresorerieGardeeAchat": 0.3,
+    "valeurResiduelleMin": 0.05,
+    "margeDimensionnement": 1.15
   },
 
   "distribution": {
-    "_commentaire": "Négociants PNJ. Dans chaque ville qui consomme plus d'un produit qu'elle n'en produit, un négociant l'achète dans une ville productrice ou un port (au plus sourcesMax sources, les plus proches), le fait transporter et le revend sur le marché de sa ville. Chaque heure, il choisit la source la moins chère, transport compris, et commande de quoi garder environ stockCibleHeures de ses ventes (en comptant ce qui est en route). Il expédie un lot dès qu'il en a au moins lotMinPartVehicule d'un camion, ou au bout de attenteMaxH heures. Prix = coût rendu (achat + transport) × (1 + marge), corrigé selon le stock comme les producteurs.",
+    "_commentaire": "Négociants PNJ. Dans chaque ville qui consomme plus d'un produit qu'elle n'en produit, un négociant l'achète dans une ville productrice ou un port (au plus sourcesMax sources, les plus proches), le fait transporter et le revend sur le marché de sa ville. Chaque heure, il choisit la source la moins chère, transport compris, et commande de quoi garder environ stockCibleHeures de ses ventes (en comptant ce qui est en route). Il expédie un lot dès qu'il en a au moins lotMinPartVehicule d'un camion, ou au bout de attenteMaxH heures. Prix = coût rendu (achat + transport) × (1 + marge), corrigé selon le stock comme les producteurs. Constantes sorties du code en V1 (valeurs inchangées) : lissageVentesHeures = 72 (moyenne glissante des ventes d'un négociant (heures) : il voit au-delà du rythme de la semaine) ; stockCibleMin = 3 (stock visé d'au moins quelques unités (une petite demande doit trouver de quoi acheter)) ; partCibleStockMin = 0.5 (le stock de référence du prix ne descend pas sous cette part du stock cible de départ) ; acheminementMargeH = 24 (heures ajoutées au délai d'acheminement prévu avant de recommander) ; surenchereAchat = 1.02 (prix d'achat du négociant = meilleure offre de la ville source × surenchereAchat) ; poidsCoutAncienHeures = 24 (coût moyen lissé : l'ancien coût pèse au moins ce nombre d'heures de ventes) ; tresorerieJoursVentes = 4 (trésorerie visée d'un négociant = ventes d'un jour × prix × tresorerieJoursVentes).",
     "marge": 0.06,
     "partSecours": 0.2,
     "stockCibleHeures": 48,
     "lotMinPartVehicule": 0.6,
     "attenteMaxH": 12,
-    "sourcesMax": 3
+    "sourcesMax": 3,
+    "lissageVentesHeures": 72,
+    "stockCibleMin": 3,
+    "partCibleStockMin": 0.5,
+    "acheminementMargeH": 24,
+    "surenchereAchat": 1.02,
+    "poidsCoutAncienHeures": 24,
+    "tresorerieJoursVentes": 4
   },
 
   "exterieur": {
-    "_commentaire": "Commerce avec l'étranger, UNIQUEMENT par les ports et les points frontière (voir le champ exterieur de chaque produit). Importer : le négociant du port commande à l'étranger au prix mondial × cours mondial × (1 + fraisImport) (puits « importations ») ; la marchandise arrive après delaiPortH heures dans un port, delaiFrontiereH à une frontière ; il la revend au prix de revient + margeImport. Pour les produits que la France importe en masse (partImport : pétrole, charbon, uranium, une partie du minerai), il vise un stock de stockCibleHeures de ses ventes. Pour les autres, il garde un stock de sécurité de stockSecuriteHeures de la consommation de la ville, vendu au prix de revient + margeSecurite : un plafond aux prix intérieurs. Exporter : le négociant achète sur le marché de sa ville au prix mondial × cours × (1 − fraisExport), au plus exportMaxPartDemande de la consommation nationale par jour ; la marchandise quitte le pays et l'argent payé par l'étranger entre dans l'économie (source « exportations »).",
+    "_commentaire": "Commerce avec l'étranger, UNIQUEMENT par les ports et les points frontière (voir le champ exterieur de chaque produit). Importer : le négociant du port commande à l'étranger au prix mondial × cours mondial × (1 + fraisImport) (puits « importations ») ; la marchandise arrive après delaiPortH heures dans un port, delaiFrontiereH à une frontière ; il la revend au prix de revient + margeImport. Pour les produits que la France importe en masse (partImport : pétrole, charbon, uranium, une partie du minerai), il vise un stock de stockCibleHeures de ses ventes. Pour les autres, il garde un stock de sécurité de stockSecuriteHeures de la consommation de la ville, vendu au prix de revient + margeSecurite : un plafond aux prix intérieurs. Exporter : le négociant achète sur le marché de sa ville au prix mondial × cours × (1 − fraisExport), au plus exportMaxPartDemande de la consommation nationale par jour ; la marchandise quitte le pays et l'argent payé par l'étranger entre dans l'économie (source « exportations »). Constantes sorties du code en V1 (valeurs inchangées) : partCibleMasseMin = 0.2 (stock visé minimal d'un port pour un produit importé en masse : cette part de stockCibleHeures de la masse importée) ; lissageVentesHeures = 24 (moyenne glissante des ventes d'une douane (heures)) ; tresorerieJoursMarge = 3 (trésorerie de départ d'une douane : de quoi payer (délai d'import + tresorerieJoursMarge) jours d'achats).",
     "fraisImport": 0.06,
     "fraisExport": 0.12,
     "delaiPortH": 72,
@@ -174,11 +231,14 @@
     "stockSecuriteHeures": 36,
     "exportMaxPartDemande": 0.05,
     "villesPorts": ["le-havre", "nantes", "bordeaux", "marseille", "dunkerque", "brest"],
-    "villesFrontieres": ["lille", "strasbourg", "metz", "nice"]
+    "villesFrontieres": ["lille", "strasbourg", "metz", "nice"],
+    "partCibleMasseMin": 0.2,
+    "lissageVentesHeures": 24,
+    "tresorerieJoursMarge": 3
   },
 
   "reseau": {
-    "_commentaire": "Réseau électrique national. L'électricité ne se stocke pas et ne voyage pas en camion : à chaque instant, les centrales produisent exactement ce que les sites et les habitants tirent, plus les pertes en ligne (pertes). Les centrales des joueurs sont appelées en premier (elles vendent tout ce qu'elles produisent) ; puis les centrales PNJ par coût croissant (solaire, barrages, nucléaire, charbon). Prix de gros = coût de la centrale la plus chère appelée pendant l'heure précédente × (1 + marge) ; prix rendu = prix de gros ÷ (1 − pertes) + acheminement (lignes et taxes, versé aux habitants de la ville). Une ville ne peut pas tirer plus de raccordementFacteur × sa consommation moyenne : au-delà, délestage.",
+    "_commentaire": "Réseau électrique national. L'électricité ne se stocke pas et ne voyage pas en camion : à chaque instant, les centrales produisent exactement ce que les sites et les habitants tirent, plus les pertes en ligne (pertes). Les centrales des joueurs sont appelées en premier (elles vendent tout ce qu'elles produisent) ; puis les centrales PNJ par coût croissant (solaire, barrages, nucléaire, charbon). Prix de gros = coût de la centrale la plus chère appelée pendant l'heure précédente × (1 + marge) ; prix rendu = prix de gros ÷ (1 − pertes) + acheminement (lignes et taxes, versé aux habitants de la ville). Une ville ne peut pas tirer plus de raccordementFacteur × sa consommation moyenne : au-delà, délestage. Constantes sorties du code en V1 (valeurs inchangées) : prixGrosDefaut = 4000 (prix de gros de départ (c/MWh) si aucune centrale ne fixe le prix marginal) ; prixDetailDefaut = 10000 (prix de détail de départ (c/MWh) dans ce cas) ; tresorerieInitiale = 2000000000 (trésorerie visée minimale du gestionnaire du réseau (centimes)) ; dotationDiviseurEpargne = 20 (dotation de départ du gestionnaire : au plus 1/dotationDiviseurEpargne de l'épargne des habitants) ; lissageCharge = 0.2 (poids du jour dans la charge et la saturation lissées d'une ligne) ; lissageDepenses = 0.1 (poids du jour dans les dépenses moyennes du gestionnaire) ; majorationAchatMateriaux = 1.25 (prix limite d'achat des matériaux d'entretien des lignes = meilleure offre × majorationAchatMateriaux) ; heurePointe = 19 (heure de pointe utilisée pour dimensionner les capacités des centrales).",
     "pertes": 0.03,
     "acheminement": 6000,
     "marge": 0.12,
@@ -201,7 +261,15 @@
     "renfortPart": 0.25,
     "renfortJours": 20,
     "tresorerieJours": 20,
-    "stockJoursMateriaux": 3
+    "stockJoursMateriaux": 3,
+    "prixGrosDefaut": 4000,
+    "prixDetailDefaut": 10000,
+    "tresorerieInitiale": 2000000000,
+    "dotationDiviseurEpargne": 20,
+    "lissageCharge": 0.2,
+    "lissageDepenses": 0.1,
+    "majorationAchatMateriaux": 1.25,
+    "heurePointe": 19
   },
 
   "groupesDemande": {
@@ -213,7 +281,7 @@
   },
 
   "producteurs": {
-    "_commentaire": "Comportement des producteurs PNJ. Les durées sont en heures de jeu. stockCibleHeures : stock de produits finis visé, en heures de ventes (stockCibleHeuresPerissables pour ce qui se perd vite : pain, lait, raisin...). partEpargneLocaleMax : au-delà de cette part de l'épargne de sa ville (trésorerie visée), un établissement PNJ appartient à des actionnaires de toute la France (dividendes et recapitalisations partagés entre toutes les villes). lissagePrixHeures : le prix réagit au stock moyen des dernières heures (et non au stock de l'instant), comme un commerçant qui ne change pas ses étiquettes toutes les cinq minutes.",
+    "_commentaire": "Comportement des producteurs PNJ. Les durées sont en heures de jeu. stockCibleHeures : stock de produits finis visé, en heures de ventes (stockCibleHeuresPerissables pour ce qui se perd vite : pain, lait, raisin...). partEpargneLocaleMax : au-delà de cette part de l'épargne de sa ville (trésorerie visée), un établissement PNJ appartient à des actionnaires de toute la France (dividendes et recapitalisations partagés entre toutes les villes). lissagePrixHeures : le prix réagit au stock moyen des dernières heures (et non au stock de l'instant), comme un commerçant qui ne change pas ses étiquettes toutes les cinq minutes. Constantes sorties du code en V1 (valeurs inchangées) : apportPartEpargneDisponible = 0.05 (une recapitalisation prend au plus cette part de l'épargne disponible des habitants) ; partMargeAchatIntrants = 0.98 (prix maximal payé pour un intrant : cette part de ce que permet le prix de vente) ; lissageVentesHeures = 24 (moyenne glissante des ventes (heures) : lisse le cycle jour/nuit) ; lissageVentesLentesHeures = 72 (moyenne lente des ventes (heures), pour le stock visé : ignore le rythme de la semaine) ; facteurStockRumeur = 1.5 (stock visé × facteurStockRumeur pendant une rumeur (tempérament « stock »)) ; seuilPerissableParJour = 0.05 (un produit qui perd plus que cette part par jour est périssable (stockCibleHeuresPerissables)).",
     "margeCible": 0.10,
     "margeMaxEssentiels": 0.07,
     "partDemandeServie": 0.95,
@@ -232,7 +300,13 @@
     "partDividendeParJour": 2,
     "seuilRecapitalisation": 0.2,
     "ecartDeuxiemeTranche": 0.04,
-    "partDeuxiemeTranche": 0.3
+    "partDeuxiemeTranche": 0.3,
+    "apportPartEpargneDisponible": 0.05,
+    "partMargeAchatIntrants": 0.98,
+    "lissageVentesHeures": 24,
+    "lissageVentesLentesHeures": 72,
+    "facteurStockRumeur": 1.5,
+    "seuilPerissableParJour": 0.05
   },
 
   "conjoncture": {
@@ -253,7 +327,7 @@
   },
 
   "concurrents": {
-    "_commentaire": "Entreprises PNJ concurrentes. Une fois par jour (heureExamen), des investisseurs locaux regardent où la marge est bonne : marge estimée = (prix du produit − intrants au prix du marché − salaires, énergie et loyer d'un site du même type) ÷ prix. Si elle dépasse margeMin, ils fondent une entreprise (capital apporté par les habitants de la ville, au plus partEpargneMax de leur épargne), louent un emplacement (seulement s'il en reste au moins emplacementsLibresMin autres pour les joueurs), aménagent un site et le font tourner avec au plus partEffectifMax de l'effectif maximum. Ils suivent exactement les règles des joueurs (achats sur le marché, plafond anti-accaparement, salaires, loyers, comptabilité, cessation). Après joursAvantBilan jours, ils se retirent si leurs pertes des 14 derniers jours dépassent seuilRetrait × capital. Au plus max entreprises PNJ dans le monde, maxParVille par ville, maxParType du même type de site, et une nouvelle au plus tous les joursEntreCreations jours.",
+    "_commentaire": "Entreprises PNJ concurrentes. Une fois par jour (heureExamen), des investisseurs locaux regardent où la marge est bonne : marge estimée = (prix du produit − intrants au prix du marché − salaires, énergie et loyer d'un site du même type) ÷ prix. Si elle dépasse margeMin, ils fondent une entreprise (capital apporté par les habitants de la ville, au plus partEpargneMax de leur épargne), louent un emplacement (seulement s'il en reste au moins emplacementsLibresMin autres pour les joueurs), aménagent un site et le font tourner avec au plus partEffectifMax de l'effectif maximum. Ils suivent exactement les règles des joueurs (achats sur le marché, plafond anti-accaparement, salaires, loyers, comptabilité, cessation). Après joursAvantBilan jours, ils se retirent si leurs pertes des 14 derniers jours dépassent seuilRetrait × capital. Au plus max entreprises PNJ dans le monde, maxParVille par ville, maxParType du même type de site, et une nouvelle au plus tous les joursEntreCreations jours. Constantes sorties du code en V1 (valeurs inchangées) : tresorerieGardeeCapital = 1.2 (ce qui dépasse tresorerieGardeeCapital × le capital est versé en dividendes aux habitants) ; joursPertesBilan = 14 (le bilan de retrait porte sur les résultats de ces derniers jours).",
     "max": 6,
     "maxParVille": 1,
     "maxParType": 2,
@@ -268,7 +342,9 @@
     "seuilRetrait": -0.05,
     "joursEntreCreations": 3,
     "margePrixAchat": 0.05,
-    "margePrixVente": 0.06
+    "margePrixVente": 0.06,
+    "tresorerieGardeeCapital": 1.2,
+    "joursPertesBilan": 14
   },
 
   "faillite": {
@@ -310,8 +386,10 @@
   },
 
   "population": {
+    "_commentaire": "Habitants (demande). Constantes sorties du code en V1 (valeurs inchangées) : lissageSatisfactionHeures = 6 (moyenne glissante de la satisfaction des habitants (heures)).",
     "bruitDemande": 0.05,
-    "partMaxEpargneEngagee": 0.5
+    "partMaxEpargneEngagee": 0.5,
+    "lissageSatisfactionHeures": 6
   },
 
   "profilsHoraires": {

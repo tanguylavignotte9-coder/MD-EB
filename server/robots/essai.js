@@ -21,8 +21,8 @@ const compta = require('../moteur/compta');
 const lieux = require('../moteur/lieux');
 const transport = require('../moteur/transport');
 const argent = require('../moteur/argent');
+const { H } = require('../constantes');
 
-const H = 3600000;
 
 // ------------------------------------------------------------------ 1. Boulanger
 

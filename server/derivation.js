@@ -18,6 +18,7 @@
  * Ajouter une ville ou un produit = modifier les fichiers JSON ; ce module s'adapte.
  */
 
+const { EPS, TOLERANCE_RELATIVE } = require('./constantes');
 function erreur(message) {
   throw new Error(`Règles invalides : ${message}`);
 }
@@ -108,7 +109,7 @@ function definirEtablissement(r, e) {
     fraisFixesJour: Math.round(fraisFixesJour),
     demandeJour: parJour,
     capaciteParPas: ((e.taille || parJour) / pasJ) * facteur,
-    cibleStock: rec.centrale ? 0 : (parJour / 24) * (r.ressourceParId[rec.sortie].pertesParJour > 0.05 ? P.stockCibleHeuresPerissables : P.stockCibleHeures),
+    cibleStock: rec.centrale ? 0 : (parJour / 24) * (r.ressourceParId[rec.sortie].pertesParJour > P.seuilPerissableParJour ? P.stockCibleHeuresPerissables : P.stockCibleHeures),
     ciblesIntrants: {},
     tresorerieCible: Math.round(parJour * (coutU + (parJour > 0 ? (entretienJour + fraisFixesJour) / parJour : 0)) * facteur * P.tresorerieJours),
   };
@@ -258,7 +259,7 @@ function deriverMonde(r) {
   for (const p of r.ressources) {
     if (p.conditionnement === 'reseau') continue;
     const s = new Set();
-    for (const v of r.villes) if (offre[v.id][p.id] > demande[v.id][p.id] * 1.0001) s.add(v.id);
+    for (const v of r.villes) if (offre[v.id][p.id] > demande[v.id][p.id] * (1 + TOLERANCE_RELATIVE)) s.add(v.id);
     for (const v of villesCommerce(r, p.exterieur && p.exterieur.import)) s.add(v);
     sourcesPossibles[p.id] = [...s];
   }
@@ -366,19 +367,19 @@ function deriverMonde(r) {
       const manque = demande[v.id][p.id] - offre[v.id][p.id];
       // Négociant de SECOURS (P5) : une ville qui produit à peine plus qu'elle ne consomme garde un négociant, qui couvre au moins
       // partSecours de sa demande (une récolte saisonnière, une panne ou un site usé ne doivent pas la laisser sans pain).
-      const secours = demande[v.id][p.id] * (D.partSecours || 0);
+      const secours = demande[v.id][p.id] * D.partSecours;
       const deficit = Math.max(manque, secours);
-      if (!(deficit > demande[v.id][p.id] * 1e-4) || deficit <= 0) continue;
-      if (manque <= 0 && offre[v.id][p.id] >= demande[v.id][p.id] * (1 + (D.partSecours || 0))) continue;
+      if (!(deficit > demande[v.id][p.id] * TOLERANCE_RELATIVE) || deficit <= 0) continue;
+      if (manque <= 0 && offre[v.id][p.id] >= demande[v.id][p.id] * (1 + D.partSecours)) continue;
       // Sources : les villes productrices excédentaires les plus proches (au plus sourcesMax), plus
       // le port d'importation le plus proche (son stock de sécurité, en cas de pénurie).
       const proches = (liste) => liste.filter((s) => s !== v.id).sort((a, b) => r.distances[v.id][a] - r.distances[v.id][b]);
       const portes = villesCommerce(r, p.exterieur && p.exterieur.import);
-      const excedent = sourcesPossibles[p.id].filter((s) => offre[s][p.id] > demande[s][p.id] * 1.0001);
+      const excedent = sourcesPossibles[p.id].filter((s) => offre[s][p.id] > demande[s][p.id] * (1 + TOLERANCE_RELATIVE));
       const choix = proches(excedent).slice(0, D.sourcesMax);
       // (un port qui a lui-même un négociant pour ce produit ne sert pas de secours : on se
       // rachèterait la marchandise entre négociants)
-      const port = proches(portes).find((s) => !choix.includes(s) && !(demande[s][p.id] - offre[s][p.id] > demande[s][p.id] * 1e-4));
+      const port = proches(portes).find((s) => !choix.includes(s) && !(demande[s][p.id] - offre[s][p.id] > demande[s][p.id] * TOLERANCE_RELATIVE));
       if (port) choix.push(port);
       const sources = choix.map((s) => ({ ville: s, km: r.distances[v.id][s], fretUnitaire: fretUnitaire(r, p.id, r.distances[v.id][s]) }));
       if (!sources.length && manque <= 0) continue;
@@ -388,8 +389,8 @@ function deriverMonde(r) {
         nom: `Négociant en ${p.nom.toLowerCase()} de ${v.nom}`,
         demandeJour: deficit, sources,
         // (au moins quelques unités : une petite demande doit quand même trouver de quoi acheter)
-        cibleStock: Math.max(3, (deficit / 24) * D.stockCibleHeures),
-        tresorerieCible: Math.round(deficit * prix[v.id][p.id] * 4),
+        cibleStock: Math.max(D.stockCibleMin, (deficit / 24) * D.stockCibleHeures),
+        tresorerieCible: Math.round(deficit * prix[v.id][p.id] * D.tresorerieJoursVentes),
       };
       r.distributeurs.push(def);
       r.distributeursParVille[v.id].push(def);
@@ -423,7 +424,7 @@ function deriverMonde(r) {
     for (const [pid, i] of Object.entries(imports)) {
       const p = r.ressourceParId[pid];
       const parJour = i.masse || demande[vid][pid] * X.stockSecuriteHeures / 24;
-      tresorerie += parJour * p.exterieur.prixMondial * (X.delaiPortH / 24 + 3);
+      tresorerie += parJour * p.exterieur.prixMondial * (X.delaiPortH / 24 + X.tresorerieJoursMarge);
     }
     for (const [pid, e] of Object.entries(exports)) tresorerie += e.maxJour * r.ressourceParId[pid].exterieur.prixMondial * 2;
     const def = {
@@ -440,7 +441,7 @@ function deriverMonde(r) {
   // Transporteurs PNJ : un par ville.
   r.transporteurs = [];
   for (const v of r.villes) {
-    const def = { id: `transp:${v.id}`, genre: 'transporteur', ville: v.id, nom: `Transports routiers de ${v.nom}`, tresorerieCible: Math.round(1500000 * Math.sqrt(v.population / 100000)) };
+    const def = { id: `transp:${v.id}`, genre: 'transporteur', ville: v.id, nom: `Transports routiers de ${v.nom}`, tresorerieCible: Math.round(r.parametres.transporteursPnj.tresorerieParRacineCentMilleHab * Math.sqrt(v.population / 100000)) };
     r.transporteurs.push(def);
     r.transporteurParVille[v.id] = def;
     r.pnjParId[def.id] = def;
@@ -461,8 +462,8 @@ function dureeHeures(r, typeId, km) {
   const T = r.parametres.transport;
   const type = r.vehiculeParId[typeId];
   const conduite = km / type.vitesseKmH;
-  const repos = Math.max(0, Math.floor((conduite - 1e-9) / T.conduiteMaxJourH));
-  const pauses = Math.max(0, Math.floor((conduite - 1e-9) / T.conduiteAvantPauseH) - repos);
+  const repos = Math.max(0, Math.floor((conduite - EPS) / T.conduiteMaxJourH));
+  const pauses = Math.max(0, Math.floor((conduite - EPS) / T.conduiteAvantPauseH) - repos);
   return conduite + pauses * T.pauseH + repos * T.reposH;
 }
 
@@ -488,7 +489,7 @@ function deriverFlottes(r) {
   for (const t of r.transporteurs) {
     t.flotteDepart = {};
     for (const [typeId, n] of Object.entries(besoin[t.ville] || {})) {
-      const k = Math.floor(n * 1.15 * F.flotteDepart);
+      const k = Math.floor(n * F.margeDimensionnement * F.flotteDepart);
       if (k > 0) t.flotteDepart[typeId] = k;
     }
   }
@@ -517,7 +518,7 @@ function deriverLignes(r) {
       faits.add(u);
       for (const { vers, ligne } of voisins[u]) {
         const d = dist[u] + r.lignes[ligne].km;
-        if (dist[vers] === undefined || d < dist[vers] - 1e-9) { dist[vers] = d; prec[vers] = { de: u, ligne }; }
+        if (dist[vers] === undefined || d < dist[vers] - EPS) { dist[vers] = d; prec[vers] = { de: u, ligne }; }
       }
     }
     r.cheminsElec[a] = {};
@@ -537,7 +538,7 @@ function deriverLignes(r) {
   // Capacité des lignes sans valeur : pointe du soir (19 h, sans soleil), centrales au mérite.
   const plantes = r.etablissements.filter((e) => e.genre === 'centrale').map((e) => {
     const rec = r.recetteParId[e.recette];
-    let cap = e.capaciteParPas * r.pasParHeure * (rec.profilCapacite ? r.profilsHoraires[rec.profilCapacite][19] : 1);
+    let cap = e.capaciteParPas * r.pasParHeure * (rec.profilCapacite ? r.profilsHoraires[rec.profilCapacite][r.parametres.reseau.heurePointe] : 1);
     let cout = rec.salaireParUnite;
     for (const [i, q] of Object.entries(rec.entrees)) cout += q * r.prixDepart[e.ville][i];
     return { ville: e.ville, cap, cout };
@@ -547,8 +548,8 @@ function deriverLignes(r) {
   for (const v of villes) {
     let reste = r.demandeJour[v.id].electricite / 24 * R.pointe;
     for (const p of plantes) {
-      if (reste <= 1e-9) break;
-      if (p.cap <= 1e-9) continue;
+      if (reste <= EPS) break;
+      if (p.cap <= EPS) continue;
       const ch = r.cheminsElec[p.ville][v.id];
       const q = Math.min(p.cap, reste / (1 - ch.pertes - R.pertes));
       p.cap -= q;

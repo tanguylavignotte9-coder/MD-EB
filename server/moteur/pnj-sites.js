@@ -22,9 +22,9 @@ const argent = require('./argent');
 const ordres = require('./ordres');
 const matiere = require('./matiere');
 const U = require('./usure');
+const { J, EPS } = require('../constantes');
+const { borner } = require('../utilitaires');
 
-const borner = (x, min, max) => Math.min(max, Math.max(min, x));
-const J = 86400000;
 
 const echelle = (agent) => agent.echelle || 1;
 
@@ -34,7 +34,7 @@ function besoinsEtablissement(regles, def, agent, part, multiplicateur = null) {
   const mult = multiplicateur === null ? def.k * echelle(agent) : multiplicateur;
   const b = U.besoins(regles, type, part);
   const materiaux = {};
-  for (const [p, q] of Object.entries(b.materiaux)) materiaux[p] = Math.ceil(q * mult - 1e-9);
+  for (const [p, q] of Object.entries(b.materiaux)) materiaux[p] = Math.ceil(q * mult - EPS);
   return { materiaux, cout: Math.round(b.cout * mult) };
 }
 
@@ -43,7 +43,7 @@ function besoinsConstruction(regles, def, part, k) {
   const type = regles.siteParId[def.siteType];
   const materiaux = {};
   for (const [p, q] of Object.entries(type.construction.materiaux || {})) {
-    const n = Math.ceil(q * k * part - 1e-9);
+    const n = Math.ceil(q * k * part - EPS);
     if (n > 0) materiaux[p] = n;
   }
   return { materiaux, cout: Math.round(type.construction.cout * k * part), heures: type.construction.heures };
@@ -57,7 +57,7 @@ function prixReference(etat, regles, ville, produit) {
   const ref = meilleure ? meilleure.prix : m.dernierPrix || depart;
   // Garde-fou : jamais plus de plafondAchatMateriaux × le prix de départ. Sans lui, un acheteur qui paie 25 % au-dessus
   // du dernier prix et un vendeur qui s'aligne sur l'acheteur s'emballent (le béton a ainsi atteint 900 000 € dans un essai).
-  return Math.min(ref, depart * ((regles.parametres.pnj && regles.parametres.pnj.plafondAchatMateriaux) || 3));
+  return Math.min(ref, depart * regles.parametres.pnj.plafondAchatMateriaux);
 }
 
 /*
@@ -72,11 +72,11 @@ function acheterMateriaux(ctx, agent, need) {
   let complet = true;
   for (const [p, q] of Object.entries(need)) {
     const present = Math.max(0, ordres.stock(agent, agent.ville, p));
-    const manque = Math.ceil(q - present - 1e-9);
+    const manque = Math.ceil(q - present - EPS);
     if (manque <= 0) continue;
     complet = false;
     const ref = prixReference(etat, regles, agent.ville, p);
-    const prix = Math.max(1, Math.floor(ref * (P.majorationAchatMateriaux || 1.25)));
+    const prix = Math.max(1, Math.floor(ref * P.majorationAchatMateriaux));
     const qte = Math.min(manque, Math.floor(ordres.argentDisponible(agent) / (prix * (1 + taux) + 1)));
     if (qte > 0) ordres.placerOrdre(ctx, agent, { ville: agent.ville, produit: p, sens: 'achat', prix, qte });
   }
@@ -111,7 +111,7 @@ function vieillir(ctx, agent, def) {
   const { regles, dtH } = ctx;
   if (agent.statut !== 'actif') return;
   const type = regles.siteParId[def.siteType];
-  const capacite = Math.max(1e-9, def.capaciteParPas * echelle(agent));
+  const capacite = Math.max(EPS, def.capaciteParPas * echelle(agent));
   const utilisation = agent.productionPas / capacite;
   agent.usure = Math.min(1, (agent.usure || 0) + U.usureDuPas(regles, type, utilisation, dtH / 24).total);
 }
@@ -196,7 +196,7 @@ function pasLiquidation(ctx, agent, def) {
     const dispo = Math.floor(ordres.stockDisponible(agent, ville, p));
     if (dispo <= 0) continue;
     // Prix de solde : un peu sous le prix habituel, jamais en dessous de la moitié du coût de revient (pas de bradage à 1 centime).
-    const base = p === agent.produit ? agent.prixVente * 0.85 : (agent.prixMoyenAchat[p] || prixReference(etat, regles, ville, p)) * 0.8;
+    const base = p === agent.produit ? agent.prixVente * regles.parametres.pnj.soldePrixVente : (agent.prixMoyenAchat[p] || prixReference(etat, regles, ville, p)) * regles.parametres.pnj.soldePrixAchat;
     const prix = Math.max(1, Math.floor(Math.max(base, p === agent.produit ? agent.coutUnitaire * 0.5 : 0)));
     ordres.placerOrdre(ctx, agent, { ville, produit: p, sens: 'vente', prix, qte: dispo });
     void q;

@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { deriverMonde, villesCommerce } = require('./derivation');
+const { EPS_VIDE } = require('./constantes');
 
 const DOSSIER_REGLES = path.join(__dirname, '..', 'regles');
 const CONDITIONNEMENTS = ['general', 'liquide', 'alimentaire', 'vrac', 'reseau'];
@@ -166,7 +167,7 @@ function chargerRegles(options = {}) {
     }
     if (!Array.isArray(c.tranches)) erreur(`tranches de demande manquantes pour ${p.id}`);
     const somme = c.tranches.reduce((a, tr) => a + tr.part, 0);
-    if (Math.abs(somme - 1) > 1e-6) erreur(`les parts des tranches de demande de ${p.id} doivent faire 1 (actuellement ${somme})`);
+    if (Math.abs(somme - 1) > EPS_VIDE) erreur(`les parts des tranches de demande de ${p.id} doivent faire 1 (actuellement ${somme})`);
     r.produitsConsommes.push(p.id);
   }
 

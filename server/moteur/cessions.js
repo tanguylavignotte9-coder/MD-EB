@@ -26,8 +26,8 @@ const matiere = require('./matiere');
 const ordres = require('./ordres');
 // (chargé à l'usage : immobilier dépend lui aussi de ce module)
 const immobilier = () => require('./immobilier');
+const { J, TOLERANCE_RELATIVE } = require('../constantes');
 
-const J = 86400000;
 
 const vncVehicule = (v) => (v.mode === 'achat' ? Math.max(0, Math.round(v.valeurAchat - v.amorti)) : 0);
 const vncSite = (s) => (s ? Math.max(0, Math.round(s.valeurConstruction - s.amorti)) : 0);
@@ -204,7 +204,7 @@ function accepter(ctx, acheteur, id) {
   if (o.genre === 'site-pnj') {
     const def = regles.pnjParId[vendeur.id];
     const type = regles.siteParId[def.siteType];
-    if (def.k > 1.0001) throw new Error("Ce site est bien trop grand pour un joueur : il ne peut être repris que par une société.");
+    if (def.k > 1 + TOLERANCE_RELATIVE) throw new Error("Ce site est bien trop grand pour un joueur : il ne peut être repris que par une société.");
     argent.transferer(etat, acheteur, etat.agents[`pop:${vendeur.ville}`], o.prix, 'sites_occasion');
     immobilier().creerSiteOccasion(ctx, acheteur, type, vendeur.ville, vendeur.usure || 0, o.prix, def.nom);
     require('./societes').retirerSiteVendu(ctx, vendeur);

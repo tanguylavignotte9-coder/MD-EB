@@ -14,6 +14,7 @@
  * Le composant d'infobulle du client sait afficher n'importe quel objet de ce format.
  */
 
+const { euros } = require('./utilitaires');
 function explique(v, u, lignes = [], wiki = null, titre = null) {
   const e = { v, u, l: lignes.filter(Boolean) };
   if (wiki) e.w = wiki;
@@ -33,6 +34,5 @@ function ligne(t, v = null, u = null, op = null, wiki = null) {
 }
 
 // Centimes → euros (nombre), arrondi au centime.
-const euros = (c) => Math.round(c) / 100;
 
 module.exports = { explique, ligne, euros };

@@ -28,8 +28,8 @@ const lieux = require('./lieux');
 const matiere = require('./matiere');
 const ordres = require('./ordres');
 const cessions = require('./cessions');
+const { H, EPS } = require('../constantes');
 
-const H = 3600000;
 
 const RAISONS = {
   faillite: 'faillite (cessation d\'activité prolongée)',
@@ -88,7 +88,7 @@ function vendreStocks(ctx, ent, l) {
   const F = regles.parametres.faillite;
   let encaisse = 0;
   for (const p of Object.keys(l.stocks)) {
-    const q = Math.floor(lieux.disponible(l, p) + 1e-9);
+    const q = Math.floor(lieux.disponible(l, p) + EPS);
     const m = etat.marches[ordres.cleMarche(l.ville, p)];
     if (q < 1 || !m || !l.ville) continue;
     const plancher = Math.max(1, Math.ceil((m.dernierPrix || 1) * F.prixPlancherLiquidation));

@@ -26,16 +26,16 @@ const aleatoire = require('../aleatoire');
 const { peutTransporter, NOMS_CONDITIONNEMENTS } = require('../regles');
 // distribution.js utilise ce module : on le charge à la demande pour éviter une dépendance circulaire.
 const distribution = () => require('./distribution');
+const { H, EPS } = require('../constantes');
 
-const H = 3600000;
 const OFFRES_MAX_PAR_ENTREPRISE = 10;
 
 // Durée de référence d'un trajet pour fixer les échéances (camion porteur).
 function dureeReference(regles, km) {
   const T = regles.parametres.transport;
-  const conduite = km / 70;
-  const repos = Math.max(0, Math.floor((conduite - 1e-9) / T.conduiteMaxJourH));
-  const pauses = Math.max(0, Math.floor((conduite - 1e-9) / T.conduiteAvantPauseH) - repos);
+  const conduite = km / regles.parametres.fret.vitesseReferenceKmH;
+  const repos = Math.max(0, Math.floor((conduite - EPS) / T.conduiteMaxJourH));
+  const pauses = Math.max(0, Math.floor((conduite - EPS) / T.conduiteAvantPauseH) - repos);
   return conduite + pauses * T.pauseH + repos * T.reposH;
 }
 
@@ -100,7 +100,7 @@ function publierOffre(ctx, ent, { depuis, vers, produit, quantite, remuneration,
   const r = regles.ressourceParId[produit];
   if (!r) throw new Error('Produit inconnu.');
   if (!Number.isInteger(quantite) || quantite <= 0) throw new Error('Quantité incorrecte.');
-  if (quantite > lieux.disponible(A, produit) + 1e-9) throw new Error(`Stock disponible insuffisant dans ${A.nom}.`);
+  if (quantite > lieux.disponible(A, produit) + EPS) throw new Error(`Stock disponible insuffisant dans ${A.nom}.`);
   if (!Number.isInteger(remuneration) || remuneration <= 0) throw new Error('Rémunération incorrecte.');
   if (E.argentDisponible(ent) < remuneration) throw new Error('Trésorerie insuffisante pour bloquer la rémunération.');
   if (etat.fret.offres.filter((o) => o.expediteur === ent.id && o.statut === 'ouverte').length >= OFFRES_MAX_PAR_ENTREPRISE) throw new Error(`Au plus ${OFFRES_MAX_PAR_ENTREPRISE} offres ouvertes par entreprise.`);
@@ -180,13 +180,13 @@ function accepterOffre(ctx, ent, offre, veh) {
     throw new Error(`Il faut ${NOMS_CONDITIONNEMENTS[ressource ? ressource.conditionnement : 'general']} pour ce chargement.`);
   }
   const libre = lieux.placeLibre(regles, veh);
-  if (offre.pnj && (offre.t > libre.t + 1e-9 || offre.m3 > libre.m3 + 1e-9)) {
+  if (offre.pnj && (offre.t > libre.t + EPS || offre.m3 > libre.m3 + EPS)) {
     // Lot d'un négociant : on prend ce qui tient, le reste reste proposé.
-    const tient = Math.floor(Math.min(libre.t / ressource.poidsT, libre.m3 / ressource.volumeM3) + 1e-9);
+    const tient = Math.floor(Math.min(libre.t / ressource.poidsT, libre.m3 / ressource.volumeM3) + EPS);
     if (tient < 1) throw new Error(`Plus de place dans ${veh.nom}.`);
     couperLot(ctx, offre, tient);
   }
-  if (offre.t > libre.t + 1e-9 || offre.m3 > libre.m3 + 1e-9) throw new Error(`Pas assez de place dans ${veh.nom} (${offre.t} t et ${offre.m3} m³ nécessaires).`);
+  if (offre.t > libre.t + EPS || offre.m3 > libre.m3 + EPS) throw new Error(`Pas assez de place dans ${veh.nom} (${offre.t} t et ${offre.m3} m³ nécessaires).`);
   if (offre.pnj) {
     distribution().chargerLot(etat.agents[offre.expediteur], offre);
   } else if (offre.produit) {
@@ -272,7 +272,7 @@ function pasFret(ctx) {
   }
   // Ménage : on oublie les offres terminées depuis plus de 24 h.
   if (etat.fret.offres.length > 0 && etat.nbPas % 12 === 0) {
-    etat.fret.offres = etat.fret.offres.filter((o) => o.statut === 'ouverte' || o.statut === 'en_route' || t - o.finT < (o.pnj ? 4 : 24) * H); // P5 : un lot PNJ terminé ne sert qu'à l'affichage de la bourse : 4 h suffisent (l'état tient sous 3 Mo)
+    etat.fret.offres = etat.fret.offres.filter((o) => o.statut === 'ouverte' || o.statut === 'en_route' || t - o.finT < (o.pnj ? ctx.regles.parametres.fret.gardeLotsPnjH : ctx.regles.parametres.fret.gardeOffresH) * H); // P5 : un lot PNJ terminé ne sert qu'à l'affichage de la bourse : 4 h suffisent (l'état tient sous 3 Mo)
   }
 }
 

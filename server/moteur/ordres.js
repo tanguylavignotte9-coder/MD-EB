@@ -19,6 +19,7 @@ const carnet = require('./carnet');
 const argent = require('./argent');
 const lieux = require('./lieux');
 const compta = require('./compta');
+const { EPS, EPS_RESTE } = require('../constantes');
 
 const cleMarche = (ville, produit) => `${ville}|${produit}`;
 
@@ -229,14 +230,14 @@ function placerOrdre(ctx, agent, { ville, produit, sens, prix, qte, lieu = null,
       // P4 : les matériaux livrés à un chantier (mis en œuvre dans le bâtiment, jamais revendus)
       // échappent au plafond anti-accaparement, dans la limite de ce qui manque au chantier.
       const manqueChantier = l.statut === 'chantier' ? resteChantier(etat, regles, agent, l, produit) : null;
-      if (manqueChantier !== null && qte > manqueChantier + 1e-9) throw new Error(`Ce chantier n'a plus besoin que de ${Math.max(0, Math.floor(manqueChantier))} unités de ce matériau (ordres ouverts compris).`);
+      if (manqueChantier !== null && qte > manqueChantier + EPS) throw new Error(`Ce chantier n'a plus besoin que de ${Math.max(0, Math.floor(manqueChantier))} unités de ce matériau (ordres ouverts compris).`);
       const qa = quotaAchat(etat, regles, agent, ville, produit);
       if (manqueChantier === null && qte > qa.reste) throw new Error(`Règle anti-accaparement : vous pouvez encore acheter ${qa.reste} unités sur ce marché aujourd'hui (plafond ${qa.quota} par jour).`);
-      if (!reservoir && qte > lieux.quantiteQuiTient(regles, l, produit) + 1e-9) throw new Error('Pas assez de place dans ce lieu pour cette quantité.');
+      if (!reservoir && qte > lieux.quantiteQuiTient(regles, l, produit) + EPS) throw new Error('Pas assez de place dans ce lieu pour cette quantité.');
     }
   } else if (sens === 'vente') {
     const dispo = ent ? lieux.disponible(l, produit) : stockDisponible(agent, ville, produit);
-    if (qte > dispo + 1e-9) throw new Error(ent ? 'Stock disponible insuffisant dans ce lieu.' : 'Stock disponible insuffisant dans cette ville.');
+    if (qte > dispo + EPS) throw new Error(ent ? 'Stock disponible insuffisant dans ce lieu.' : 'Stock disponible insuffisant dans cette ville.');
   } else {
     throw new Error('Sens inconnu.');
   }
@@ -278,8 +279,8 @@ function placerOrdre(ctx, agent, { ville, produit, sens, prix, qte, lieu = null,
 function liberer(l, unite, q) {
   l.reserve.t = Math.max(0, l.reserve.t - unite.t * q);
   l.reserve.m3 = Math.max(0, l.reserve.m3 - unite.m3 * q);
-  if (l.reserve.t < 1e-7) l.reserve.t = 0;
-  if (l.reserve.m3 < 1e-7) l.reserve.m3 = 0;
+  if (l.reserve.t < EPS_RESTE) l.reserve.t = 0;
+  if (l.reserve.m3 < EPS_RESTE) l.reserve.m3 = 0;
 }
 
 function annulerOrdre(etat, agent, id) {
