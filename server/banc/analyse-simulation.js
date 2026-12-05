@@ -311,7 +311,7 @@ function analyserSimulation(brut, objectifs) {
   });
   const journal = socs.flatMap((x) => x.journal.map((e) => ({ t: e.t, texte: e.texte }))).filter((e) => /faillite|ferm|reprend|reprise|ouvr|agrandi/i.test(e.texte)).sort((a, b) => a.t - b.t);
   const pnj = {
-    creations: pf.ouverts - pnj0.ouverts, extensions: pf.extensions, fermetures: pf.fermetures, reprises: pf.reprises, faillites: pf.faillites - pnj0.faillites, actives: pf.actives, total: pf.total,
+    creations: pf.ouverts - pnj0.ouverts, extensions: pf.extensions, fermetures: pf.fermetures, reprises: pf.reprises, renflouements: pf.renflouements || 0, faillites: pf.faillites - pnj0.faillites, actives: pf.actives, total: pf.total,
     parTemperament, journal: journal.slice(-12).map((e) => ({ jour: lab.jourDe(e.t), texte: e.texte })),
     concurrents: etat.idsEntreprises.map((id) => etat.agents[id]).filter((e) => e && e.concurrent).length,
   };

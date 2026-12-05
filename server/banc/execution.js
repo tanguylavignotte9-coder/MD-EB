@@ -24,6 +24,7 @@ const ordres = require('../moteur/ordres');
 const lieux = require('../moteur/lieux');
 const valorisation = require('../moteur/valorisation');
 const { creerMonde, injecter } = require('./monde');
+const { produitsDirects } = require('./etiquetage');
 const { analyserSimulation } = require('./analyse-simulation');
 const { H } = require('../constantes');
 
@@ -79,12 +80,25 @@ function executerSimulation(job, options = {}) {
   const cats = new WeakMap();
   const cat = (a) => { let c = cats.get(a); if (!c) { c = categorie(a); cats.set(a, c); } return c; };
   let echangesJour = new Map();
-  sim.surEchange = (e) => {
+  // Coût de l'instrumentation du banc (ce que le jeu ne calcule pas) : mesuré pour le dire dans le rapport.
+  // Le crochet des échanges est appelé ~130 000 fois par jour : on n'en chronomètre qu'un appel sur
+  // ECHANTILLON_ECHANGES (chronométrer chaque appel coûterait plus que le crochet lui-même).
+  const ECHANTILLON_ECHANGES = 32;
+  const instru = { echangesAppels: 0, echangesMsEchantillon: 0, relevesMs: 0, suiviMs: 0 };
+  const noter = (cle, debut) => { instru[cle] += Number(process.hrtime.bigint() - debut) / 1e6; };
+  const compterEchange = (e) => {
     let m = echangesJour.get(e.marche);
     if (!m) { m = { a: {}, v: {} }; echangesJour.set(e.marche, m); }
     const ca = cat(e.acheteur); const cv = cat(e.vendeur);
     m.a[ca] = (m.a[ca] || 0) + e.q;
     m.v[cv] = (m.v[cv] || 0) + e.q;
+  };
+  sim.surEchange = (e) => {
+    instru.echangesAppels += 1;
+    if (instru.echangesAppels % ECHANTILLON_ECHANGES) { compterEchange(e); return; }
+    const debut = process.hrtime.bigint();
+    compterEchange(e);
+    noter('echangesMsEchantillon', debut);
   };
   const echangesDe = (ville, produit) => {
     const m = echangesJour.get(etat.marches[`${ville}|${produit}`]);
@@ -229,6 +243,16 @@ function executerSimulation(job, options = {}) {
     };
   }
 
+  // Coût moyen du stock d'un vendeur (ce qu'il a payé ou dépensé par unité) : coût de revient d'un PNJ,
+  // coût rendu d'un négociant, coût moyen du stock du site ou du véhicule d'un joueur.
+  function coutVendeur(o, produit) {
+    const a = etat.agents[o.agent];
+    if (!a) return null;
+    if (a.type === 'entreprise') { const l = etat.sites[o.lieu] || etat.vehicules[o.lieu]; return l ? Math.round(lieux.coutMoyen(l, produit)) : null; }
+    const c = a.coutRendu !== undefined ? a.coutRendu : a.coutUnitaire;
+    return c === undefined || c === null ? null : Math.round(c);
+  }
+
   function diagnostic(ville, produit, jour, raison) {
     const m = etat.marches[`${ville}|${produit}`];
     const pop = etat.agents[`pop:${ville}`];
@@ -237,15 +261,72 @@ function executerSimulation(job, options = {}) {
       servi: pop.besoinHier && pop.besoinHier[produit] ? Math.round((pop.consoHier[produit] / pop.besoinHier[produit]) * 1000) / 1000 : null,
       besoin: pop.besoinHier ? Math.round(pop.besoinHier[produit] || 0) : null,
       prix: m.dernierPrix, prixDepart: R.prixDepart[ville][produit],
-      offresVente: m.ventes.slice(0, 3).map((o) => ({ prix: o.prix, q: Math.round(o.qte * 10) / 10, qui: cat(etat.agents[o.agent] || {}) })),
+      offresVente: m.ventes.slice(0, 3).map((o) => ({ prix: o.prix, q: Math.round(o.qte * 10) / 10, qui: cat(etat.agents[o.agent] || {}), cout: coutVendeur(o, produit) })),
+      offreTotale: Math.round(m.ventes.reduce((a, o) => a + o.qte, 0) * 10) / 10,
+      vendeurs: new Set(m.ventes.map((o) => o.agent)).size,
       echangesDuJour: echangesDe(ville, produit),
       chaine: R.ressourceParId[produit].conditionnement === 'reseau' ? { electricite: electricite(ville) } : sourcesLocales(ville, produit, 1),
     };
     return d;
   }
 
+  // ---- Changements de statut des établissements PNJ (fermetures, reprises...), jour par jour.
+  const statutsPnj = new Map();
+  const transitionsPnj = [];
+  function suivreStatutsPnj(d) {
+    for (const a of Object.values(etat.agents)) {
+      if (a.type !== 'pnj' || !a.produit || !a.statut) continue;
+      const avant = statutsPnj.get(a.id);
+      if (avant !== undefined && avant !== a.statut && transitionsPnj.length < 2000) transitionsPnj.push({ jour: d, id: a.id, ville: a.ville, produit: a.produit, de: avant, vers: a.statut });
+      statutsPnj.set(a.id, a.statut);
+    }
+  }
+
+  // ---- Retour lent des prix : joursMax jours après la fin d'un événement, pour les marchés qu'il visait
+  // directement et qui ne sont pas revenus à ±tolerance de leur niveau d'avant, on capture le prix, le coût
+  // du stock des vendeurs, l'offre et les sites PNJ fermés pendant l'événement.
+  const oPR = objectifs.objectifs.find((o) => o.id === 'prix.recuperation') || {};
+  const recuperationsVues = new Set();
+  const jourDe = (t) => { let k = 1; while (k + 1 < debutsJours.length && debutsJours[k + 1] <= t) k += 1; return k; };
+  function capturerRetoursLents(d) {
+    if (!oPR.joursMax) return;
+    for (const ev of evenementsVus.values()) {
+      if (recuperationsVues.has(ev.id) || !ev.finT || ev.finT > etat.dernierPas) continue;
+      const d1 = jourDe(ev.debutT); const d2 = jourDe(ev.finT);
+      if (d < d2 + oPR.joursMax) continue;
+      recuperationsVues.add(ev.id);
+      const prods = [...produitsDirects(R, ev)].filter((p) => etat.marches[`${villes[0]}|${p}`]);
+      const vs = ev.villes && ev.villes.length ? ev.villes : villes;
+      const cas = [];
+      for (const v of vs) for (const p of prods) {
+        const k = `${v}|${p}`;
+        const i = marches.indexOf(k);
+        if (i < 0) continue;
+        const avant = releves.slice(Math.max(0, d1 - 8), Math.max(0, d1 - 1)).map((r) => r.prix[i]).filter((x) => !Number.isNaN(x));
+        if (!avant.length) continue;
+        const ref = avant.reduce((a, b) => a + b, 0) / avant.length;
+        const prix = etat.marches[k].dernierPrix;
+        if (prix == null || Math.abs(prix / ref - 1) <= oPR.tolerance) continue;
+        cas.push({ v, p, ref, ecart: prix / ref - 1 });
+      }
+      cas.sort((a, b) => Math.abs(b.ecart) - Math.abs(a.ecart));
+      for (const c of cas.slice(0, 4)) {
+        if (incidents.length >= 500) break;
+        const x = diagnostic(c.v, c.p, d, `prix pas revenu ${oPR.joursMax} jours après la fin de « ${ev.nom} » (${c.ecart >= 0 ? '+' : ''}${Math.round(c.ecart * 100)} % du niveau d'avant)`);
+        x.recuperation = {
+          evenement: ev.id, prixAvant: Math.round(c.ref), ecart: Math.round(c.ecart * 1000) / 1000, finJour: d2,
+          sitesFermes: transitionsPnj.filter((t) => t.produit === c.p && t.jour >= d1 && t.jour <= d2 && t.vers !== 'actif').map((t) => ({ jour: t.jour, id: t.id, ville: t.ville, vers: t.vers })).slice(0, 8),
+          sitesRepris: transitionsPnj.filter((t) => t.produit === c.p && t.jour > d2 && t.vers === 'actif').length,
+        };
+        incidents.push(x);
+      }
+    }
+  }
+
   // ---- Relevé quotidien.
   function relever(d) {
+    suivreStatutsPnj(d);
+    capturerRetoursLents(d);
     let somme = 0;
     for (const a of Object.values(etat.agents)) somme += a.argent;
     const masse = argent.masseMonetaire(etat);
@@ -283,7 +364,7 @@ function executerSimulation(job, options = {}) {
       pnj: {
         actives: socs.filter((x) => x.statut === 'active').length, faillites: socs.filter((x) => x.statut === 'faillite').length, total: socs.length,
         ouverts: socs.reduce((a, x) => a + x.stats.sitesOuverts, 0), extensions: socs.reduce((a, x) => a + x.stats.extensions, 0),
-        fermetures: socs.reduce((a, x) => a + x.stats.fermetures, 0), reprises: socs.reduce((a, x) => a + x.stats.reprises, 0),
+        fermetures: socs.reduce((a, x) => a + x.stats.fermetures, 0), reprises: socs.reduce((a, x) => a + x.stats.reprises, 0), renflouements: socs.reduce((a, x) => a + (x.stats.renflouements || 0), 0),
       },
       convois: etat.statsConvois && etat.statsConvois.hier ? etat.statsConvois.hier.lots : 0,
     };
@@ -331,7 +412,9 @@ function executerSimulation(job, options = {}) {
     const r0 = process.hrtime.bigint();
     for (const rb of Object.values(robots)) { rb.fournirChantiers(); rb.gerer(h); }
     robotsMs += Number(process.hrtime.bigint() - r0) / 1e6;
+    const s0 = process.hrtime.bigint();
     suivreMissions();
+    noter('suiviMs', s0);
     if (stockage && h % 6 === 0) { suivreCompta(); stockage.sauverSimulation(sim); }
     if (etat.flux.jour !== jourCourant) {
       jourCourant = etat.flux.jour;
@@ -341,9 +424,13 @@ function executerSimulation(job, options = {}) {
         // (Test du garde-fou : on retire 1 € d'un compte SANS écriture au grand livre — un bug volontaire.)
         etat.agents[`pop:${villes[0]}`].argent -= 100;
       }
+      const s1 = process.hrtime.bigint();
       suivreEvenements();
       if (!stockage) { suivreCompta(); viderEcritures(); }
+      noter('suiviMs', s1);
+      const s2 = process.hrtime.bigint();
       relever(d);
+      noter('relevesMs', s2);
       if (stockage) {
         const { heureLocale } = require('../temps-paris');
         const fuseau = R.parametres.temps.fuseau;
@@ -371,7 +458,12 @@ function executerSimulation(job, options = {}) {
   const brut = {
     job, monde, robots, robotsSuivi, pnj0, releves, debutsJours, evenements: [...evenementsVus.values()], incidents, tailles, fretStats, conservation,
     marches, villes, consommes, essentiels, injecte: injecte ? injecte.id : null,
-    perf: { ms: Date.now() - debutMs, pas: nbPas, msParPas: (sim.mesure.ms - msAvant) / Math.max(1, nbPas), msParPasMax: sim.mesure.max, robotsMs },
+    perf: {
+      ms: Date.now() - debutMs, pas: nbPas, msParPas: (sim.mesure.ms - msAvant) / Math.max(1, nbPas), msParPasMax: sim.mesure.max, robotsMs,
+      // Instrumentation du banc : crochet des échanges (extrapolé de l'échantillon, compté DANS le pas), relevés
+      // quotidiens et suivi des robots (hors du pas).
+      instrumentation: { echangesMs: instru.echangesMsEchantillon * ECHANTILLON_ECHANGES, echangesAppels: instru.echangesAppels, relevesMs: instru.relevesMs, suiviMs: instru.suiviMs },
+    },
     empreinteEtatFinal: crypto.createHash('sha256').update(JSON.stringify(etat)).digest('hex').slice(0, 16),
   };
   if (stockage) stockage.fermer();

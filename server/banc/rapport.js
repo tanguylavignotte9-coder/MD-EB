@@ -33,7 +33,11 @@ function decrireDiagnostic(d, R, indent = '') {
   const L = [];
   const p = nomProduit(R, d.produit);
   L.push(`${indent}- **Chaîne de ${p} à ${nomVille(R, d.ville)}, J${d.jour} (${d.date || ''})** — étiquette « ${d.etiquette || '?'} »${d.evenements && d.evenements.length ? ` (${d.evenements.join(', ')})` : ''} ; ${d.raison}.`);
-  L.push(`${indent}  - Servi aux habitants ce jour-là : ${d.servi == null ? '—' : pc0(d.servi)} (besoin ${num(d.besoin)}) ; prix ${d.prix ? eurC(d.prix) : '—'} (départ ${eurC(d.prixDepart)}) ; meilleures offres de vente : ${d.offresVente.length ? d.offresVente.map((o) => `${num(o.q, 1)} à ${eurC(o.prix)} (${o.qui})`).join(', ') : 'aucune'}.`);
+  L.push(`${indent}  - Servi aux habitants ce jour-là : ${d.servi == null ? '—' : pc0(d.servi)} (besoin ${num(d.besoin)}) ; prix ${d.prix ? eurC(d.prix) : '—'} (départ ${eurC(d.prixDepart)}) ; meilleures offres de vente : ${d.offresVente.length ? d.offresVente.map((o) => `${num(o.q, 1)} à ${eurC(o.prix)} (${o.qui}${o.cout != null ? `, coût de son stock ${eurC(o.cout)}` : ''})`).join(', ') : 'aucune'}${d.offreTotale != null ? ` ; offre totale ${num(d.offreTotale, 1)} chez ${d.vendeurs} vendeur(s)` : ''}.`);
+  if (d.recuperation) {
+    const r = d.recuperation;
+    L.push(`${indent}  - **Retour lent** : prix ${d.prix ? eurC(d.prix) : '—'} contre ${eurC(r.prixAvant)} avant l'événement (${pc(r.ecart)}), ${num(d.jour - r.finJour)} jours après sa fin (J${r.finJour}). Sites PNJ de ce produit fermés pendant l'événement : ${r.sitesFermes.length ? r.sitesFermes.map((x) => `${x.id} (J${x.jour}, ${x.vers})`).join(', ') : 'aucun'} ; remis en service depuis : ${r.sitesRepris}.`);
+  }
   L.push(`${indent}  - Échanges du jour sur ce marché — acheteurs : ${listeQ(d.echangesDuJour.acheteurs, R)} ; vendeurs : ${listeQ(d.echangesDuJour.vendeurs, R)}.`);
   const c = d.chaine || {};
   if (c.electricite) {
@@ -98,7 +102,18 @@ function decrireMasse(run, R) {
 
 function decrireProbleme(p, R) {
   const L = [];
-  if (p.type === 'robot') L.push(...decrireRobot(p, R));
+  if (p.type === 'robot') {
+    L.push(...decrireRobot(p, R));
+    if (p.exclus && p.exclus.length) L.push(`  - Robots du même métier exclus (non installés) : ${p.exclus.slice(0, 8).join(' ; ')}.`);
+  } else if (p.type === 'metier' && p.detailMetier) {
+    const decrire = (m, dm) => {
+      L.push(`- **${m}** (${dm.robots} robots installés) — rendement annuel médian par ville : ${Object.entries(dm.parVille).map(([v, x]) => `${nomVille(R, v)} ${pc(x.mediane)} (${x.n})`).join(', ') || '—'}.`);
+      L.push(`  - Sources de gain et de coût (postes du compte de résultat, médiane par robot sur la période) : ${Object.entries(dm.sources).map(([k, v]) => `${k} ${v >= 0 ? '+' : '−'}${eur(Math.abs(v))}`).join(', ') || '—'}.`);
+      L.push(`  - Robots exclus (non installés, par graine) : ${dm.exclus.length ? dm.exclus.slice(0, 8).join(' ; ') : 'aucun'}${dm.ruines.length ? ` ; ruinés en cours de passage (comptés) : ${dm.ruines.slice(0, 6).join(' ; ')}` : ''}.`);
+    };
+    decrire(p.metier, p.detailMetier);
+    if (p.detailMeilleur) decrire(`${p.detailMeilleur.metier} (le plus rentable, pour comparer)`, p.detailMeilleur);
+  }
   else if (p.type === 'masse') L.push(...decrireMasse(p.run, R));
   else if (p.type === 'congestion') {
     const l = p.ligne;
@@ -291,7 +306,7 @@ function sectionsDetaillees(donnees, R) {
   // PNJ
   md.push('### Entreprises PNJ', '');
   md.push('| Mesure (sur la période) | Médiane | Min | Max |', '|---|---|---|---|');
-  for (const k of ['creations', 'extensions', 'fermetures', 'reprises', 'faillites', 'concurrents']) { const d = distribution(runs.map((r) => r.pnj[k])); md.push(`| ${k} | ${d.mediane} | ${d.min} | ${d.max} |`); }
+  for (const k of ['creations', 'extensions', 'fermetures', 'reprises', 'renflouements', 'faillites', 'concurrents']) { const d = distribution(runs.map((r) => r.pnj[k])); md.push(`| ${k} | ${d.mediane} | ${d.min} | ${d.max} |`); }
   md.push('', '| Tempérament | Sociétés | Faillites | Ouvertures | Agrandissements | Fermetures | Reprises |', '|---|---|---|---|---|---|---|');
   for (const t of runs[0].pnj.parTemperament) {
     const xs = runs.map((r) => r.pnj.parTemperament.find((y) => y.id === t.id));
@@ -345,6 +360,14 @@ function sectionsDetaillees(donnees, R) {
   md.push('### Performance', '');
   const pf = donnees.simulationsDetail.map((r) => r.perf);
   md.push(`Pas moyen ${num(quantile(pf.map((x) => x.msParPas), 0.5), 2)} ms (pire simulation ${num(Math.max(...pf.map((x) => x.msParPas)), 2)} ms ; pas le plus long ${num(Math.max(...pf.map((x) => x.msParPasMax)), 0)} ms) ; état ${num(quantile(pf.map((x) => x.octetsEtat), 0.5) / 1024)} Ko ; ${num(quantile(pf.map((x) => x.joursParSeconde), 0.5), 2)} jour simulé/s par simulation ; décisions des robots ${num(quantile(pf.map((x) => x.robotsMs), 0.5) / 1000, 1)} s par simulation.${pf.some((x) => x.lignesBase) ? ` Base : ${num(quantile(pf.map((x) => x.lignesBase), 0.5))} lignes en fin, projection ${num(quantile(pf.map((x) => x.projectionLignesAn), 0.5))} lignes/an.` : ' Base non mesurée (option « mesurer la base » décochée).'}`, '');
+  // Part de l'instrumentation du banc (ce que le jeu ne calcule pas).
+  const inst = pf.filter((x) => x.instrumentation);
+  if (inst.length) {
+    const part = (x) => { const i = x.instrumentation; return (i.echangesMs + i.relevesMs + i.suiviMs) / Math.max(1, x.ms); };
+    const med = (f) => quantile(inst.map(f), 0.5);
+    const crochetParPas = med((x) => x.instrumentation.echangesMs / Math.max(1, x.pas));
+    md.push(`Instrumentation du banc (calculs que le jeu ne fait pas) : **${pc0(med(part))}** du temps de calcul (médiane des simulations) — crochet des échanges ${num(med((x) => x.instrumentation.echangesMs) / 1000, 1)} s (${num(crochetParPas, 2)} ms par pas, compté dans le pas moyen ci-dessus ; ${num(med((x) => x.instrumentation.echangesAppels) / Math.max(1, quantile(pf.map((x) => x.pas), 0.5)), 0)} échanges par pas, chronométré sur 1 sur 32), relevés quotidiens ${num(med((x) => x.instrumentation.relevesMs) / 1000, 1)} s, suivi des robots ${num(med((x) => x.instrumentation.suiviMs) / 1000, 1)} s. Pas du moteur seul ≈ ${num(quantile(pf.map((x) => x.msParPas), 0.5) - crochetParPas, 2)} ms.`, '');
+  }
   md.push(`Estimation pour le préréglage « standard » (365 jours × 8 graines, robots standard) à la vitesse mesurée ici : **${dureeLisible(donnees.vitesse.standard8)}** sur un PC de 8 cœurs (7 utilisés), **${dureeLisible(donnees.vitesse.standard16)}** sur 16 cœurs (8 utilisés : une simulation par graine ; une simulation ne se partage pas entre cœurs).`, '');
   return md;
 }

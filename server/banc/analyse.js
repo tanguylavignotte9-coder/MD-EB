@@ -79,6 +79,22 @@ function evaluer(o, scenario, runs, R) {
       const robots = tous.filter((x) => !horsJugement.includes(x.metier));
       const mesures = horsJugement.map((m) => { const d = distribution(tous.filter((x) => x.metier === m).map((x) => x.rendementAnnuel)); return d.n ? `${m} : mesuré ${pc(d.mediane)} par an (médiane de ${d.n} robots), non évalué sans événement` : null; }).filter(Boolean);
       if (mesures.length) res.horsEvaluation = mesures;
+      // Diagnostic d'un métier : rendement par ville, sources de gain (postes du compte de résultat, médiane
+      // par robot), robots exclus (non installés) avec la graine et la raison.
+      const detailMetier = (m) => {
+        const xs = robots.filter((x) => x.metier === m);
+        const parVille = {};
+        for (const x of xs) (parVille[x.ville] = parVille[x.ville] || []).push(x.rendementAnnuel);
+        const postes = {};
+        for (const x of xs) for (const [k, v] of Object.entries((x.decomposition && x.decomposition.postes) || {})) (postes[k] = postes[k] || []).push(v);
+        const exclus = runs.flatMap((r) => r.robots.filter((x) => x.metier === m && !x.installe).map((x) => `${x.nom} (graine ${r.graine} : ${x.raisonNonInstalle || 'raison inconnue'})`));
+        const ruines = runs.flatMap((r) => r.robots.filter((x) => x.metier === m && x.installe && x.finEntreprise).map((x) => `${x.nom} (graine ${r.graine} : ${x.finEntreprise})`));
+        return {
+          parVille: Object.fromEntries(Object.entries(parVille).map(([v, rs]) => [v, { mediane: r3(quantile(rs, 0.5)), n: rs.length }]).sort((a, b) => b[1].mediane - a[1].mediane)),
+          sources: Object.fromEntries(Object.entries(postes).map(([k, vs]) => [k, Math.round(quantile(vs.concat(Array(Math.max(0, xs.length - vs.length)).fill(0)), 0.5))]).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 10)),
+          robots: xs.length, exclus, ruines,
+        };
+      };
       if (!robots.length) { res.raison = tous.length ? `aucun robot évalué dans ce scénario (${mesures.join(' ; ')})` : 'aucun robot installé'; return res; }
       const parMetier = {};
       for (const m of (o.metiers || ['producteur', 'transporteur', 'speculateur']).filter((x) => !horsJugement.includes(x))) parMetier[m] = distribution(robots.filter((x) => x.metier === m).map((x) => x.rendementAnnuel));
@@ -92,7 +108,7 @@ function evaluer(o, scenario, runs, R) {
         res.detail = presents.map(([m, d]) => `${m} : ${d.n} robots, p10 ${pc(d.p10)}, p90 ${pc(d.p90)}, de ${pc(d.min)} à ${pc(d.max)}`).join(' ; ');
         for (const [m, d] of hors) {
           const ex = d.mediane < o.min ? (o.min - d.mediane) / Math.max(0.1, o.min) : (d.mediane - o.max) / Math.max(0.1, o.max);
-          probleme({ titre: `Métier ${m} ${d.mediane < o.min ? 'pas assez' : 'trop'} rentable : médiane ${pc(d.mediane)} par an (cible ${pc(o.min, 0)} à ${pc(o.max, 0)})`, ampleur: ex, part: 1, type: 'metier', metier: m, lieux: { villes: [], produits: [] } });
+          probleme({ titre: `Métier ${m} ${d.mediane < o.min ? 'pas assez' : 'trop'} rentable : médiane ${pc(d.mediane)} par an (cible ${pc(o.min, 0)} à ${pc(o.max, 0)})`, ampleur: ex, part: 1, type: 'metier', metier: m, detailMetier: detailMetier(m), lieux: { villes: [], produits: [] } });
         }
       } else if (o.id === 'metiers.ecart') {
         const meds = Object.entries(parMetier).filter(([, d]) => d.n).map(([m, d]) => [m, d.mediane]);
@@ -104,7 +120,7 @@ function evaluer(o, scenario, runs, R) {
         res.valeur = Number.isFinite(rapport) ? rapport.toFixed(2).replace('.', ',') : `moins bon métier ≤ 0 (${worst[0]} ${pc(worst[1])})`;
         res.statut = rapport <= o.rapportMax ? 'atteint' : 'non atteint';
         res.detail = `meilleur : ${best[0]} ${pc(best[1])} ; moins bon : ${worst[0]} ${pc(worst[1])}`;
-        if (res.statut === 'non atteint') probleme({ titre: `Écart entre métiers : ${best[0]} ${pc(best[1])} contre ${worst[0]} ${pc(worst[1])} (rapport ${res.valeur}, limite ${o.rapportMax})`, ampleur: Number.isFinite(rapport) ? rapport / o.rapportMax - 1 : 2, part: 1, type: 'metier', metier: worst[0], lieux: { villes: [], produits: [] } });
+        if (res.statut === 'non atteint') probleme({ titre: `Écart entre métiers : ${best[0]} ${pc(best[1])} contre ${worst[0]} ${pc(worst[1])} (rapport ${res.valeur}, limite ${o.rapportMax})`, ampleur: Number.isFinite(rapport) ? rapport / o.rapportMax - 1 : 2, part: 1, type: 'metier', metier: worst[0], detailMetier: detailMetier(worst[0]), detailMeilleur: { metier: best[0], ...detailMetier(best[0]) }, lieux: { villes: [], produits: [] } });
       } else {
         res.seuil = `aucun robot au-dessus de ${pc(o.alerteHaut, 0)} ni sous ${pc(o.alerteBas, 0)} par an`;
         const metiers = new Set((o.metiers || ['producteur', 'transporteur', 'speculateur']).filter((x) => !horsJugement.includes(x)));
@@ -136,7 +152,7 @@ function evaluer(o, scenario, runs, R) {
           if (dec.missions) Object.keys(dec.missions.parOrigine || {}).slice(0, 2).forEach((v) => villes.add(v));
           probleme({
             titre: `Robot ${nom} (${pire.metier}${pire.filiere ? `, ${pire.filiere}` : ''}, ${nomVille(R, pire.ville)}) ${haut ? 'trop' : 'pas assez'} rentable : ${pc(pire.rendementAnnuel)} par an (${xs.length}/${n} graines hors norme)`,
-            ampleur: ex, part: new Set(xs.map((x) => x.graine)).size / n, type: 'robot', robot: pire,
+            ampleur: ex, part: new Set(xs.map((x) => x.graine)).size / n, type: 'robot', robot: pire, exclus: detailMetier(pire.metier).exclus,
             comparaison: Object.fromEntries(Object.entries(ailleurs).map(([v, rs]) => [v, r3(quantile(rs, 0.5))])),
             lieux: { villes: [...villes], produits: [...produits] },
           });
@@ -262,7 +278,9 @@ function evaluer(o, scenario, runs, R) {
         probleme({
           titre: `Après « ${x.type} » : ${nomProduit(R, p)} à ${nomVille(R, v)} ${x.joursRetour === null ? 'ne revient pas à la normale avant la fin' : `met ${x.joursRetour} jours à revenir`} (${x.etiquette}, ${xs.length} cas)`,
           ampleur: x.joursRetour === null ? 1 : (x.joursRetour - o.joursMax) / o.joursMax, part: new Set(xs.map((y) => y.run.graine)).size / n, type: ess ? 'recuperation' : 'prix', cas: xs.slice(0, 3).map((y) => ({ graine: y.run.graine, evenement: y.evenement, ecartMax: y.ecartMax, minPendant: y.minPendant, joursRetour: y.joursRetour })),
-          diagnostic: (x.run.incidents || []).find((i) => i.ville === v && i.produit === p) || null,
+          // Pour un prix : le diagnostic capturé joursMax jours après la fin de l'événement (s'il existe), sinon le premier incident.
+          diagnostic: (!ess && (x.run.incidents || []).find((i) => i.recuperation && i.recuperation.evenement === x.evenement && i.ville === v && i.produit === p))
+            || (x.run.incidents || []).find((i) => i.ville === v && i.produit === p) || null,
           lieux: { villes: [v], produits: [p] },
         });
       }

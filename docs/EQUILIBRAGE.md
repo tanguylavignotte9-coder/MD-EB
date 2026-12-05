@@ -100,6 +100,27 @@ Deux règles d'évaluation décidées au tour d'équilibrage n° 1 :
 5. **Comparaison** automatique avec le passage précédent (ou celui choisi) : objectifs améliorés ou dégradés, fichiers de `regles/` modifiés, réglages et configuration différents ; elle dit quand les passages ne sont pas comparables.
 6. Les sections détaillées : métiers (grille ville × métier), filières, masse monétaire (sources, puits, saisonnalité), approvisionnement, prix, électricité, fret, PNJ, événements, scénarios et balayage, performance.
 
+Diagnostics ajoutés au tour d'équilibrage n° 1 :
+
+- **Problème de métier** (rendement, écart, effet ville) :
+  - le rendement médian par ville ;
+  - les sources de gain et de coût : postes du compte de résultat, médiane par robot ;
+  - les robots exclus, avec la graine et la raison ;
+  - les robots ruinés en cours de passage. Ils restent comptés : l'installation se juge à la création du monde, pour chaque graine.
+- **Retour lent des prix** : `joursMax` jours après la fin d'un événement, pour les marchés qu'il visait et qui ne sont pas revenus, le banc capture :
+  - le prix et le niveau d'avant ;
+  - les meilleures offres, avec le **coût du stock de chaque vendeur** ;
+  - l'offre totale et le nombre de vendeurs ;
+  - les **sites PNJ du produit fermés pendant l'événement**, et ceux remis en service depuis.
+- **« jamais revenu »** remplace une durée infinie quand un marché n'est pas revenu à la normale avant la fin.
+- **Performance** : part du temps de calcul due à l'**instrumentation du banc**, c'est-à-dire ce que le jeu ne calcule pas :
+  - crochet des échanges, chronométré sur un échange sur 32 ;
+  - relevés quotidiens ;
+  - suivi des robots.
+
+  Le rapport donne aussi le pas du moteur seul.
+- **PNJ** : les renflouements du dernier site d'un produit sont comptés à part des reprises.
+
 ### Hors événement, pendant, récupération
 
 Chaque mesure (ville × produit × jour) est étiquetée : **direct** (l'événement la vise), **indirect** (par ricochet), **récupération** (les `joursRecuperation` jours après la fin), sinon **hors**. La règle (réglable dans `regles/objectifs-equilibrage.json`, section `propagation`) : produits directs = ceux que les effets de l'événement nomment ; indirect = l'aval de la filière sur `profondeurAval` étages (l'électricité compte comme intrant) et les villes à moins de `rayonKm` km ; `amont` ajoute les intrants. Un problème **hors** événement est **structurel** : c'est là qu'il faut chercher d'abord.
