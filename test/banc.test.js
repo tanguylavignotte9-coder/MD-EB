@@ -95,6 +95,22 @@ test('banc : étiquetage hors / direct / indirect / récupération', () => {
   assert.strictEqual(lab.etiquette(`${loin.id}|carburant`, 2).etiquette, 'hors');
 });
 
+test('banc : un événement électrique local touche l\'électricité de toutes les villes (réseau maillé)', () => {
+  // Tour d'équilibrage n° 2 : un arrêt de centrale au Havre provoque un délestage à Limoges, Brest, Nice ;
+  // ces jours-là ne doivent pas être comptés « hors événement ».
+  const R = chargerRegles();
+  const J = 86400000;
+  const debuts = [0]; for (let d = 1; d <= 6; d++) debuts.push(d * J);
+  const modele = R.evenements.find((e) => e.id === 'arret-centrale');
+  const ev = { id: 'e1', type: modele.id, villes: ['le-havre'], effets: modele.effets, debutT: 2 * J, finT: 3 * J };
+  const avec = etiqueter(R, [ev], debuts, { profondeurAval: 2, rayonKm: 250, amont: false, joursRecuperation: 1, electriciteNationale: true });
+  assert.strictEqual(avec.etiquette('le-havre|electricite', 2).etiquette, 'direct');
+  assert.strictEqual(avec.etiquette('limoges|electricite', 2).etiquette, 'indirect');
+  assert.strictEqual(avec.etiquette('nice|electricite', 3).etiquette, 'recuperation');
+  const sans = etiqueter(R, [ev], debuts, { profondeurAval: 2, rayonKm: 250, amont: false, joursRecuperation: 1, electriciteNationale: false });
+  assert.strictEqual(sans.etiquette('limoges|electricite', 2).etiquette, 'hors');
+});
+
 test('banc : passage en série — événements respectés, objectifs, rapport', async () => {
   const p = lancerPassage(PETIT, { serie: true, racine, comparerAvec: null });
   serie = await p.promesse;

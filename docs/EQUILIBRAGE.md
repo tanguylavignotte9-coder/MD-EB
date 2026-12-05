@@ -121,9 +121,21 @@ Diagnostics ajoutés au tour d'équilibrage n° 1 :
   Le rapport donne aussi le pas du moteur seul.
 - **PNJ** : les renflouements du dernier site d'un produit sont comptés à part des reprises.
 
+Diagnostics ajoutés au tour d'équilibrage n° 2 :
+
+- **Cases non viables** : avant de lancer un robot producteur, le banc vérifie à partir des règles qu'un joueur compétent peut faire tourner ce site dans cette ville (`server/robots/viabilite.js`).
+  - Le site doit pouvoir s'implanter (ressource naturelle).
+  - Chaque intrant doit être vendu dans la ville, ou amené par la route depuis la ville la plus proche qui le vend.
+  - Le résultat d'une journée aux prix de départ, transport compris, doit être positif si un intrant vient d'ailleurs.
+  - Sinon, la case n'est pas jouée, elle est exclue des objectifs, et le rapport donne sa raison.
+- **Chronologie du site** de chaque robot producteur, et en particulier des robots liquidés :
+  - jours de chantier, de production, d'arrêt (avec la raison de chaque arrêt de plus de 24 h) ;
+  - ravitaillements par la route.
+- **Lieu du pire jour des essentiels** hors événement : produit, ville, jour, graine, et événements en cours ailleurs ce jour-là.
+
 ### Hors événement, pendant, récupération
 
-Chaque mesure (ville × produit × jour) est étiquetée : **direct** (l'événement la vise), **indirect** (par ricochet), **récupération** (les `joursRecuperation` jours après la fin), sinon **hors**. La règle (réglable dans `regles/objectifs-equilibrage.json`, section `propagation`) : produits directs = ceux que les effets de l'événement nomment ; indirect = l'aval de la filière sur `profondeurAval` étages (l'électricité compte comme intrant) et les villes à moins de `rayonKm` km ; `amont` ajoute les intrants. Un problème **hors** événement est **structurel** : c'est là qu'il faut chercher d'abord.
+Chaque mesure (ville × produit × jour) est étiquetée : **direct** (l'événement la vise), **indirect** (par ricochet), **récupération** (les `joursRecuperation` jours après la fin), sinon **hors**. La règle (réglable dans `regles/objectifs-equilibrage.json`, section `propagation`) : produits directs = ceux que les effets de l'événement nomment ; indirect = l'aval de la filière sur `profondeurAval` étages (l'électricité compte comme intrant) et les villes à moins de `rayonKm` km ; `amont` ajoute les intrants ; `electriciteNationale` : un événement qui touche l'électricité rend l'électricité et son aval « indirects » dans toutes les villes, car le réseau est maillé. Un problème **hors** événement est **structurel** : c'est là qu'il faut chercher d'abord.
 
 ## La méthode
 

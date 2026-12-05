@@ -85,7 +85,22 @@ function decrireRobot(p, R) {
   const comp = Object.entries(p.comparaison || {}).sort((a, b) => b[1] - a[1]);
   if (comp.length) L.push(`  - **Même métier ailleurs** (médiane annuelle par ville) : ${comp.slice(0, 10).map(([v, r]) => `${nomVille(R, v)} ${pc(r)}`).join(', ')}.`);
   if (x.erreurs && x.erreurs.length) L.push(`  - Actions refusées par le jeu : ${x.erreurs.join(' ; ')}.`);
+  if (x.chronologie) L.push(`  - **Chronologie du site** : ${decrireChronologie(x.chronologie, R)}.`);
   return L;
+}
+
+// Noms des états d'un site (statut ou état de production) dans la chronologie d'un robot producteur.
+const ETATS_SITE = {
+  chantier: 'chantier (matériaux attendus)', construction: 'travaux', actif: 'en production', arret_intrants: 'à l\'arrêt faute d\'intrants',
+  arret_personnel: 'à l\'arrêt sans employé', arret_energie: 'à l\'arrêt faute d\'électricité', arret_nuit: 'à l\'arrêt la nuit (solaire)',
+  arret_place: 'à l\'arrêt, stock plein', ralenti_intrants: 'ralenti, pas assez d\'intrants', ralenti_place: 'ralenti, presque plus de place',
+  ralenti_energie: 'ralenti par le délestage', stockage: 'en service', arret_tresorerie: 'à l\'arrêt faute de trésorerie', arret_usure: 'à l\'arrêt (usé)', ralenti_usure: 'ralenti par l\'usure', liquidation: 'liquidé', cessation: 'en cessation', ferme: 'fermé',
+};
+function decrireChronologie(c, R) {
+  const jours = Object.entries(c.jours).sort((a, b) => b[1] - a[1]).map(([e, j]) => `${ETATS_SITE[e] || e} ${num(j, 1)} j`).join(', ');
+  const etapes = c.etapes.map((e) => `J${e.deJour}${e.aJour > e.deJour ? `–J${e.aJour}` : ''} ${ETATS_SITE[e.etat] || e.etat}`).join(' → ');
+  const rav = (c.ravitaillements || []).map((r) => `${nomProduit(R, r.produit)} depuis ${nomVille(R, r.source)} (${r.vehicule}, ${r.tournees} trajet(s))`).join(' ; ');
+  return `${jours}${etapes ? ` ; étapes d'au moins un jour : ${etapes}` : ''}${rav ? ` ; intrants amenés par la route : ${rav}` : ''}`;
 }
 
 function decrireMasse(run, R) {
@@ -233,7 +248,22 @@ function sectionsDetaillees(donnees, R) {
     const non = robots.filter((x) => !x.installe);
     if (non.length) md.push('', `Robots non installés (exclus de la graine où ils ont échoué seulement ; jugé à la création du monde) : ${non.slice(0, 12).map((x) => `${x.nom} (graine ${x.graine} : ${x.raisonNonInstalle || 'raison inconnue'})`).join(' ; ')}${non.length > 12 ? ` ; et ${non.length - 12} autre(s)` : ''}.`);
     const tombes = robots.filter((x) => x.installe && x.finEntreprise);
-    if (tombes.length) md.push('', `Robots installés dont l'entreprise n'est plus active à la fin (comptés, avec leur perte) : ${tombes.slice(0, 12).map((x) => `${x.nom} (graine ${x.graine} : ${x.finEntreprise})`).join(' ; ')}.`);
+    if (tombes.length) {
+      md.push('', `Robots installés dont l'entreprise n'est plus active à la fin (comptés, avec leur perte) : ${tombes.slice(0, 12).map((x) => `${x.nom} (graine ${x.graine} : ${x.finEntreprise})`).join(' ; ')}.`);
+      md.push('', 'Chronologie du site des robots liquidés (graine la plus basse de chacun) :', '');
+      const vus = new Set();
+      for (const x of tombes) {
+        if (vus.has(x.nom) || !x.chronologie) continue;
+        vus.add(x.nom);
+        md.push(`- ${x.nom} (graine ${x.graine}) : ${decrireChronologie(x.chronologie, R)}.`);
+        if (vus.size >= 15) break;
+      }
+    }
+    const nonViables = runs[0].nonViables || [];
+    if (nonViables.length) {
+      md.push('', `Cases de la grille **non viables** (décidées à partir des règles avant le passage, sans robot ; exclues des objectifs) : ${nonViables.length}.`, '');
+      for (const c of nonViables) md.push(`- ${c.filiere} à ${nomVille(R, c.ville)}${c.type ? ` (${c.type})` : ''} : ${c.raison}.`);
+    }
     md.push('');
   }
 

@@ -72,7 +72,10 @@ function analyserSimulation(brut, objectifs) {
         } else if (c === 1) t.recuperation.push(s);
         else { t.pendant.push(s); if (s < minP) minP = s; }
       }
-      parVP.push({ ville: v, produit: p, moyenne: r3(moyenne(hors)), min: Number.isFinite(min) ? r3(min) : null, minJour, jours: hors.length, joursSousJourMin: sous, minPendant: Number.isFinite(minP) ? r3(minP) : null });
+      // Pour le pire jour « hors » : les événements en cours CE jour-là, n'importe où (tour d'équilibrage n° 2 :
+      // pour voir si un pire jour structurel n'est pas l'effet lointain d'un événement mal étiqueté).
+      const ailleurs = minJour === null ? [] : evenements.filter((e) => lab.jours[e.id] && minJour >= lab.jours[e.id][0] && minJour <= lab.jours[e.id][1] + (lab.joursRecuperation || 0)).map((e) => `${e.type}${e.villes.length ? `@${e.villes.join('/')}` : ''} (J${lab.jours[e.id][0]}–J${lab.jours[e.id][1]})`);
+      parVP.push({ ville: v, produit: p, moyenne: r3(moyenne(hors)), min: Number.isFinite(min) ? r3(min) : null, minJour, evenementsAilleurs: ailleurs, jours: hors.length, joursSousJourMin: sous, minPendant: Number.isFinite(minP) ? r3(minP) : null });
     }
     satMoy[p] = { hors: r3(moyenne(t.hors)), pendant: r3(moyenne(t.pendant)), recuperation: r3(moyenne(t.recuperation)) };
   }
@@ -273,6 +276,12 @@ function analyserSimulation(brut, objectifs) {
     const inst = rb2.installation || { installe: true, raison: null };
     const installe = inst.installe;
     const finEntreprise = rb2.ent && rb2.ent.statut !== 'active' ? rb2.ent.statut : null;
+    // Chronologie du site d'un producteur (tour d'équilibrage n° 2) : jours dans chaque état, et les étapes.
+    const chronologie = rb2.chronologie && rb2.chronologie.length ? {
+      jours: rb2.chronologie.reduce((acc, c) => { acc[c.etat] = r3((acc[c.etat] || 0) + (c.a - c.de + 1) / 24); return acc; }, {}),
+      etapes: rb2.chronologie.filter((c) => c.a - c.de + 1 >= 24).slice(0, 12).map((c) => ({ etat: c.etat, deJour: Math.floor((c.de - 1) / 24) + 1, aJour: Math.floor((c.a - 1) / 24) + 1 })),
+      ravitaillements: rb2.distants ? Object.values(rb2.distants).map((d) => ({ produit: d.produit, source: d.source, vehicule: d.typeVehicule, tournees: d.tournees })) : [],
+    } : null;
     resRobots.push({
       nom, metier: rb2.metier, filiere: rb2.filiere || null, ville: rb2.villeBanc, type: rb2.type || null, installe, raisonNonInstalle: inst.raison, finEntreprise,
       capital: euros(capital), final: euros(final), rendement: r3(rendement), rendementAnnuel: r3(rendement * 365 / N), volatilite: r3(ecartType(variations)),
@@ -283,6 +292,7 @@ function analyserSimulation(brut, objectifs) {
         vehicules: Object.keys(vehicules).length ? vehicules : null,
       },
       erreurs: Object.entries(rb2.erreurs || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} (${n})`),
+      chronologie,
     });
   }
 
@@ -346,7 +356,7 @@ function analyserSimulation(brut, objectifs) {
 
   return {
     id: `${job.scenario.id}~g${job.graine}`, scenario: job.scenario.id, graine: job.graine, graineMonde: monde.reglagesAppliques['monde.graine'], jours: N, dateDepart: job.dateDepart,
-    reglagesAppliques: monde.reglagesAppliques, empreinteEtatFinal: brut.empreinteEtatFinal, nonInstalles: monde.nonInstalles,
+    reglagesAppliques: monde.reglagesAppliques, empreinteEtatFinal: brut.empreinteEtatFinal, nonInstalles: monde.nonInstalles, nonViables: monde.nonViables || [],
     perf: perfRes,
     conservation: { ok: nbConservation === 0, nb: nbConservation, argent: conservation.argent.slice(0, 5), matiere: conservation.matiere.slice(0, 5), compta: conservation.compta.slice(0, 5) },
     essentiels: { produits: essentiels, parVilleProduit: parVP, moyennes: satMoy, recuperations: recEss },

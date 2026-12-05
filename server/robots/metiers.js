@@ -18,7 +18,10 @@
 const { Robot } = require('./base');
 const lieux = require('../moteur/lieux');
 const transport = require('../moteur/transport');
+const fret = require('../moteur/fret');
 const evenements = require('../moteur/evenements');
+const ordres = require('../moteur/ordres');
+const { viabiliteSite, RAVITAILLEMENT } = require('./viabilite');
 const { H } = require('../constantes');
 const { euros } = require('../utilitaires');
 
@@ -36,10 +39,22 @@ const PRODUCTEUR = {
   majorationCoursIntrants: 1.01, // coût de revient : intrants comptés au cours × 1,01
   prixAchatIntrants: 1.08, // règle d'achat des intrants : jusqu'au cours × 1,08
   stockIntrantsJours: 0.5, // stock visé d'intrants : une demi-journée de production
-  margeVente: 1.02, // plancher de la vente « alignée » : coût de revient × 1,02
+  margeVente: 1.02, // plancher de la vente « alignée » : coût VARIABLE × 1,02 (intrants, électricité, taxes). Les salaires
+  //                   sont dus chaque jour, que l'on vende ou non : un joueur compétent vend dès que le prix couvre ce
+  //                   que coûte une unité de plus, et règle son effectif (tour d'équilibrage n° 2 ; avant, le plancher
+  //                   comptait les salaires : sous un concurrent moins cher, le robot gardait son stock et licenciait).
   effectifDepart: 0.75, // effectif de départ, en part de l'effectif maximum (sauf option)
-  invenduTropHaut: 0.3, // le soir, invendu > 30 % d'une journée : un employé de moins
-  invenduTropBas: 0.05, // invendu < 5 % : un employé de plus
+  invenduTropHaut: 0.3, // le soir, invendu > 30 % d'une journée : un employé de moins...
+  joursVentes: 7, // ... si, en plus, les ventes des 7 derniers jours sont restées sous 70 % de la capacité (1 − 0,3) : on juge
+  //                 sur une semaine, car certains produits ne se vendent pas le week-end (béton, acier, planches : profil
+  //                 « chantiers ») ; un joueur ne licencie pas chaque samedi soir (tour d'équilibrage n° 2)
+  invenduTropBas: 0.05, // invendu < 5 % : un employé de plus...
+  productionPourEmbaucher: 0.9, // ... seulement si le site a produit hier au moins 90 % de sa capacité (sinon le
+  //                               stock est bas parce que le site est à l'arrêt, pas parce que tout se vend)
+  surenchereRavitaillement: 1.08, // intrant acheté dans une autre ville : jusqu'à 1,08 × la meilleure offre
+  margeRavitaillementJours: 0.5, // on repart chercher un intrant lointain quand il en reste moins que la durée
+  //                               de l'aller-retour plus une demi-journée
+  remplissageAchat: 0.95, // le véhicule repart quand il a 95 % du lot (ou après RAVITAILLEMENT.attenteAchatH heures)
 };
 const TRANSPORTEUR = {
   usureRevision: 0.98, // révision quand l'usure atteint 98 %
@@ -96,6 +111,24 @@ class Producteur extends Robot {
     this.ent = this.fonder(`${pseudo} SARL`, ville, capital);
     this.site = this.ent ? this.installer(this.ent, ville, type, opts.mode || 'location') : null;
     this.pret = false;
+    // Intrants absents de la ville : amenés par la route, depuis la ville la plus proche qui les vend,
+    // dans un véhicule loué le temps du trajet (tour d'équilibrage n° 2 ; avant, le robot n'achetait
+    // que dans sa ville et restait à l'arrêt, faute d'intrant, jusqu'à la faillite).
+    this.distants = {};
+    if (this.site) for (const d of viabiliteSite(this.R, type, ville, opts.effectif || PRODUCTEUR.effectifDepart).intrantsDistants) this.distants[d.produit] = { ...d, typeVehicule: d.vehicule, etape: 'attente', vehicule: null, depuis: null, tournees: 0 };
+    // Chronologie du site, heure par heure : [{ etat, de, a }] (jours en chantier, en production, à l'arrêt et pourquoi).
+    this.chronologie = [];
+  }
+
+  // Note l'état du site à l'heure h (chantier, construction, actif, arret_intrants, ... ; « fermé » après la liquidation).
+  noterChronologie(h) {
+    const s = this.site;
+    if (!s) return;
+    const enVie = this.ent && this.etat.agents[this.ent.id] && this.ent.statut === 'active' && this.etat.sites[s.id];
+    const etat = !enVie ? (this.ent && this.ent.statut !== 'active' ? this.ent.statut : 'ferme') : s.statut === 'actif' ? s.etatProd : s.statut;
+    const der = this.chronologie[this.chronologie.length - 1];
+    if (der && der.etat === etat) der.a = h;
+    else this.chronologie.push({ etat, de: h, a: h });
   }
 
   get def() { return this.R.siteParId[this.type]; }
@@ -103,11 +136,17 @@ class Producteur extends Robot {
 
   // Coût de revient complet d'une unité (intrants au cours + électricité au prix public du réseau
   // + taxes + salaires à l'effectif actuel).
-  coutRevient(site) {
+  coutRevient(site, variableSeul = false) {
     const def = this.def;
     const prixKWh = this.etat.reseau ? this.etat.reseau.prixDetail / 1000 : 0;
     let c = (this.rec.electriciteKWh || 0) * prixKWh + (this.rec.taxeParUnite || 0);
-    for (const [e, qe] of Object.entries(this.rec.entrees)) c += qe * (cours(this.etat, site.ville, e) || 0) * PRODUCTEUR.majorationCoursIntrants;
+    for (const [e, qe] of Object.entries(this.rec.entrees)) {
+      const d = this.distants[e];
+      // Intrant lointain : au cours de la ville source, plus le transport à l'unité.
+      const p = d ? (cours(this.etat, d.source, e) || 0) + d.coutJour / Math.max(1e-9, qe * this.def.capaciteJour * (Math.max(1, site.employes) / this.def.employesMax)) : (cours(this.etat, site.ville, e) || 0);
+      c += qe * p * PRODUCTEUR.majorationCoursIntrants;
+    }
+    if (variableSeul) return c;
     const emp = Math.max(1, site.employes);
     c += (emp * this.R.parametres.entreprises.salaireJourEmploye) / (def.capaciteJour * (emp / def.employesMax));
     return c;
@@ -118,19 +157,22 @@ class Producteur extends Robot {
     const parJour = def.capaciteJour * (site.employes / def.employesMax);
     for (const r of [...this.ent.regles]) if (r.lieu === site.id) this.agir('supprimerRegle', { entreprise: this.ent.id, regle: r.id });
     for (const [e, qe] of Object.entries(this.rec.entrees)) {
+      if (this.distants[e]) continue; // amené par la route (ravitailler)
       const p = cours(this.etat, site.ville, e);
       if (p) this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: e, lieu: site.id, prix: euros(p * PRODUCTEUR.prixAchatIntrants), stockCible: Math.ceil(qe * parJour * PRODUCTEUR.stockIntrantsJours) });
     }
     // (Une centrale ne vend pas au carnet : le réseau lui achète toute sa production.)
     if (this.R.ressourceParId[this.rec.sortie].conditionnement !== 'reseau') {
-      this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: this.rec.sortie, lieu: site.id, prix: euros(this.coutRevient(site) * PRODUCTEUR.margeVente), stockMin: 0, mode: 'aligne' });
+      this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'vente', produit: this.rec.sortie, lieu: site.id, prix: euros(this.coutRevient(site, true) * PRODUCTEUR.margeVente), stockMin: 0, mode: 'aligne' });
     }
   }
 
   gerer(heure) {
+    this.noterChronologie(heure);
     const s = this.site;
     if (!s || !this.ent || this.ent.statut !== 'active' || s.statut !== 'actif') return;
     const def = this.def;
+    for (const e of Object.keys(this.distants)) this.ravitailler(e);
     if (!this.pret) {
       this.agir('employes', { site: s.id, nombre: Math.max(1, Math.round(def.employesMax * (this.opts.effectif || PRODUCTEUR.effectifDepart))) });
       this.poserRegles(s);
@@ -141,9 +183,16 @@ class Producteur extends Robot {
       // Effectif ajusté à ce qui se vend ; prix d'achat et plancher de vente recalés sur les cours.
       const capJour = def.capaciteJour * (s.employes / def.employesMax);
       const invendu = lieux.stock(s, this.rec.sortie);
+      // Ventes du jour ≈ stock de la veille + production du jour − stock du soir (pertes comprises).
+      this.ventes = this.ventes || [];
+      if (this.stockVeille !== undefined) this.ventes.push(Math.max(0, this.stockVeille + s.production.jour - invendu));
+      if (this.ventes.length > PRODUCTEUR.joursVentes) this.ventes.shift();
+      this.stockVeille = invendu;
+      const ventesMoy = this.ventes.length >= PRODUCTEUR.joursVentes ? this.ventes.reduce((a, b) => a + b, 0) / this.ventes.length : 0;
+      const ventesFaibles = this.ventes.length >= PRODUCTEUR.joursVentes && ventesMoy < capJour * (1 - PRODUCTEUR.invenduTropHaut);
       let n = s.employes;
-      if (invendu > capJour * PRODUCTEUR.invenduTropHaut && n > 1) n -= 1;
-      else if (invendu < capJour * PRODUCTEUR.invenduTropBas && n < def.employesMax) n += 1;
+      if (invendu > capJour * PRODUCTEUR.invenduTropHaut && ventesFaibles && n > 1) n -= 1;
+      else if (invendu < capJour * PRODUCTEUR.invenduTropBas && n < def.employesMax && s.production.hier >= capJour * PRODUCTEUR.productionPourEmbaucher) n += 1;
       if (n !== s.employes) this.agir('employes', { site: s.id, nombre: n });
       this.poserRegles(s);
     }
@@ -152,6 +201,60 @@ class Producteur extends Robot {
     }
   }
 }
+
+/*
+ * Ravitaillement par la route d'un intrant absent de la ville, comme un joueur prévoyant :
+ *   attente : il en reste moins d'un jour (0,3 jour s'il se perd vite) → louer le véhicule choisi par
+ *             viabilite.js et partir à vide vers la ville source ;
+ *   aller   : arrivé → acheter le lot sur le marché de la ville source, chargé dans le véhicule
+ *             (jusqu'à 1,08 × la meilleure offre, dans la limite du plafond anti-accaparement) ;
+ *   achat   : le lot est chargé (ou RAVITAILLEMENT.attenteAchatH heures ont passé) → annuler le reste,
+ *             rentrer et décharger au site ;
+ *   retour  : arrivé et déchargé → rendre le véhicule (la location s'arrête).
+ */
+Producteur.prototype.ravitailler = function ravitailler(e) {
+  const d = this.distants[e];
+  const s = this.site;
+  const R = this.R;
+  const qe = this.rec.entrees[e];
+  const parJour = qe * this.def.capaciteJour * (Math.max(1, s.employes) / this.def.employesMax);
+  const v = d.vehicule && this.etat.vehicules[d.vehicule];
+  const annuler = () => { for (const o of ordres.ordresDuLieu(this.etat, this.ent, v.id)) this.agir('annulerOrdre', { ordre: o.id }); };
+  if (d.etape === 'attente') {
+    if (lieux.stock(s, e) >= Math.min(d.lot, parJour * (d.heures / 24 + PRODUCTEUR.margeRavitaillementJours))) return;
+    const r = this.agir('acquerirVehicule', { entreprise: this.ent.id, type: d.typeVehicule, mode: 'location', ville: s.ville });
+    if (!r) return;
+    d.vehicule = r.vehicule;
+    if (this.agir('partir', { vehicule: r.vehicule, vers: d.source })) { d.etape = 'aller'; d.depuis = this.t; d.tournees += 1; }
+    else { this.agir('rendreVehicule', { vehicule: r.vehicule }); d.vehicule = null; }
+    return;
+  }
+  if (!v) { d.etape = 'attente'; d.vehicule = null; return; }
+  if (v.statut !== 'parque') return;
+  if (d.etape === 'aller' && v.ville === d.source) { d.etape = 'achat'; d.depuis = this.t; }
+  if (d.etape === 'achat') {
+    const lot = Math.min(d.lot, lieux.quantiteQuiTient(R, v, e) + lieux.stock(v, e));
+    const charge = lieux.stock(v, e);
+    if (charge >= lot * PRODUCTEUR.remplissageAchat || this.t - d.depuis >= RAVITAILLEMENT.attenteAchatH * H) {
+      annuler();
+      if (this.agir('partir', { vehicule: v.id, vers: s.ville, destination: s.id })) d.etape = 'retour';
+      return;
+    }
+    // Ordre renouvelé chaque heure, au prix de la meilleure offre du moment (+ 8 %).
+    annuler();
+    const m = this.etat.marches[`${d.source}|${e}`];
+    if (!m.ventes.length) return;
+    const quota = ordres.quotaAchat(this.etat, R, this.ent, d.source, e).reste;
+    const q = Math.floor(Math.min(Math.ceil(lot - charge - 1e-9), quota, lieux.quantiteQuiTient(R, v, e)));
+    if (q >= 1) this.agir('ordre', { entreprise: this.ent.id, lieu: v.id, ville: d.source, produit: e, sens: 'achat', quantite: q, prix: Math.ceil(m.ventes[0].prix * PRODUCTEUR.surenchereRavitaillement) / 100 });
+    return;
+  }
+  if (d.etape === 'retour' && v.ville === s.ville) {
+    // Déchargé à l'arrivée ; ce qui n'a pas tenu dans le site attend dans le véhicule.
+    if (lieux.estVide(v)) { if (this.agir('rendreVehicule', { vehicule: v.id })) { d.vehicule = null; d.etape = 'attente'; } }
+    else if (lieux.stock(v, e) >= 1) this.agir('transferer', { depuis: v.id, vers: s.id, produit: e, quantite: Math.floor(Math.min(lieux.stock(v, e), lieux.quantiteQuiTient(R, s, e))) || 1 });
+  }
+};
 
 // ------------------------------------------------------------------ Transporteur
 
@@ -177,12 +280,22 @@ class Transporteur extends Robot {
       const type = this.R.vehiculeParId[v.type];
       const libre = lieux.placeLibre(this.R, v);
       let meilleure = null;
+      let aAttendre = false; // un lot vaudra la peine dans l'heure qui précède le convoi PNJ : on reste
       // P4 : le véhicule doit convenir à la marchandise (citerne, citerne alimentaire, benne...).
       const convient = (x) => type.conditionnements.includes(x.produit ? this.R.ressourceParId[x.produit].conditionnement : 'general');
       for (const o of offres.filter((x) => x.origine === v.ville && convient(x) && x.t <= libre.t && x.m3 <= libre.m3)) {
         const e = transport.estimerTrajet(this.etat, this.R, this.ent, v, o.destination);
         if (this.t + e.duree.heures * H > o.echeanceT) continue;
+        // Enchère montante (tour d'équilibrage n° 2) : le prix d'un lot de négociant monte jusqu'à l'heure où
+        // le convoi PNJ peut le prendre. Un joueur prévoyant compare : le prendre maintenant, ou attendre la
+        // dernière heure pour un meilleur prix (son véhicule reste alors immobile, et un concurrent peut le
+        // prendre avant). Il attend seulement si la marge par heure, attente comprise, est meilleure.
         const marge = o.remuneration - e.total * TRANSPORTEUR.couvertureCout;
+        const attenteH = o.pnj && o.limitePnjT ? Math.max(0, (o.limitePnjT - H - this.t) / H) : 0;
+        if (attenteH > 0 && this.t + (attenteH + 1) * H + e.duree.heures * H <= o.echeanceT) {
+          const plus = this.valeurLot(o, this.t) - e.total * TRANSPORTEUR.couvertureCout;
+          if (plus > 0 && plus / (e.duree.heures + attenteH) > Math.max(0, marge) / e.duree.heures) { aAttendre = true; continue; }
+        }
         const parHeure = marge / e.duree.heures;
         if (marge > 0 && (!meilleure || parHeure > meilleure.parHeure)) meilleure = { o, parHeure, cout: e.total };
       }
@@ -190,7 +303,7 @@ class Transporteur extends Robot {
         if (this.agir('accepterFret', { offre: meilleure.o.id, vehicule: v.id, partir: true })) { this.missions += 1; this.attente[v.id] = 0; this.compterMarge(v, meilleure.o.remuneration - meilleure.cout); }
         continue;
       }
-      this.attente[v.id] = (this.attente[v.id] || 0) + 1;
+      if (!aAttendre) this.attente[v.id] = (this.attente[v.id] || 0) + 1;
       // Bilan du véhicule : un véhicule loué qui ne paie pas sa location et son chauffeur est rendu.
       const b = this.bilan[v.id] || (this.bilan[v.id] = { depuis: this.t, marge: 0 });
       if (this.t - b.depuis >= TRANSPORTEUR.bilanJours * 24 * H) {
@@ -231,11 +344,19 @@ Transporteur.prototype.villeAvecTravail = function villeAvecTravail(v, type, lib
     if (arrivee > fermeture) continue;
     const plein = transport.estimerTrajet(this.etat, this.R, this.ent, { ...v, ville: o.origine }, o.destination);
     if (arrivee + plein.duree.heures * H > o.echeanceT) continue;
-    const marge = o.remuneration - (vide.total + plein.total) * TRANSPORTEUR.couvertureCout;
+    const marge = this.valeurLot(o, arrivee) - (vide.total + plein.total) * TRANSPORTEUR.couvertureCout;
     const parHeure = marge / (vide.duree.heures + plein.duree.heures);
     if (marge > 0 && (!meilleure || parHeure > meilleure.parHeure)) meilleure = { ville: o.origine, parHeure, coutVide: vide.total };
   }
   return meilleure;
+};
+/*
+ * Ce que rapportera un lot si on le prend à l'instant `t` : pour un lot de négociant en enchère, le prix
+ * affiché à la dernière heure avant le convoi PNJ (au plus tôt à t) ; sinon sa rémunération.
+ */
+Transporteur.prototype.valeurLot = function valeurLot(o, t) {
+  if (!o.pnj || !o.plafond || !o.limitePnjT) return o.remuneration;
+  return Math.max(o.remuneration, fret.prixEnchere(this.R, o, Math.max(t, o.limitePnjT - H)));
 };
 Transporteur.prototype.compterMarge = function compterMarge(v, montant) {
   const b = this.bilan[v.id] || (this.bilan[v.id] = { depuis: this.t, marge: 0 });
@@ -332,7 +453,11 @@ class SpeculateurEvenements extends Robot {
       if (h.length > SPECULATEUR_EVENEMENTS.historiqueH) h.shift();
       return h.length >= SPECULATEUR_EVENEMENTS.historiqueMinH ? h.reduce((x, y) => x + y, 0) / h.length : null;
     };
-    for (const p of ['carburant', 'bois', 'cereales', 'farine', 'planches', 'meubles']) normal(p);
+    // Cours suivis : tous les produits sur lesquels un événement peut valoir un pari et que sa réserve peut
+    // stocker (avant le tour d'équilibrage n° 2 : une liste fixe de 6 produits — vin, fromage, béton, acier,
+    // bétail, raisin... n'étaient jamais suivis, et les paris correspondants étaient abandonnés faute de « prix normal »).
+    if (!this.suivis) this.suivis = [...new Set(R.evenements.flatMap((t) => produitsHaussiers(R, t.id)))].filter((p) => lieux.accepte(R, s, p));
+    for (const p of this.suivis) normal(p);
     const moyenne = (p) => { const h = this.cours[p]; return h && h.length >= SPECULATEUR_EVENEMENTS.historiqueMinH ? h.reduce((x, y) => x + y, 0) / h.length : null; };
 
     // Ce que voit un joueur : les événements publics (rumeurs, en cours, terminés) de sa ville ou nationaux.
@@ -432,4 +557,4 @@ class Maladroit extends Robot {
   }
 }
 
-module.exports = { Producteur, Transporteur, SpeculateurMoyenne, SpeculateurEvenements, Passif, Maladroit };
+module.exports = { PRODUCTEUR, Producteur, Transporteur, SpeculateurMoyenne, SpeculateurEvenements, Passif, Maladroit };

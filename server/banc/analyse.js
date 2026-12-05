@@ -228,6 +228,12 @@ function evaluer(o, scenario, runs, R) {
       if (m === null && j === null) { res.raison = 'aucun jour hors événement après la période de chauffe (durée trop courte, ou événements partout)'; return res; }
       res.valeur = `pire moyenne ${pc0(m)}, pire jour ${pc0(j)}`;
       res.distribution = { pireMoyenne: pireMoy, pireJour, casSousJourMin: distribution(cas) };
+      // Où et quand est le pire jour (toutes graines), et quels événements couraient ce jour-là ailleurs.
+      const lePire = runs.flatMap((r) => r.essentiels.parVilleProduit.filter((x) => x.min !== null).map((x) => ({ ...x, graine: r.graine }))).reduce((a, b) => (!a || b.min < a.min ? b : a), null);
+      if (lePire) {
+        res.pireJourLieu = { ville: lePire.ville, produit: lePire.produit, jour: lePire.minJour, graine: lePire.graine, servi: lePire.min, evenementsAilleurs: lePire.evenementsAilleurs || [] };
+        res.valeur += ` (${nomProduit(R, lePire.produit)} à ${nomVille(R, lePire.ville)}, J${lePire.minJour}, graine ${lePire.graine}${(lePire.evenementsAilleurs || []).length ? ` ; en cours ou en récupération ailleurs : ${lePire.evenementsAilleurs.slice(0, 3).join(', ')}` : ''})`;
+      }
       const ko = runs.filter((r) => r.essentiels.parVilleProduit.some((x) => (x.moyenne !== null && x.moyenne < o.moyenneMin) || (x.min !== null && x.min < o.jourMin)));
       res.grainesEnEchec = echec(ko.length);
       res.statut = (m === null || m >= o.moyenneMin) && (j === null || j >= o.jourMin) ? 'atteint' : 'non atteint';

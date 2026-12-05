@@ -9,6 +9,7 @@ Ce document a deux parties : d'abord **les règles en vigueur** (l'état actuel,
 - [Règles en vigueur (v1.0)](#règles-en-vigueur-v10)
 - [Ce qui reste abstrait (v1.0)](#ce-qui-reste-abstrait-v10)
 - [Fichiers renommés en V1](#fichiers-renommés-en-v1)
+- [Tour d'équilibrage n° 2](#tour-déquilibrage-n-2)
 - [Tour d'équilibrage n° 1](#tour-déquilibrage-n-1)
 - [Version 1.0 — Stabilisation](#version-10--stabilisation)
 - [Jalon P6 — Le banc d'équilibrage](#jalon-p6--le-banc-déquilibrage)
@@ -34,7 +35,7 @@ Résumé de ce qui est vrai aujourd'hui, par thème. Les valeurs sont dans `regl
 | **Anti-accaparement** | Achat plafonné par joueur (toutes ses entreprises ensemble) à une part de la demande journalière de la ville (`entreprises.antiAccaparement…`), sauf les matériaux d'un chantier (seulement ce qui manque) | P2, P4 |
 | **Production des joueurs** | Recette × employés ; salaires versés aux habitants ; électricité au prix rendu de l'heure ; usure et entretien des sites | P2, P4, P5 |
 | **Transport** | Capacité en t et m³, conditionnements (général, liquide, alimentaire, vrac) ; temps de conduite, pauses, repos (`transport.*`) ; carburant physique ; révisions ; navettes | P2, P4 |
-| **Fret** | Payé par l'expéditeur (habitants de destination, négociant ou joueur), jamais créé ; lots des négociants réservés aux joueurs quelques heures (`fretPnj.delaiPublicationH`), puis convoi PNJ | P2, P4 |
+| **Fret** | Payé par l'expéditeur (habitants de destination, négociant ou joueur), jamais créé ; lots des négociants réservés aux joueurs quelques heures (`fretPnj.delaiPublicationH`), à un prix qui monte par enchère (`fretPnj.partDepartEnchere`) jusqu'au coût de revient du transporteur PNJ (`fretPnj.margeTransporteurPnj`, `fretPnj.tauxUtilisation`), puis convoi PNJ payé à ce plafond | P2, P4, tour 2 |
 | **PNJ** | Mêmes règles que les joueurs (coûts, carnet, anti-accaparement, comptabilité) ; établissements possédés par des sociétés à tempérament ; ils investissent, ferment, sont repris ; jamais de création d'argent ni de marchandise | P3, P4, P5 |
 | **Emplacements** | Nombre limité par ville ; chaque ville garde des emplacements libres pour les joueurs (`pnj.reserveJoueursParTaille`) ; les PNJ ont leurs zones industrielles | P2, P5 |
 | **Monde vivant** | Saisons (facteurs mensuels interpolés) ; événements tirés à l'heure avec rumeurs plus ou moins fiables ; période calme au début (`evenements.joursCalmeDebut`) ; concurrents PNJ | P3 |
@@ -72,6 +73,20 @@ L'historique ci-dessous cite les noms de fichiers de son époque. Correspondance
 | grille de robots dans `server/banc/monde.js` | `server/robots/grille.js` |
 | `scripts/simuler.js`, `simuler-p2.js` … `simuler-p5.js` (`npm run simuler*`) | supprimés : remplacés par le banc (`npm run banc`) et `npm run empreinte` |
 | `docs/RAPPORT-SIMULATION*.md`, `docs/RAPPORT-BANC-DEMO.md` | `docs/historique/` |
+
+# Tour d'équilibrage n° 2
+
+Rapport de départ : « tour 1 - demarrage reseau pnj » (beta, commit `a72135b`, 5 graines, 365 jours). Le détail et les mesures sont dans [`JOURNAL-EQUILIBRAGE.md`](JOURNAL-EQUILIBRAGE.md).
+
+| Décision | Raison |
+|---|---|
+| Prix d'un lot de négociant par **enchère montante** : de `fretPnj.partDepartEnchere` (0,9) × le plafond à la publication, jusqu'au plafond à la fin de la réservation aux joueurs ; plafond = coût de revient du transporteur PNJ (part d'un camion possédé, aller-retour à vide, chauffeur et amortissement ÷ `fretPnj.tauxUtilisation` 0,75, carburant au cours) × (1 + `fretPnj.margeTransporteurPnj` 0,05) ; convoi PNJ payé au plafond ; plus d'aléa | Le barème fixe surpayait les petits lots et ne suivait ni le coût ni la concurrence du convoi PNJ : transporteurs à +129 %/an. Le relèvement 7 → 7,5 c/t·km de P4 était une rustine |
+| Les lots d'avant le changement (sans plafond) gardent leur prix fixe jusqu'à leur livraison | Pas de migration : un lot vit au plus quelques heures, et le champ `plafond` est facultatif |
+| Banc : un événement électrique local étiquette l'électricité et son aval « indirects » dans toutes les villes (`propagation.electriciteNationale`) | Le réseau est maillé : un arrêt de centrale au Havre fait délester Nice, Brest et Limoges ; ces jours étaient comptés « hors événement » |
+| Banc : cases « non viables » calculées à partir des règles (intrant absent et trop cher à faire venir, ressource absente), exclues des objectifs, listées avec leur raison ; chronologie du site de chaque robot liquidé ; lieu du pire jour des essentiels | Distinguer ce qui est impossible de ce qui est mal joué |
+| Robots : producteur ravitaillé par la route, n'embauche qu'en produisant, plancher de vente au coût variable, effectif jugé sur 7 jours de ventes ; spéculateur « événements » sur tous les produits annoncés ; transporteur qui choisit entre prendre un lot tout de suite et attendre | Un robot joue comme un joueur prévoyant (ce ne sont pas des règles du jeu) |
+| **Non appliqué** : loyer dans le coût des établissements PNJ ; critère de reprise au prix de pénurie | Touchent toutes les filières (hors du périmètre du tour) ; proposés pour le tour 3 |
+| Empreinte : → `8ce67ffaa40f5af2` | Changement voulu : prix du fret, robots |
 
 # Tour d'équilibrage n° 1
 

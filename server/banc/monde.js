@@ -116,7 +116,8 @@ function installation(rb, nonInstalles) {
 }
 
 /*
- * Crée le monde d'une simulation. Retourne { sim, robots, t0, regles, reglagesAppliques, nonInstalles }.
+ * Crée le monde d'une simulation. Retourne { sim, robots, t0, regles, reglagesAppliques, nonInstalles, nonViables }
+ * (nonViables : cases de la grille décidées non viables à partir des règles, sans robot ; voir robots/viabilite.js).
  */
 function creerMonde(scenario, graine, dateDepart, dossier = DOSSIER_REGLES) {
   const { regles, reglagesAppliques } = preparerRegles(scenario, graine, dossier);
@@ -124,10 +125,11 @@ function creerMonde(scenario, graine, dateDepart, dossier = DOSSIER_REGLES) {
   const sim = new Simulation(regles, null, { t0 });
   let robots = {};
   let nonInstalles = [];
+  let nonViables = [];
   if (scenario.robots.mode === 'standard') robots = creerRobotsStandard(sim);
-  else if (scenario.robots.mode === 'grille') ({ robots, nonInstalles } = creerRobotsGrille(sim, scenario.robots));
+  else if (scenario.robots.mode === 'grille') ({ robots, nonInstalles, nonViables } = creerRobotsGrille(sim, scenario.robots));
   for (const rb of Object.values(robots)) { rb.villeBanc = villeRobot(rb); rb.installation = installation(rb, nonInstalles); }
-  return { sim, robots, t0, regles, reglagesAppliques, nonInstalles };
+  return { sim, robots, t0, regles, reglagesAppliques, nonInstalles, nonViables };
 }
 
 /*

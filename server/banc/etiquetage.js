@@ -20,6 +20,11 @@
  *   3. INDIRECT par le voisinage : dans les villes à moins de `rayonKm` km d'une ville directe, les produits
  *      directs et leur aval (pas pour un événement national : toutes les villes sont déjà directes) ;
  *   4. si `amont` vaut true : aussi les intrants des produits directs (dans les villes directes) ;
+ *   4 bis. si `electriciteNationale` vaut true et que l'événement touche l'électricité (centrale, ligne,
+ *      demande d'électricité) : l'électricité et son aval sont « indirects » dans TOUTES les villes. Le réseau
+ *      est maillé et le moteur répartit la puissance sur toute la France : un arrêt de centrale au Havre
+ *      se traduit par un délestage à Limoges, Brest ou Nice (tour d'équilibrage n° 2 ; avant, ces jours
+ *      étaient comptés « hors événement », comme un défaut structurel) ;
  *   5. RÉCUPÉRATION : les (ville, produit) directs ou indirects, pendant `joursRecuperation` jours après la fin.
  */
 
@@ -82,6 +87,12 @@ function zone(R, ev, P) {
     for (const p of prodD) direct.add(`${v}|${p}`);
     for (const p of prodAval) indirect.add(`${v}|${p}`);
   }
+  if (!national && P.electriciteNationale && prodD.has('electricite')) {
+    const elec = new Set(['electricite']);
+    let f = ['electricite'];
+    for (let k = 0; k < (P.profondeurAval || 0); k++) { const suiv = []; for (const p of f) for (const q of aval(R, p)) if (!elec.has(q)) { elec.add(q); suiv.push(q); } f = suiv; }
+    for (const v of toutes) for (const p of elec) if (!direct.has(`${v}|${p}`)) indirect.add(`${v}|${p}`);
+  }
   if (!national && P.rayonKm > 0) {
     for (const v of toutes) {
       if (villesD.includes(v)) continue;
@@ -141,6 +152,7 @@ function etiqueter(R, evenements, debutsJours, P) {
   }
   return {
     N,
+    joursRecuperation: P.joursRecuperation || 0,
     code: (cle, d) => { const tab = tables.get(cle); return tab ? tab[d] : 0; },
     etiquette: (cle, d) => { const tab = tables.get(cle); const c = tab ? tab[d] : 0; return { etiquette: NOMS[c], evenements: c ? causes.get(`${cle}|${d}`) || [] : [] }; },
     zones,

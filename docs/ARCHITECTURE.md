@@ -191,7 +191,8 @@ Des joueurs programmés qui passent par les **mêmes actions** que l'interface e
 | `base.js` | Classe `Robot` : agir, fonder, lire les marchés, faire livrer les matériaux des chantiers |
 | `metiers.js` | Les métiers : producteur, transporteur, spéculateur sur la moyenne, spéculateur sur les événements, passif, maladroit |
 | `standard.js` | Les 20 robots standard du banc (un producteur débutant par filière, transporteurs, spéculateurs, passif, maladroit) et l'entretien de leurs sites |
-| `grille.js` | La grille du banc : métiers × villes, à moyens égaux |
+| `grille.js` | La grille du banc : métiers × villes, à moyens égaux ; écarte les cases non viables |
+| `viabilite.js` | Viabilité d'un site dans une ville, à partir des règles (implantation, intrants vendus sur place ou amenés par la route, résultat d'une journée aux prix de départ) ; aussi le calcul d'un ravitaillement par la route pour le robot producteur |
 | `essai.js` | Six robots aux comportements extrêmes, pour `test/robots.test.js` |
 
 ## Les tests (`test/`)

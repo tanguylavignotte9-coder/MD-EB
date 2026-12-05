@@ -17,6 +17,112 @@ Registre de **chaque** changement d'équilibrage, dans l'ordre. Règle : une hyp
 
 ## Registre
 
+### 2026-12-05 — Bilan du tour 1 (passage « tour 1 - demarrage reseau pnj »)
+
+Passage : beta, commit `a72135b`, complet, grille de robots, graines 1 à 5, 365 jours.
+
+- **A — démarrage** : aucun marché hors bornes hors événement, sauf un cas (viande à Rennes, ×2,14 à J3). **Mais** le pire jour des essentiels hors événement est à 32,4 % sur 2 graines (55,9 % avant). Cause : un mauvais étiquetage, voir « Tour 2, 1.c ».
+- **B — réseau** : la congestion hors événement dure 1 à 2 jours au pire, sans renfort. **Gardé.**
+- **C — décisions des PNJ** : 4 fermetures et 2 reprises par an. **Gardé.** Une réserve : la Carrière de Grenoble, reprise à J304, a fermé à J360 après 35 jours de pertes. Voir « Tour 2, critère de reprise ».
+
+### 2026-12-05 — Tour 2, 1.a : producteurs à −100 % (qualité de la mesure)
+
+- **Problème** : des robots producteurs liquidés, à −100 %.
+- **Cause établie** (chronologie des sites, essais de 8 jours) :
+  - les chantiers se terminent ;
+  - les sites restent ensuite « à l'arrêt, faute d'intrants » : l'intrant n'est vendu par personne dans la ville (pas de producteur, de négociant ni de port), et le robot n'achetait que sur place ;
+  - erreur du robot en plus : il embauchait alors que son site était arrêté. Son stock de produits était bas parce qu'il ne produisait rien, pas parce que tout se vendait.
+  - **Le jeu n'empêche rien** : un joueur compétent fait venir l'intrant par la route.
+- **Correction du robot** (`server/robots/metiers.js`) :
+  - un intrant absent de la ville est amené par la route depuis la ville la plus proche qui le vend, avec un véhicule loué le temps du trajet. Le robot achète à 1,08 × la meilleure offre, repart à 95 % du lot ou après 6 h, et décharge à son site ;
+  - il n'embauche que si son site a produit hier au moins 90 % de sa capacité.
+  - Vérifié en 8 jours : abattoirs de Paris, Lyon, Marseille et Lille (bétail de Dijon, Clermont, Toulouse), atelier d'électroménager de Paris (plastique du Havre), plasturgie de Lyon (pétrole de Marseille), cartonnerie, menuiserie et abattoir de Marseille. Tous produisent.
+- **Cases « non viables »**, calculées à partir des règles avant de lancer le robot (`server/robots/viabilite.js`), exclues des objectifs et listées dans le rapport avec leur raison. Le critère : un intrant doit venir d'ailleurs **et** le résultat d'une journée est négatif aux prix de départ, transport compris.
+  - Fromagerie : Paris (lait du Havre, 197 km en citerne alimentaire, 709 €/j de transport, −280 €/j), Lyon (Grenoble, 110 km, −123 €/j), Marseille (Grenoble, 305 km, plus les emballages, −431 €/j), Lille (Le Havre, 295 km, −364 €/j).
+  - Chai : Paris (raisin et bouteilles de Reims, 145 km, −128 €/j), Marseille (Montpellier, 170 km, −95 €/j), Rennes (Bordeaux, 450 km, −231 €/j), Lille (Reims, 205 km, −94 €/j).
+  - « Ressource naturelle absente » : le site ne peut pas s'installer. Exemples : pétrole à Paris, Lille et Rennes ; betterave à Lyon, Marseille et Rennes ; sable à Marseille et Rennes ; parc solaire hors de Marseille.
+  - « Plus d'emplacement libre » : un artefact de la grille (12 producteurs par ville), pas une règle.
+- **Rapport** : chaque robot liquidé a maintenant sa **chronologie** de site (jours de chantier, de production, d'arrêt et la raison de chaque arrêt de plus de 24 h, ravitaillements par la route).
+- **Décision** : correction du robot (mesure), aucune règle du jeu modifiée.
+
+### 2026-12-05 — Tour 2, 1.b : spéculateurs à 0,0 %
+
+- **Constat** :
+  - le spéculateur « moyenne » achète et revend (stocks de farine, de meubles, de planches) ;
+  - le spéculateur « événements » ne pariait jamais sur le vin, le fromage, le béton, l'acier, le bétail ou le raisin : il ne suivait qu'une liste fixe de 6 produits ;
+  - la médiane du métier valait 0 parce que la moitié des robots restait exactement à 0.
+- **Correction du robot** : il suit tous les produits dont un événement (de tout type) annonce la hausse, dans la limite de sa réserve.
+- **Mesure** : une rumeur de boom immobilier à Lyon déclenche un pari sur le béton, qui rapporte 4,5 k€ en 4 jours.
+- **Décision** : correction du robot, aucune règle du jeu modifiée.
+
+### 2026-12-05 — Tour 2, 1.c : pire jour des essentiels à 32,4 % « hors événement »
+
+- **Cause** (mécanisme confirmé, essai de février) : un arrêt de centrale au Havre fait délester Nice (87–92 %), Brest (82–87 %) et Limoges (82–84 %). Le réseau est maillé et le moteur répartit la puissance sur toute la France, mais l'étiquetage ne comptait que le Havre et ses voisines comme touchées. Ces jours-là étaient donc étiquetés « hors événement », comme un défaut structurel.
+- **Changement de l'étiquetage** (`server/banc/etiquetage.js`, nouvelle règle 4 bis, `propagation.electriciteNationale` = true dans `regles/objectifs-equilibrage.json`) : un événement qui touche l'électricité rend l'électricité et son aval « indirects » dans **toutes** les villes. Test ajouté.
+- **Non établi ici** : le jour, la ville et le produit exacts du 32,4 %, faute des données du passage. Le rapport indique désormais le lieu du pire jour (produit, ville, jour, graine, événements en cours ailleurs).
+- **Effet attendu** : le pire jour hors événement remonte au-dessus de 80 %, sauf défaut structurel réel, qui serait alors nommé.
+
+### 2026-12-05 — Tour 2, A : transport trop rentable (+129 %/an)
+
+- **Problème** : transporteurs à +129 %/an, homogène (cible 20–80 %). Le relèvement `fret.tarifTkmBase` 7 → 7,5 c/t·km de P4 était une rustine.
+- **Cause confirmée** (code et essais de 10 jours) : la rémunération d'un lot de négociant était un barème fixe (forfait + t·km, majoré pour les petits lots) × un aléa de 0,85 à 1,2, sans lien avec ce que coûte le transport.
+  - Les petits lots étaient surpayés : 0,66 à 1 €/t·km pour un fourgon, contre 0,10 pour une semi-remorque. Le plafond par le coût de revient les paie 0,62 à 0,84 × l'ancien barème.
+  - Les lots à 1,2 d'aléa étaient choisis en premier.
+  - Rien ne reliait le prix à la concurrence du convoi PNJ, qui part de toute façon au bout de 4 h.
+- **Changement** (mécanisme ; `server/moteur/fret.js`, `convois.js`) : le prix se forme par **enchère montante**.
+  - Plafond = coût de revient du transporteur PNJ de la ville de départ : sa part d'un camion du bon type qu'il possède, aller et retour à vide, carburant au cours du jour, entretien, révision, chauffeur et amortissement divisés par le taux d'utilisation, plus le forfait de chargement, × (1 + marge).
+  - Le négociant propose d'abord une part du plafond, puis monte jusqu'au plafond à la fin de la réservation aux joueurs. Le convoi PNJ est payé au plafond, s'il reste au négociant de quoi payer.
+  - L'aléa disparaît pour ces lots. Le barème `fret.tarif*` ne sert plus qu'à l'estimation de la dérivation et aux anciennes offres des habitants.
+  - Nouveaux paramètres :
+
+    | Paramètre | Valeur | Ce qu'il fixe |
+    |---|---|---|
+    | `fretPnj.partDepartEnchere` | 0,9 | Part du plafond proposée à la publication |
+    | `fretPnj.margeTransporteurPnj` | 0,05 | Marge du transporteur PNJ |
+    | `fretPnj.tauxUtilisation` | 0,75 | Le camion attend aussi des chargements |
+- **Robot transporteur** : il compare le prix tout de suite et le prix à la dernière heure (immobilisation comprise), et attend seulement si c'est plus rentable à l'heure.
+- **Mesures** (10 jours, transporteurs seuls, sans événement ; le 10 jours sous-estime l'année d'environ ×2 : l'ancien code donnait +65 %/an sur 10 jours contre +129 % sur le passage complet) :
+
+  | Réglage | Robots (annualisé) | Convois PNJ, €/t·km payés par les négociants |
+  |---|---|---|
+  | Ancien barème | +65 %/an | 0,095 |
+  | Départ 0,6, marge 0,10, sans taux d'utilisation | −89 à −132 %/an | 0,107 |
+  | Départ 0,9, marge 0,05, sans taux d'utilisation | −19 à −66 %/an | 0,102 |
+  | **Retenu** : départ 0,9, marge 0,05, utilisation 0,75 | **+2 %/an** (graine 1), **−9 %/an** (graine 2) | **0,107** |
+
+  - Petits lots en fourgon : 0,57 à 0,94 €/t·km après le changement.
+- **Effet sur les négociants** : ils paient environ **+12 %** par t·km pour les convois PNJ (9,3 M€ contre 8,3 M€ en 10 jours sur la graine 1). Leur transport suit maintenant le coût réel, ce qui pèse un peu sur leur prix de revente (coût rendu + marge).
+- **Effet attendu sur le passage complet** : transporteurs entre 0 et +40 %/an (le 10 jours sous-estime). Si c'est sous 20 %, voir la cause suivante plutôt que de relever un chiffre.
+- **Cause restante, non traitée** (pour le tour 3) : le transporteur PNJ ne paie son chauffeur que pendant les convois, et ses camions à l'arrêt ne lui coûtent rien, alors qu'un joueur paie location et chauffeur 24 h sur 24. Le taux d'utilisation en tient compte dans le prix, mais pas dans la comptabilité du PNJ. Un joueur qui loue (240 €/j la semi-remorque) contre un PNJ qui possède (amortissement 48 €/j) reste désavantagé ; un joueur riche qui achète ses camions ne l'est pas.
+
+### 2026-12-05 — Tour 2, B : le béton perd (−7 % à −36 %) malgré une marge estimée de 11 à 20 %
+
+Hypothèses vérifiées (code et essais de 8 à 12 jours à Paris et à Rennes, janvier, mars et août) :
+
+| Hypothèse | Verdict | Ce qui l'établit |
+|---|---|---|
+| Volume réellement vendu | **Confirmée, c'est la cause principale** | Le béton suit le profil hebdomadaire « chantiers » : il ne se vend pas le week-end (5 % le samedi, 1 % le dimanche). Le robot jugeait ses invendus chaque soir : il licenciait le samedi et le dimanche, réembauchait lentement, et sa production tombait de 22 à 8–12 m³/jour. Ses salaires et son loyer se répartissaient alors sur moins de béton. L'estimation statique ne voit pas la semaine. |
+| Plancher de vente du robot | **Confirmée** | Plancher = coût **complet** × 1,02 : sous le prix du PNJ, le robot gardait son stock au lieu de vendre au-dessus de son coût variable. Or ses salaires sont dus de toute façon. |
+| Demande liée à la construction et à l'entretien | Infirmée | La demande des habitants (BTP) suffit : stock du robot proche de 0 en semaine. |
+| Salaires fixes | Infirmée | Le joueur paie 25 €/m³ à 4 employés sur 6, le PNJ 30 €/m³. |
+| Plafond d'achat des matériaux PNJ (1,6×) | Infirmée pour cette perte | Le prix du béton reste 0,8 à 1,1 × le prix de départ, loin du plafond. |
+| Concurrence PNJ | **Confirmée, en partie** | Le prix du marché suit celui de la centrale PNJ, dont le coût ne compte **aucun loyer** (`derivation.definirEtablissement` : salaires, entretien, assurances, sans emplacement). Un joueur paie son terrain : 5 €/m³ à Paris, 2 €/m³ à Rennes, à pleine capacité. |
+
+- **Changement** (robot, mesure) :
+  - plancher de vente = coût **variable** (intrants, électricité, taxes) × 1,02 ;
+  - un employé de moins seulement si l'invendu du soir dépasse 30 % d'une journée **et** si les ventes des 7 derniers jours sont restées sous 70 % de la capacité.
+- **Mesure** (12 jours, mars) :
+  - avant : la production tombait à 12–17 m³/jour, avec −46 €/jour de trésorerie à Paris ;
+  - après : 5 employés et 22 m³/jour tenus, stock du week-end vendu le lundi, trésorerie +14 €/jour à Paris et +75 €/jour à Rennes.
+- **Effet attendu** (passage complet) : béton entre −5 et +25 %/an selon le loyer de la ville (Paris le plus bas).
+- **Non appliqué** : faire payer leur loyer aux établissements PNJ. Ce serait le plus petit changement réaliste côté jeu, mais il touche **toutes** les filières (le loyer vaut 0,1 à 14 % du prix selon le site et la ville). Proposé pour le tour 3.
+
+### 2026-12-05 — Tour 2 : critère de reprise d'un site PNJ (remarque du tour 1, C)
+
+- **Vérifié** : `societes.margeAttendue` juge une reprise au **dernier prix** du produit dans la ville. Or ce prix est souvent gonflé par la pénurie que la fermeture elle-même a créée. Il évalue les intrants au prix de référence et suppose toute la production vendue.
+- La Carrière de Grenoble (reprise à J304, fermée à J360) correspond à ce cas. Les annexes du passage n'étaient pas disponibles pour le confirmer jour par jour.
+- **Non corrigé** (tour 3). Piste : juger la reprise au prix moyen des semaines **avant** la fermeture (ou au prix qui couvre le coût du PNJ concurrent), pas au prix de pénurie.
+
 ### 2026-12-05 — À creuser au prochain tour : délestage électrique à la pointe d'hiver
 
 - **Constat** (démo de 5 jours, février, graines 1 et 2) : l'électricité de Limoges est servie à 88–92 %, sans aucune ligne saturée vers Limoges. Le délestage touche Limoges, Brest et Nice.
@@ -127,4 +233,6 @@ Des réglages ou mécanismes ajoutés pour **compenser** un effet plutôt que po
 | **Plafond d'achat des matériaux PNJ** : 1,6 × le prix de départ | `pnj.plafondAchatMateriaux` (P5) | Spirale de prix du béton (900 000 € dans un essai) entre acheteurs PNJ et vendeurs qui s'alignent | Réglage d'essai élevé ; prix du béton, de l'acier | Des vendeurs dont le prix suit le coût et le stock, pas l'acheteur |
 | **Coûts de construction réduits** (moulin, scierie, plasturgie, abattoir) | `sites.*.construction` (P3, P4) | Métiers fermés aux débutants (capital de départ < 100 000 €) | Objectif « entrée débutant par filière » | Des sites de petite taille, ou de la location, plutôt qu'un prix arbitraire |
 | **Lots de fret PNJ gardés 4 h** au lieu de 24 h | `fret.gardeLotsPnjH` = 4 (P5, dettes de P4 ; paramètre depuis la V1) | Taille de l'état (sous 3 Mo) | Objectif « performance » | Purge par compaction : technique, sans effet sur l'économie |
+| ~~Barème du fret relevé 7 → 7,5 c/t·km~~ (levée au tour 2 pour les lots des négociants) | `fret.tarifTkmBase` (P4) | Les transporteurs perdaient de l'argent à 7 | — | Traitée : le prix d'un lot de négociant se forme par enchère vers le coût de revient du transporteur PNJ. Le barème ne sert plus qu'à l'estimation de la dérivation (`derivation.fretUnitaire`, à aligner au tour 3) |
+| **Taux d'utilisation des camions PNJ** dans le prix du fret | `fretPnj.tauxUtilisation` = 0,75 (tour 2) | Le transporteur PNJ ne paie ni chauffeur ni camion à l'arrêt, un joueur si | Balayage 0,6 ; 0,75 ; 1 | Une comptabilité du transporteur PNJ qui paie ses chauffeurs et ses camions en continu, comme un joueur |
 | **Robots spéculateurs** : achat à 0,968 × la moyenne, revente ≥ 1,025 × (P5, « marges fines » ; 0,965 et 1,03 en P4) | `server/robots/metiers.js`, `SPECULATEUR_MOYENNE` | Rendre le métier comparable aux autres | — (concerne la mesure, pas le jeu) | À garder : c'est un joueur « prévoyant », pas une règle du jeu |
