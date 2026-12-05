@@ -10,6 +10,7 @@
   },
 
   "temps": {
+    "_commentaire": "Temps du jeu. fuseau = heure de Paris pour le jour, la nuit et les profils de consommation ; pasMinutes = durée d'un pas de simulation ; rattrapageMaxJours = au redémarrage, au plus ce nombre de jours manqués sont recalculés (au-delà, le monde reprend sans calculer le reste) ; tailleLotRattrapage = pas calculés d'affilée avant d'enregistrer, pendant le rattrapage ; heuresNuit = heures affichées comme « nuit » dans l'horloge du jeu (affichage seulement : la consommation suit les profils horaires).",
     "fuseau": "Europe/Paris",
     "pasMinutes": 5,
     "rattrapageMaxJours": 60,
@@ -18,6 +19,7 @@
   },
 
   "monde": {
+    "_commentaire": "graine = nombre qui fixe tout le hasard d'un monde neuf (événements, identités des PNJ...) : même graine, même monde.",
     "graine": 20260101
   },
 
@@ -430,11 +432,13 @@
   },
 
   "sauvegardes": {
+    "_commentaire": "Copie de la base dans backups/ chaque jour à heureLocale h (heure de Paris) et à chaque démarrage ; les nombreAGarder plus récentes sont gardées.",
     "heureLocale": 4,
     "nombreAGarder": 14
   },
 
   "securite": {
+    "_commentaire": "Limites contre les abus : durée d'une session, requêtes par minute et par adresse IP, échecs de connexion tolérés (par adresse et par pseudo) dans une fenêtre de fenetreEchecsMinutes minutes, inscriptions par heure et par adresse, ordres par minute et par joueur, connexions temps réel simultanées par adresse.",
     "dureeSessionJours": 30,
     "requetesParMinuteParIp": 240,
     "echecsConnexionMaxParIp": 10,

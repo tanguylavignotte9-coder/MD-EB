@@ -75,6 +75,12 @@ La restauration depuis `restore.bat` (serveur arrêté) marche toujours, comme a
 - **Réglages ajoutés** : accise reversée aux habitants (équilibre de la masse monétaire), marge maximale des PNJ sur les produits essentiels, emplacements réservés aux joueurs.
 - **Taille** : l'état reste sous 3 Mo ; la base ne grossit plus de façon illimitée (les bougies de plus d'un an sont regroupées par semaine, celles de plus de trois ans par mois).
 
+### Depuis la version 1.0 (V1)
+
+- **Rien ne change dans le jeu** : même monde, mêmes règles, même partie (aucune migration). Mettre à jour : voir le README, « Mettre à jour le jeu et changer de branche » (le PC de jeu suit la branche `main`).
+- **Quatre réglages en plus** dans *Réglages en direct* : réserves des producteurs PNJ pendant une rumeur, patience d'un PNJ inactif avant fermeture, prix limite des matériaux d'entretien, vitesse de référence du fret.
+- **Si le serveur refuse de démarrer** avec « Règles invalides : paramètres manquants dans regles/parametres.json » : un fichier de règles modifié à la main a perdu une ligne (ou une valeur est mal écrite, par exemple `"450"` au lieu de `450`). Le message nomme le paramètre ; remettez-le (sa valeur d'origine est sur GitHub), puis relancez `start.bat`.
+
 ## 5. Avant d'ouvrir le jeu aux joueurs
 
 - [ ] `start.bat` démarre, le navigateur s'ouvre, le premier compte (le vôtre) est administrateur.
@@ -84,4 +90,5 @@ La restauration depuis `restore.bat` (serveur arrêté) marche toujours, comme a
 - [ ] Un raccourci vers `start.bat` est dans le dossier *Démarrage* de Windows (facultatif).
 - [ ] Le PC ne se met pas en veille (Paramètres → Système → Alimentation : « Jamais » sur secteur).
 - [ ] Vous avez lu la page *Nouveautés* du wiki pour savoir quoi annoncer.
+- [ ] **Passage à la version 1.0** : rien à faire, la partie 0.6 (ou 0.5) continue telle quelle.
 - [ ] **Passage à la version 0.5** : une partie 0.4 est migrée automatiquement au premier démarrage (comptes, entreprises, argent et stocks gardés ; les entreprises PNJ reçoivent identité et tempérament). Pour un monde **parfaitement sain dès le premier jour** (sociétés PNJ d'origine, zones industrielles, flottes neuves), faites : *Admin → Sauvegardes → Sauvegarder maintenant*, téléchargez le fichier, puis *Admin → Remise à zéro*. Ne le faites qu'une fois, juste avant d'ouvrir.

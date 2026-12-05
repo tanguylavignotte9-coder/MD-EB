@@ -1,6 +1,6 @@
 # MD$EB — Document de vision
 
-> Version 0.2 — 2 décembre 2026. Ce document est la référence pour toutes les décisions de conception. Quand un choix n'est pas tranché ici, le module de code choisit l'option la plus simple qui respecte les piliers, et l'indique.
+> Version du document : 1.0 — 5 décembre 2026 (jeu en version 1.0.0). Ce document est la référence pour toutes les décisions de conception. Quand un choix n'est pas tranché ici, le module de code choisit l'option la plus simple qui respecte les piliers, et l'indique.
 
 ## 1. Le pitch
 
@@ -48,7 +48,7 @@ Les intermédiaires (emballages, acier, plastique, électricité, carburant) son
 - **Spéculer** = acheter, stocker (avec un coût de stockage, voire une péremption), revendre plus tard ou ailleurs.
 
 ### 4.3 L'argent
-- **Stabilité (P5)** : la masse monétaire reste dans ±10 % de son niveau de la deuxième semaine, sans tendance. Le premier jour, elle baisse (≈ −8 %) parce que les stocks de départ sont remplis par des importations payées à l'étranger ; l'**accise** sur le carburant, plus gros puits, est en partie **reversée** aux habitants (salaires publics) : `argent.partAcciseReversee`.
+- **Stabilité — objectif, pas encore atteint** : la masse monétaire devrait rester dans ±10 % de son niveau de la deuxième semaine, sans tendance durable. Ce n'est pas encore le cas (rapport P5 : −19 % sur un an, écart maximal +12 %, pente +3,9 % par 90 jours) ; c'est un objectif suivi par le banc d'équilibrage (`regles/objectifs-equilibrage.json`). Le premier jour, elle baisse (≈ −6 %, rapport P5) parce que les stocks de départ sont remplis par des importations payées à l'étranger ; l'**accise** sur le carburant, plus gros puits, est en partie **reversée** aux habitants (salaires publics) : `argent.partAcciseReversee`.
 - L'argent **entre** dans l'économie surtout par la population (salaires versés → consommation) et **sort** par les coûts (loyers, énergie, entretien, taxes…). Ces sources et ces puits sont **visibles et réglables par l'admin**.
 - Chaque mouvement d'argent est une **écriture comptable** : on peut toujours retracer d'où vient et où va chaque euro.
 
@@ -85,7 +85,7 @@ Terrain et bâtiments (achat ou loyer), salaires, énergie, matières, carburant
 ## 9. Architecture technique imposée
 
 - Code versionné sur **GitHub** (repo MD$EB).
-- Développement en **ping-pong** : conception et prompts dans le projet Claude, code dans le module de codage.
+- Développement en **ping-pong** : conception et prompts dans le projet Claude, code dans Claude Code ; consignes permanentes dans `CLAUDE.md`, méthode et branches (`main` stable, `beta` développement) dans `docs/METHODE.md`.
 - Serveur hébergé sur un **PC Windows personnel**, allumé en continu.
 - **`start.bat`** (1 clic) : installe ce qui manque, installe/met à jour les dépendances, démarre le serveur, ouvre le jeu dans le navigateur.
 - **`tunnel.bat`** (1 clic) : crée un tunnel Cloudflare gratuit et affiche l'adresse à partager aux joueurs.
@@ -104,15 +104,18 @@ Graphismes 3D, conduite de véhicules, combat, argent réel, application mobile 
 
 ## 11. Feuille de route
 
-Un prompt par jalon. Chacun livre un jeu jouable.
+Un prompt par jalon. Chacun livre un jeu jouable. Depuis la V1, les jalons se développent sur `beta` et sont livrés sur `main` sous forme de versions (voir `CHANGELOG.md`).
 
 | Jalon | Contenu | Ce qu'on peut faire à la fin |
 |---|---|---|
-| **P1 · Le monde et ses marchés** | start.bat, tunnel.bat, serveur, comptes, app responsive, horloge Paris + rattrapage, moteur de simulation, explicabilité (infobulles), wiki (y compris pages générées), carte de France, 3 chaînes de production, marchés à carnet d'ordres, population PNJ, producteurs PNJ de base | Se connecter depuis son téléphone, voir les prix vivre dans chaque ville, comprendre chacun par l'infobulle, acheter et vendre sur les marchés |
-| **P2 · Entreprendre et transporter** | Entreprises, sites (achat/location), production, employés, stocks et entrepôts, comptabilité complète, véhicules, trajets en temps réel, coûts de transport, trajets récurrents et ordres permanents | Monter une boulangerie ou une société de transport, faire de l'arbitrage entre villes, lire son compte de résultat |
-| **P3 · Le monde vivant et l'admin** | Entreprises PNJ concurrentes, événements, fil d'actus, classement, messagerie, panneau admin (paramètres, événements, sauvegardes, reset manuel), équilibrage, finitions | Ouvrir le jeu aux ~20 joueurs et le laisser vivre |
+| **P1 · Le monde et ses marchés** ✅ | start.bat, tunnel.bat, serveur, comptes, app responsive, horloge Paris + rattrapage, moteur de simulation, explicabilité (infobulles), wiki (y compris pages générées), carte de France, 3 chaînes de production, marchés à carnet d'ordres, population PNJ, producteurs PNJ de base | Se connecter depuis son téléphone, voir les prix vivre dans chaque ville, comprendre chacun par l'infobulle, acheter et vendre sur les marchés |
+| **P2 · Entreprendre et transporter** ✅ | Entreprises, sites (achat/location), production, employés, stocks et entrepôts, comptabilité complète, véhicules, trajets en temps réel, coûts de transport, trajets récurrents et ordres permanents | Monter une boulangerie ou une société de transport, faire de l'arbitrage entre villes, lire son compte de résultat |
+| **P3 · Le monde vivant et l'admin** ✅ | Entreprises PNJ concurrentes, événements, fil d'actus, classement, messagerie, panneau admin (paramètres, événements, sauvegardes, reset manuel), équilibrage, finitions | Ouvrir le jeu aux ~20 joueurs et le laisser vivre |
 | **P4 · Un monde entièrement physique et plus grand** ✅ | 20 villes, ~30 produits en 12 filières, établissements PNJ réels, négociants et convois PNJ, ports et frontières, réseau électrique, chantiers à matériaux, citerne alimentaire et benne, écran Marchés filtrable, page Filières, nouveaux événements | Choisir sa filière et sa ville, vivre du fret des PNJ, construire avec des matériaux livrés, voir chaque marchandise venir de quelque part |
-| **P5 · Des PNJ qui sont de vraies entreprises** ✅ | Sociétés PNJ (identité, tempérament, mémoire), usure et entretien de tous les sites, établissements PNJ qui investissent / ferment / sont repris, flottes de transporteurs réelles, réseau électrique à lignes (capacité, pertes, péage, congestion, pannes), profils publics, carte du réseau, filtres joueurs/PNJ, historique borné, masse monétaire stabilisée | Voir les entreprises du monde vivre, racheter un camion ou un site PNJ d'occasion, lire la congestion du réseau, entrer dans chaque filière avec moins de 100 000 € |
+| **P5 · Des PNJ qui sont de vraies entreprises** ✅ | Sociétés PNJ (identité, tempérament, mémoire), usure et entretien de tous les sites, établissements PNJ qui investissent / ferment / sont repris, flottes de transporteurs réelles, réseau électrique à lignes (capacité, pertes, péage, congestion, pannes), profils publics, carte du réseau, filtres joueurs/PNJ, historique borné, accise en partie reversée (la stabilité de la masse monétaire reste un objectif) | Voir les entreprises du monde vivre, racheter un camion ou un site PNJ d'occasion, lire la congestion du réseau, entrer dans chaque filière avec moins de 100 000 € |
+| **P6 · Le banc d'équilibrage** ✅ (0.6) | Simulations accélérées en parallèle (graines, scénarios, robots, réglages d'essai, balayages), objectifs d'équilibrage, rapport avec diagnostics, comparaison, interface locale (`banc.bat`) | Mesurer l'équilibre au lieu de le deviner ; chaque réglage se prouve au banc |
+| **V1 · Version stable** ✅ (1.0) | Aucun ajout de jeu : toutes les règles dans `regles/` (avec vérification au démarrage), code nettoyé, wiki aux chiffres tirés des règles, documentation complète, branches `main` (stable) et `beta` (développement) | Le même jeu, plus sûr à faire évoluer ; un nouveau chat comprend tout depuis le dépôt |
+| **Suite (sur `beta`)** | Équilibrage au banc (masse monétaire stable, métiers comparables, approvisionnement), puis les pistes ci-dessous | — |
 
 Au-delà (sans date) : rail/fleuve/mer, contrats entre joueurs (approvisionnement régulier, fret à l'abonnement), crédit, rachats, épuisement des ressources naturelles.
 

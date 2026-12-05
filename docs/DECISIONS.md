@@ -1,6 +1,93 @@
 # Décisions de conception
 
-Référence : `docs/VISION.md`. Chaque fois que rien n'était tranché, j'ai pris l'option la plus simple compatible avec les 5 piliers (tout est physique, tout est explicable, le monde vit sans nous, on gère sans cliquer, PvPvE). Tous les nombres ci-dessous sont **réglables** dans `regles/` sans toucher au code.
+Référence : [`VISION.md`](VISION.md). Chaque fois que rien n'était tranché, l'option retenue est la plus simple compatible avec les 5 piliers (tout est physique, tout est explicable, le monde vit sans nous, on gère sans cliquer, PvPvE). Tous les nombres sont **réglables** dans `regles/` sans toucher au code (voir [`REGLES.md`](REGLES.md)).
+
+Ce document a deux parties : d'abord **les règles en vigueur** (l'état actuel, à lire en premier), puis **l'historique** des décisions, jalon par jalon, du plus récent au plus ancien. Dans l'historique, une décision ancienne peut avoir été remplacée par une plus récente : en cas de doute, la section « Règles en vigueur » fait foi.
+
+## Sommaire
+
+- [Règles en vigueur (v1.0)](#règles-en-vigueur-v10)
+- [Ce qui reste abstrait (v1.0)](#ce-qui-reste-abstrait-v10)
+- [Fichiers renommés en V1](#fichiers-renommés-en-v1)
+- [Version 1.0 — Stabilisation](#version-10--stabilisation)
+- [Jalon P6 — Le banc d'équilibrage](#jalon-p6--le-banc-déquilibrage)
+- [Jalon P5 — Des PNJ qui sont de vraies entreprises](#jalon-p5--des-pnj-qui-sont-de-vraies-entreprises)
+- [Jalon P4 — Un monde entièrement physique et plus grand](#jalon-p4--un-monde-entièrement-physique-et-plus-grand)
+- [Jalon P3 — Le monde vivant et l'admin](#jalon-p3--le-monde-vivant-et-ladmin)
+- [Jalon P2 — Entreprendre et transporter](#jalon-p2--entreprendre-et-transporter)
+- [Jalon P1 — Le monde et ses marchés](#jalon-p1--le-monde-et-ses-marchés)
+
+# Règles en vigueur (v1.0)
+
+Résumé de ce qui est vrai aujourd'hui, par thème. Les valeurs sont dans `regles/` (nom du paramètre entre parenthèses) ; la raison de chaque choix est dans le jalon indiqué.
+
+| Thème | Règle | Depuis |
+|---|---|---|
+| **Temps** | Temps réel de Paris ; pas fixe de 5 min (`temps.pasMinutes`) ; rattrapage après un arrêt plafonné (`temps.rattrapageMaxJours`) | P1 |
+| **Déterminisme** | Tout le hasard vient de générateurs à graine sauvegardés dans l'état ; aucun `Math.random` dans le moteur ; même graine = même monde (vérifié par `npm run empreinte`) | P1, V1 |
+| **Argent** | Centimes entiers ; chaque création (source) et destruction (puits) est tracée ; masse = sources − puits, vérifié | P1 |
+| **Conditions de départ** | Même capital pour tous, sans stock (`argent.capitalDepartJoueur`), réglable par l'admin ; une hausse complète la fortune de ceux qui ont reçu moins ; aucune compensation d'arrivée tardive | P2 |
+| **Tout est physique** | Toute marchandise est dans un site ou un véhicule ; elle voyage en camion (joueur, bourse de fret ou convoi PNJ) ; les habitants n'achètent que dans leur ville ; l'étranger ne passe que par les ports et postes frontière ; l'électricité passe par des lignes ; un site se construit avec des matériaux livrés | P2, P4, P5 |
+| **Marchés** | Un carnet d'ordres par ville et par produit ; ordres à cours limité, exécutés au prix de l'ordre déjà présent ; argent ou stock réservé ; on ne croise pas ses propres ordres ; taxe sur chaque échange, des deux côtés (`argent.taxeTransaction`) | P1 |
+| **Entreprises** | Au plus `entreprises.nombreMaxParJoueur` entreprises ; découvert = part du capital, plafonné, avec intérêts ; au-delà, cessation, puis ventes forcées, puis **liquidation** (dirigeant caution) | P2, P3 |
+| **Anti-accaparement** | Achat plafonné par joueur (toutes ses entreprises ensemble) à une part de la demande journalière de la ville (`entreprises.antiAccaparement…`), sauf les matériaux d'un chantier (seulement ce qui manque) | P2, P4 |
+| **Production des joueurs** | Recette × employés ; salaires versés aux habitants ; électricité au prix rendu de l'heure ; usure et entretien des sites | P2, P4, P5 |
+| **Transport** | Capacité en t et m³, conditionnements (général, liquide, alimentaire, vrac) ; temps de conduite, pauses, repos (`transport.*`) ; carburant physique ; révisions ; navettes | P2, P4 |
+| **Fret** | Payé par l'expéditeur (habitants de destination, négociant ou joueur), jamais créé ; lots des négociants réservés aux joueurs quelques heures (`fretPnj.delaiPublicationH`), puis convoi PNJ | P2, P4 |
+| **PNJ** | Mêmes règles que les joueurs (coûts, carnet, anti-accaparement, comptabilité) ; établissements possédés par des sociétés à tempérament ; ils investissent, ferment, sont repris ; jamais de création d'argent ni de marchandise | P3, P4, P5 |
+| **Emplacements** | Nombre limité par ville ; chaque ville garde des emplacements libres pour les joueurs (`pnj.reserveJoueursParTaille`) ; les PNJ ont leurs zones industrielles | P2, P5 |
+| **Monde vivant** | Saisons (facteurs mensuels interpolés) ; événements tirés à l'heure avec rumeurs plus ou moins fiables ; période calme au début (`evenements.joursCalmeDebut`) ; concurrents PNJ | P3 |
+| **Occasion** | Revente à un PNJ (décote) ou à un joueur (prix convenu) ; sites et véhicules PNJ usagés rachetables | P3, P5 |
+| **Explicabilité** | Chaque valeur affichée a son explication et sa page de wiki ; les chiffres du wiki sont lus dans les règles (`{{…}}`, `{{structure.…}}`) | P1, P3, V1 |
+| **Règles** | Toutes dans `regles/` ; aucune valeur de repli dans le code ; un paramètre manquant ou mal typé arrête le démarrage | V1 |
+| **Administration** | Réglages en direct bornés et réversibles (`regles/reglages.json`) ; remise à zéro et restauration protégées ; droits vérifiés côté serveur | P3 |
+| **Sécurité** | Serveur sur 127.0.0.1, accès extérieur par le tunnel ; une seule porte pour agir (`POST /api/action`, validée) ; limites par IP et par joueur | P1, P2 |
+| **Tenir des mois** | État borné, historique compacté chaque nuit, journal borné, relance après plantage, sauvegardes quotidiennes | P3, P5 |
+| **Équilibrage** | Se mesure au banc (objectifs dans `regles/objectifs-equilibrage.json`) ; chaque réglage est inscrit dans `JOURNAL-EQUILIBRAGE.md` ; les rustines sont inventoriées | P6 |
+| **Masse monétaire** | Objectif : stable (±10 % après la mise en place, sans tendance). **Pas encore atteint** (rapport P5) ; l'accise est en partie reversée (`argent.partAcciseReversee`) | P5 |
+| **Branches** | `main` = stable, étiquetée à chaque version ; `beta` = développement ; aucune autre branche ; pas de Pull Request | V1 |
+
+# Ce qui reste abstrait (v1.0)
+
+Mise à jour de la liste de P4 (les points 4, 5, 6 et 10 de P4 ont été traités en P5).
+
+1. **L'étranger** n'est pas simulé : un prix mondial × un cours lent. L'argent des importations sort de l'économie, celui des exportations y entre. Bateaux et camions étrangers ne sont qu'un délai.
+2. **Les habitants** sont une population par ville (une épargne, une demande par produit), pas des individus. Ils ne se déplacent pas.
+3. **Les salariés** sont des nombres (effectif × salaire), pas des personnes ; leurs salaires vont aux habitants de la ville.
+4. **Le gestionnaire du réseau électrique** est une société fictive unique ; les joueurs ne financent pas de lignes.
+5. **La nature** : fermes, mines et carrières produisent sans fertilité ni épuisement.
+6. **Les pertes** (péremption, casse) sont des taux par jour.
+7. **L'État** (taxes) est un compte unique ; le BTP des villes (logements, voirie) est compté dans la demande des habitants.
+8. Les flottes PNJ sont des **groupes** de véhicules identiques (coûts et durées exacts, pas d'identité par véhicule).
+
+# Fichiers renommés en V1
+
+L'historique ci-dessous cite les noms de fichiers de son époque. Correspondance :
+
+| Avant V1 | Depuis V1 |
+|---|---|
+| `server/robots.js` | `server/robots/base.js` (classe Robot), `server/robots/metiers.js` (métiers), `server/robots/essai.js` (robots P2 du test) |
+| `server/robots-p3.js`, `robots-p4.js`, `robots-p5.js` | `server/robots/metiers.js` et `server/robots/standard.js` (20 robots standard) |
+| grille de robots dans `server/banc/monde.js` | `server/robots/grille.js` |
+| `scripts/simuler.js`, `simuler-p2.js` … `simuler-p5.js` (`npm run simuler*`) | supprimés : remplacés par le banc (`npm run banc`) et `npm run empreinte` |
+| `docs/RAPPORT-SIMULATION*.md`, `docs/RAPPORT-BANC-DEMO.md` | `docs/historique/` |
+
+# Version 1.0 — Stabilisation
+
+Aucun ajout au jeu et aucun équilibrage : la V1 est le jeu de la 0.6, nettoyé, documenté et étiqueté. Point de départ : l'audit `docs/historique/AUDIT-V1.md`.
+
+| Décision | Raison |
+|---|---|
+| **Empreinte** (`npm run empreinte`) enregistrée avant tout changement (`docs/historique/empreinte-v0.6.txt`, `5c95fba96ed98ae6`) et comparée après chaque étape : **identique** à la fin | Le déterminisme sert de filet de sécurité : un nettoyage qui change un seul bit du résultat est un bug. |
+| Les **constantes de comportement** écrites dans le code (≈ 75) vont dans `regles/parametres.json`, **avec leur valeur exacte**, et une explication dans le `_commentaire` de leur section ; nouvelle section `immobilier` | Une seule source de vérité ; le banc peut les faire varier (réglages d'essai) ; l'admin et le wiki les voient. |
+| Restent dans le code, volontairement : conversions d'unités (24 h, 365 j, ms), tolérances de calcul (`server/constantes.js`) ; interpolation du calendrier et seuil d'affichage des effets (`effets.js`) ; seuils des étiquettes d'état d'un site (`production.js`) ; tailles maximales des listes affichées ; numéros de version et valeurs de migration des anciennes parties ; podium de 3 (`actus.js`) ; nombre d'essais d'un tirage (`societes.js`) ; valeurs par défaut des objectifs du banc (`banc/etiquetage.js`, `banc/analyse.js`) ; heure de la revue du réseau ; durées affichées du classement (30 jours) | Ce ne sont pas des règles de comportement économique : technique, affichage, ou compatibilité avec des parties anciennes. |
+| **Aucune valeur de repli** (`P.x \|\| 450`) : tous les paramètres sont lus tels quels ; `server/regles.js` vérifie au démarrage, avec le schéma `server/schema-parametres.json` (généré par `npm run schema`), que chacun est présent et du bon type | Un paramètre manquant faisait tourner le jeu en silence avec une valeur cachée. |
+| Quatre paramètres ajoutés aux **réglages en direct** : `producteurs.facteurStockRumeur`, `pnj.joursInactiviteFermeture`, `usure.majorationAchatMateriaux`, `fret.vitesseReferenceKmH` | Ils ont un vrai sens de jeu, sont lus à chaque pas et se règlent sans risque dans leurs bornes. |
+| Utilitaires partagés (`server/utilitaires.js`) et constantes techniques (`server/constantes.js`) au lieu de copies dans 7 à 12 fichiers | Une copie corrigée et pas les autres : source classique de bug. |
+| Robots rangés dans `server/robots/`, leurs réglages regroupés et commentés en tête de fichier | Les noms par jalon ne disaient plus rien ; un réglage de robot n'est pas une règle du jeu. |
+| Wiki : `{{structure.villes}}`, `{{structure.produits}}`, `{{structure.filieres}}`, `{{structure.marches}}`... et `{{hmin:…}}` (durées) ; test `wiki-chiffres` qui échoue sur un nombre structurel écrit en dur (sauf la page historique « Nouveautés ») | Le wiki de P1 annonçait encore 96 marchés au lieu de 600. |
+| Format de l'état **inchangé** (version 5) : aucune migration | Rien dans l'état n'a changé ; une partie 0.6 continue telle quelle. |
+| Tests : `monde-vivant` et `p5` découpés (nouveaux fichiers `faillite-revente`, `p5-reseau-flottes`), scénarios raccourcis à comportement testé égal ; aucun fichier au-delà de 60 s | `monde-vivant` dépassait son délai de 120 s sur une machine modeste. |
 
 # Jalon P6 — Le banc d'équilibrage
 
