@@ -208,7 +208,4 @@ function resteStock(agent) {
   return Object.values(agent.stocks[agent.ville] || {}).some((q) => q >= 1);
 }
 
-module.exports = {
-  besoinsEtablissement, besoinsConstruction, acheterMateriaux, consommerMateriaux, payerHabitants,
-  vieillir, rendement, entretenir, fraisFixes, pasChantier, pasLiquidation, resteStock, prixReference, echelle, borner, J,
-};
+module.exports = { besoinsConstruction, vieillir, rendement, entretenir, fraisFixes, pasChantier, pasLiquidation, resteStock, prixReference, echelle, borner, J };

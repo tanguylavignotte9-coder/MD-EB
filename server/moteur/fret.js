@@ -276,4 +276,4 @@ function pasFret(ctx) {
   }
 }
 
-module.exports = { tarif, dureeReference, publierLotPnj, publierOffre, annulerOffre, accepterOffre, livrerDansVille, livrerLotPnj, pasFret, estPnj, OFFRES_MAX_PAR_ENTREPRISE };
+module.exports = { tarif, dureeReference, publierLotPnj, publierOffre, annulerOffre, accepterOffre, livrerDansVille, livrerLotPnj, pasFret };

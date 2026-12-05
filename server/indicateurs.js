@@ -208,7 +208,6 @@ class Indicateurs {
     const R = this.regles;
     const a = this.etat.agents[def.id];
     const D = R.parametres.distribution;
-    const P = R.parametres.producteurs;
     const u = this.uniteProduit(def.produit);
     const sym = R.ressourceParId[def.produit].symbole;
     const src = a.sourceChoisie;

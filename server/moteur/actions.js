@@ -210,4 +210,4 @@ const ACTIONS = {
   },
 };
 
-module.exports = { ACTIONS, entrepriseDe, siteDe, vehiculeDe, lieuDe };
+module.exports = { ACTIONS, entrepriseDe, vehiculeDe };

@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const WebSocket = require('ws');
-const { demarrerApp, client, JOUR } = require('./aide');
+const { demarrerApp, client } = require('./aide');
 
 async function avecApp(fn, options) {
   const { app, horloge, base } = await demarrerApp(options);

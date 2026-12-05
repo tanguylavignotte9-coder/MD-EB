@@ -131,4 +131,4 @@ function injecter(sim, injection) {
   return evenements.declencher(ctx, { type: injection.type, ville });
 }
 
-module.exports = { preparerRegles, creerMonde, injecter, minuitParis, graineMonde, versObjet };
+module.exports = { preparerRegles, creerMonde, injecter, graineMonde };

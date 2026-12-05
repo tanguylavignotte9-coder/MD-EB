@@ -41,7 +41,7 @@ function patrimoineJoueur(etat, regles, joueur) {
 
 /** Chronique quotidienne : mouvements de prix, paliers de patrimoine, fait divers, podium du lundi. */
 function chronique(ctx, jourSemaine) {
-  const { etat, regles, t } = ctx;
+  const { etat, regles } = ctx;
   const A = regles.parametres.actus;
   // 1. Les plus gros mouvements de prix depuis la chronique précédente.
   const releve = etat.prixReleve || {};
@@ -93,4 +93,4 @@ function chronique(ctx, jourSemaine) {
   }
 }
 
-module.exports = { publier, remplir, chronique, patrimoineJoueur, euros0 };
+module.exports = { publier, remplir, chronique };

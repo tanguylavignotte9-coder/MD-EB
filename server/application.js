@@ -243,4 +243,4 @@ class Application {
   }
 }
 
-module.exports = { Application, HORLOGE_REELLE };
+module.exports = { Application };

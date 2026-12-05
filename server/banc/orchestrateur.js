@@ -242,4 +242,4 @@ function construireDonnees({ id, config, validation, objectifs, resultats, erreu
   return leger;
 }
 
-module.exports = { lancerPassage, listerPassages, lireDonnees, construireDonnees };
+module.exports = { lancerPassage, listerPassages, lireDonnees };

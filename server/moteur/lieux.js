@@ -30,11 +30,6 @@ function lieu(etat, id) {
 
 const estVehicule = (l) => l.id[0] === 'v';
 
-// Ville où se trouve le lieu (null pour un véhicule en route).
-function villeDe(l) {
-  return l.ville || null;
-}
-
 function nouveauStock() {
   return { stocks: {}, valeurs: {}, engages: {}, reserve: { t: 0, m3: 0 } };
 }
@@ -176,8 +171,4 @@ function appliquerPertes(regles, l, dtJ, etat = null) {
   return perdu;
 }
 
-module.exports = {
-  lieu, estVehicule, villeDe, nouveauStock, stock, engage, disponible, coutMoyen, capacite, occupation,
-  placeLibre, accepte, raisonRefus, quantiteQuiTient, ajouter, retirer, ajouterEngage, reserverPlace, valeurTotale,
-  estVide, deplacer, appliquerPertes,
-};
+module.exports = { lieu, estVehicule, nouveauStock, stock, engage, disponible, coutMoyen, capacite, occupation, placeLibre, accepte, raisonRefus, quantiteQuiTient, ajouter, retirer, ajouterEngage, reserverPlace, valeurTotale, estVide, deplacer, appliquerPertes };

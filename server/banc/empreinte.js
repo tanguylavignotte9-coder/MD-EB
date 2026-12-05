@@ -81,4 +81,4 @@ function empreinte(config, dossierRegles) {
   return { ...git, regles, code, config: configH, global: sha(`${git.commit}|${regles.global}|${code}|${configH}`).slice(0, 16) };
 }
 
-module.exports = { empreinte, commitGit, empreinteRegles, empreinteCode, configCanonique };
+module.exports = { empreinte, empreinteRegles };

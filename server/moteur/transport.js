@@ -387,7 +387,4 @@ function pasVehicule(ctx, ent, veh, dtJ) {
   if (veh.statut === 'parque' && veh.navette && active) pasNavette(ctx, ent, veh);
 }
 
-module.exports = {
-  dureeTrajet, carburantNecessaire, estimerTrajet, prixCarburant, depotDans, vehiculeDe, acquerirVehicule, rendreVehicule,
-  transferer, partir, arriver, lancerRevision, definirNavette, arreterNavette, remplissage, pasVehicule, manutention,
-};
+module.exports = { dureeTrajet, estimerTrajet, prixCarburant, vehiculeDe, acquerirVehicule, rendreVehicule, transferer, partir, arriver, lancerRevision, definirNavette, arreterNavette, pasVehicule, manutention };

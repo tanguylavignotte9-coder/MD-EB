@@ -231,4 +231,4 @@ function publics(etat) {
   return etat.evenements.liste.filter((e) => e.statut !== 'programme' && e.statut !== 'annule' || e.rumeur);
 }
 
-module.exports = { creerStructures, pasEvenements, declencher, annuler, decrireEffets, publics, villesPossibles, ageJours, calme, EN_COURS };
+module.exports = { creerStructures, pasEvenements, declencher, annuler, decrireEffets, publics, villesPossibles, calme, EN_COURS };

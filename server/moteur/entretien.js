@@ -94,4 +94,4 @@ function programmerEntretien(ctx, ent, site) {
   return posees;
 }
 
-module.exports = { entretenirSite, entretienAuto, programmerEntretien, manques };
+module.exports = { entretenirSite, entretienAuto, programmerEntretien };

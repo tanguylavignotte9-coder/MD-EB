@@ -121,7 +121,6 @@ function deriverMonde(r) {
   const X = r.parametres.exterieur;
   const D = r.parametres.distribution;
   const R = r.parametres.reseau;
-  const pasJ = r.pasParJour;
 
   // --- 1. Établissements du socle -------------------------------------------------------------
   const etablissements = [];
@@ -580,4 +579,4 @@ function deriverBesoinsEmplacements(r) {
   r.besoinsEmplacementsPnj = b;
 }
 
-module.exports = { deriverMonde, villesCommerce, vehiculePnj, unitesParVehicule, fretUnitaire, definirEtablissement, coutRecetteDepart };
+module.exports = { deriverMonde, villesCommerce, vehiculePnj, unitesParVehicule, fretUnitaire, definirEtablissement };

@@ -94,4 +94,4 @@ function patrimoine(etat, regles, joueur) {
   return { total, fortune: joueur.argent, parEntreprise };
 }
 
-module.exports = { prixPrudent, valeurStocksPrudente, patrimoine };
+module.exports = { valeurStocksPrudente, patrimoine };

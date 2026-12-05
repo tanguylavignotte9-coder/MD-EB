@@ -142,7 +142,7 @@ function capaciteVille(regles, ville) {
 
 // Puissance disponible d'une centrale PNJ pendant ce pas (MWh), et son coût par MWh.
 function disponibilite(ctx, agent, def) {
-  const { regles, etat } = ctx;
+  const { regles } = ctx;
   const rec = regles.recetteParId[def.recette];
   const h = ctx.heure ?? 12;
   let cap = def.capaciteParPas * (agent.echelle || 1) * U.rendement(regles, agent.usure || 0);
@@ -334,7 +334,7 @@ function verser(etat, de, vers, montant, cle, interne) {
 
 /** Un PNJ (établissement, habitants) paie l'électricité qu'il vient de tirer. Retourne le montant payé. */
 function payerPnj(ctx, agent, ville, mwh) {
-  const { etat, regles } = ctx;
+  const { etat } = ctx;
   if (!(mwh > 0)) return 0;
   const c = coutLivraison(ctx, ville, mwh);
   return verser(etat, agent, etat.agents[ID], c.gros, 'elec_gros', 'electricite')
@@ -523,10 +523,4 @@ function agirGestionnaire(ctx) {
   require('./producteurs').gererTresorerie(ctx, g, cible, 1);
 }
 
-// Pertes d'une ville isolée (tests, vues) : prix rendu de la ville.
-const prixDetailDe = prixDetailVille;
-
-module.exports = {
-  ID, GESTIONNAIRE, creer, migrerV5, preparer, fournir, cout, coutLivraison, payerPnj, payerEntreprise, cloturer, nouveauJour, capaciteVille,
-  disponibilite, capaciteLigneMWh, prixDetailVille, prixDetailDe, revueJour, agirGestionnaire, besoinsLigne,
-};
+module.exports = { ID, GESTIONNAIRE, creer, migrerV5, preparer, fournir, cout, payerPnj, payerEntreprise, cloturer, nouveauJour, capaciteVille, capaciteLigneMWh, prixDetailVille, revueJour, agirGestionnaire };

@@ -277,7 +277,4 @@ function pasHoraire(ctx) {
   if (c.offres.length) c.offres = c.offres.filter((o) => o.expireT > ctx.t && ctx.etat.agents[o.vendeur]);
 }
 
-module.exports = {
-  vncVehicule, vncSite, prixPnjVehicule, prixPnjEmplacement, offrePnj, vendreVehiculePnj, vendreEmplacementPnj,
-  liquiderVehicule, liquiderEmplacement, proposerSitePnj, retirerOffreSitePnj, proposer, annuler, accepter, retirerOffresDe, pasHoraire,
-};
+module.exports = { offrePnj, vendreVehiculePnj, vendreEmplacementPnj, liquiderVehicule, liquiderEmplacement, proposerSitePnj, retirerOffreSitePnj, proposer, annuler, accepter, retirerOffresDe, pasHoraire };

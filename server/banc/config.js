@@ -358,7 +358,4 @@ function dureeLisible(s) {
   return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 }
 
-module.exports = {
-  RACINE, DOSSIER_EQUILIBRAGE, DOSSIER_RAPPORTS, DOSSIER_CONFIGS, FICHIER_VITESSE, DEFAUT, METIERS_GRILLE,
-  valider, prereglages, configsEnregistrees, listeReglages, lireObjectifs, nombreCoeurs, vitesseMesuree, estimer, dureeLisible, fusionner,
-};
+module.exports = { RACINE, DOSSIER_RAPPORTS, DOSSIER_CONFIGS, FICHIER_VITESSE, DEFAUT, METIERS_GRILLE, valider, prereglages, configsEnregistrees, listeReglages, lireObjectifs, nombreCoeurs, vitesseMesuree, estimer, dureeLisible, fusionner };

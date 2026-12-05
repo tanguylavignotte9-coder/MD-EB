@@ -235,4 +235,4 @@ async function demarrerInterface({ ouvrir = true, port, racine } = {}) {
   return { serveur, port: p, adresse, quitter };
 }
 
-module.exports = { creerServeur, demarrerInterface, jeuEnMarche };
+module.exports = { creerServeur, demarrerInterface };

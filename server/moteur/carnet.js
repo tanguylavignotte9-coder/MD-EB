@@ -99,4 +99,4 @@ function niveaux(liste, nombre = 10) {
   return res;
 }
 
-module.exports = { creerMarche, ajouterOrdre, retirerOrdre, meilleurAchat, meilleureVente, niveaux, inserer };
+module.exports = { creerMarche, ajouterOrdre, retirerOrdre, meilleurAchat, meilleureVente, niveaux };

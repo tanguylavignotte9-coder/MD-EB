@@ -33,7 +33,6 @@ const NOMS_TAGS = {
   nucleaire: 'centrale nucléaire', hydraulique: 'barrages', lait: 'élevage laitier', elevage: 'élevage bovin',
 };
 const NOMS_CONDITIONNEMENTS_COURTS = { general: 'camion ordinaire', liquide: 'camion-citerne', alimentaire: 'citerne alimentaire', vrac: 'camion-benne', reseau: 'réseau électrique' };
-const GENRES = { producteur: 'Établissement', centrale: 'Centrale électrique', distributeur: 'Négociant', douane: 'Port / frontière', transporteur: 'Transporteur' };
 
 function pagesVilles(r) {
   const pages = [];

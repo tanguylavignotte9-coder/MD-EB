@@ -428,4 +428,4 @@ function creerServeurHttp(app) {
   return serveur;
 }
 
-module.exports = { creerServeurHttp, ipClient, origineAutorisee };
+module.exports = { creerServeurHttp };

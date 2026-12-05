@@ -203,4 +203,4 @@ function basculerRegle(ctx, ent, id, actif) {
   return r;
 }
 
-module.exports = { TYPES, pasAutomatisation, retirerOrdresAchat, ajouterRegle, supprimerRegle, basculerRegle, prixAligne };
+module.exports = { TYPES, pasAutomatisation, retirerOrdresAchat, ajouterRegle, supprimerRegle, basculerRegle };

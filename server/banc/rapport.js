@@ -350,4 +350,4 @@ function genererAnnexeDiagnostics(donnees, R) {
   return md.join('\n');
 }
 
-module.exports = { genererRapport, genererAnnexeDiagnostics, decrireDiagnostic };
+module.exports = { genererRapport, genererAnnexeDiagnostics };

@@ -165,10 +165,5 @@ function agirDouane(ctx, agent, def) {
   gererTresorerie(ctx, agent, def.tresorerieCible, 1);
 }
 
-/** Appelé au règlement d'un échange où la douane achète : la marchandise est mise de côté pour l'export. */
-function noterAchatExport(agent, produit, q, montant) {
-  agent.aExporter[produit] = (agent.aExporter[produit] || 0) + q;
-  agent.valeurExport[produit] = (agent.valeurExport[produit] || 0) + montant;
-}
 
-module.exports = { creerDouane, agirDouane, noterAchatExport, coutImport, prixExport };
+module.exports = { creerDouane, agirDouane, prixExport };

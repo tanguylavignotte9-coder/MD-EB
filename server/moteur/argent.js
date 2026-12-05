@@ -142,4 +142,4 @@ function soldeTheorique(etat) {
   return s;
 }
 
-module.exports = { CATEGORIES, INTERNES, creerGrandLivre, creer, detruire, transferer, peutDebiter, changerDeJour, masseMonetaire, soldeTheorique };
+module.exports = { CATEGORIES, INTERNES, creerGrandLivre, creer, detruire, transferer, changerDeJour, masseMonetaire, soldeTheorique };

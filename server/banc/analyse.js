@@ -397,4 +397,4 @@ function agreger(validation, resultats, objectifs, R) {
   return { evaluations, problemes, parScenario, conservationOk, config };
 }
 
-module.exports = { agreger, evaluer, distribution, quantile, rapprocher, pc, pc0, nomVille, nomProduit, nomMarche, r3 };
+module.exports = { agreger, evaluer, distribution, quantile, pc, pc0, nomVille, nomProduit, nomMarche, r3 };

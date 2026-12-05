@@ -298,4 +298,4 @@ class Administration {
   }
 }
 
-module.exports = { Administration, PHRASE_REMISE_A_ZERO };
+module.exports = { Administration };

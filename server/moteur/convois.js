@@ -424,20 +424,4 @@ function pasConvois(ctx) {
   etat.convois = restants;
 }
 
-/** Résumé de la flotte d'un transporteur (écrans, profil public). */
-function resumeFlotte(regles, agent) {
-  const types = {};
-  for (const [typeId, liste] of Object.entries(agent.flotte || {})) {
-    const type = regles.vehiculeParId[typeId];
-    const n = liste.reduce((s, g) => s + g.n, 0);
-    types[typeId] = {
-      nom: type.nom, n, groupes: liste.length,
-      kmMoyen: n ? Math.round(liste.reduce((s, g) => s + g.km * g.n, 0) / n) : 0,
-      usureMoyenne: n ? liste.reduce((s, g) => s + g.usure * g.n, 0) / n : 0,
-      vieKm: vieKm(regles, typeId),
-    };
-  }
-  return { types, enRevision: (agent.revisions || []).reduce((s, r) => s + r.n, 0), enVente: (agent.vehicules || []).length, achetes: agent.achetes || 0, renouveles: agent.renouveles || 0 };
-}
-
-module.exports = { creerTransporteur, agirTransporteur, pasConvois, coutConvoi, initFlottes, migrerFlottes, resumeFlotte, vieKm };
+module.exports = { creerTransporteur, agirTransporteur, pasConvois, coutConvoi, initFlottes, migrerFlottes };

@@ -120,4 +120,4 @@ class Comptes {
   }
 }
 
-module.exports = { Comptes, hacher, verifier };
+module.exports = { Comptes, verifier };

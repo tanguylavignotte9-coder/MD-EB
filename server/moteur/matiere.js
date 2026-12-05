@@ -41,15 +41,6 @@ const importer = (etat, p, q) => compter(etat, 'importations', p, q);
 const exporter = (etat, p, q) => compter(etat, 'exportations', p, q);
 const perdre = (etat, p, q) => compter(etat, 'pertes', p, q);
 
-/*
- * Quand un test (ou un outil d'administration) dépose ou retire de la marchandise « à la main »,
- * on décale le stock initial d'autant : le bilan reste juste.
- */
-function ajusterInitial(etat, produit, q) {
-  if (!etat.matiere) return;
-  etat.matiere.initial[produit] = (etat.matiere.initial[produit] || 0) + q;
-}
-
 /** Tout ce qui existe physiquement dans le monde, par produit. */
 function stocksMonde(etat, regles) {
   const total = {};
@@ -99,4 +90,4 @@ function ecarts(etat, regles, tolerance = 1e-7) {
   return Object.entries(b).filter(([, l]) => l.ecartRelatif > tolerance).map(([p, l]) => ({ produit: p, ...l }));
 }
 
-module.exports = { creer, compter, produire, consommer, importer, exporter, perdre, ajusterInitial, stocksMonde, bilan, ecarts, RUBRIQUES };
+module.exports = { creer, compter, produire, consommer, importer, exporter, perdre, bilan, ecarts };

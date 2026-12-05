@@ -291,8 +291,6 @@ function noter(ctx, soc, texte, actu = null) {
   if (actu) ctx.actu({ type: 'societe', titre: actu.titre || texte, texte: actu.texte || '', ville: actu.ville || null, lien: `#/pnj/${soc.id}` });
 }
 
-const nomDe = (regles, def) => def.nom;
-
 // ---------------------------------------------------------------- Revue quotidienne
 
 function temperamentDe(regles, soc) {
@@ -357,8 +355,6 @@ function majResultats(ctx) {
     a.recapCumul = (a.recapCumul || 0) * (1 - 1 / 60);
   }
 }
-
-function siteVivant(a) { return a.statut === 'actif' || a.statut === 'chantier'; }
 
 function nbSitesDuMetier(etat, regles, produit) {
   return regles.etablissements.filter((d) => d.produit === produit && etat.agents[d.id] && etat.agents[d.id].statut === 'actif').length;
@@ -439,7 +435,7 @@ function demolirSite(ctx, a, def) {
 // --- Reprise d'un site fermé par une autre société ---
 
 function valeurPlaceReprise(ctx, a) {
-  const { etat, regles } = ctx;
+  const { etat } = ctx;
   const t = etat.tension[a.produit];
   return t && (t.ratio > 1.05 || t.sat < 0.98 || t.j > 0);
 }
@@ -725,20 +721,8 @@ function revueQuotidienne(ctx) {
   investir(ctx);
 }
 
-// ---------------------------------------------------------------- Migration / vues
-
-/** Données publiques d'une société (profil). */
-function profil(etat, regles, id) {
-  const soc = etat.societes.liste[id];
-  if (!soc) return null;
-  const tp = regles.temperamentParId[soc.temperament];
-  const agents = soc.sites.map((sid) => etat.agents[sid]).filter(Boolean);
-  return { soc, tp, agents };
-}
-
 module.exports = {
-  creerSocietes, creerZones, zoneDisponible, zonePrendre, zoneLiberer, reglesDuMonde, enregistrerDef, oublierDef,
-  revueQuotidienne, profil, retirerSiteVendu, assurerApprovisionnement, temperamentDe, rattacher, nouvelleSociete, tirerTemperament, anneeDuMonde, noter, nomDe, siteVivant,
+  creerSocietes, reglesDuMonde, revueQuotidienne, retirerSiteVendu,
   // exposés pour les tests
-  societeEligible, investir, majTension, fermerSite, abandonnerSite, demolirSite, reprendreSite, lancerNouveauSite,
+  societeEligible, investir, fermerSite, reprendreSite, zoneDisponible,
 };

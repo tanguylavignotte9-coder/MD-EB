@@ -136,4 +136,4 @@ function explication(regles, etat, t, genre, ville, cle) {
   return res;
 }
 
-module.exports = { saison, recalculer, facteurs, explication, interpoler, MOIS };
+module.exports = { saison, recalculer, facteurs, explication, MOIS };

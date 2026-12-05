@@ -160,7 +160,4 @@ function resultatCumule(ent, stocksMaintenant) {
   return s + (stocksMaintenant - ent.compta.stocksDebutJour);
 }
 
-module.exports = {
-  POSTES, ANALYTIQUES, NON_MONETAIRES, creerCompta, ecrire, journal, apporterCapital, verserDividende, investir, ceder,
-  totalMonetaire, tresorerieTheorique, cloturerJour, resultatCumule,
-};
+module.exports = { POSTES, ANALYTIQUES, creerCompta, ecrire, journal, apporterCapital, verserDividende, investir, ceder, totalMonetaire, tresorerieTheorique, cloturerJour, resultatCumule };

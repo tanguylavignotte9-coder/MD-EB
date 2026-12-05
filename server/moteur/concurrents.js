@@ -282,4 +282,4 @@ function pasHoraire(ctx) {
   ouvrir(ctx);
 }
 
-module.exports = { liste, estimer, ouvrir, revue, pasHoraire, meilleurProjet, ajusterPrix };
+module.exports = { liste, estimer, ouvrir, pasHoraire, meilleurProjet };

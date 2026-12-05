@@ -10,7 +10,6 @@ const compta = require('../server/moteur/compta');
 const lieux = require('../server/moteur/lieux');
 const E = require('../server/moteur/entreprises');
 const transport = require('../server/moteur/transport');
-const fret = require('../server/moteur/fret');
 const ordres = require('../server/moteur/ordres');
 const { regles: chargerRegles, T0, JOUR, HEURE } = require('./aide');
 

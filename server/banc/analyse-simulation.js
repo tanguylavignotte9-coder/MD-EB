@@ -337,4 +337,4 @@ function analyserSimulation(brut, objectifs) {
   };
 }
 
-module.exports = { analyserSimulation, pente90, moyenne };
+module.exports = { analyserSimulation, moyenne };

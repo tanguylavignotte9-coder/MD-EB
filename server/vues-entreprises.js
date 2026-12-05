@@ -503,7 +503,6 @@ class VuesEntreprises {
   finances(compteId, id, periode, t) {
     const ent = this.entrepriseDe(compteId, id);
     if (!ent) return null;
-    const R = this.regles;
     const nbJours = periode === 'mois' ? 30 : periode === 'semaine' ? 7 : 1;
     const jourMin = this.heure(t - (nbJours - 1) * J).date;
     const lignesBase = this.app.stockage.comptaDepuis(ent.id, jourMin).filter((l) => l.jour !== ent.compta.jour);

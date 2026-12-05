@@ -410,7 +410,4 @@ function agirCentrale(ctx, agent, def) {
   gererTresorerie(ctx, agent, cibleTresorerie(agent, def), dtH);
 }
 
-module.exports = {
-  creerProducteur, agirProducteur, agirCentrale, coutUnitaire, salaireUnitaire, agentPnjVide,
-  appliquerPertesPnj, gererTresorerie, compter, nouveauJourPnj, prixElectricite, rumeurEnCours, cibleTresorerie, TEMPERAMENT_NEUTRE,
-};
+module.exports = { creerProducteur, agirProducteur, agirCentrale, coutUnitaire, agentPnjVide, appliquerPertesPnj, gererTresorerie, compter, nouveauJourPnj, TEMPERAMENT_NEUTRE };

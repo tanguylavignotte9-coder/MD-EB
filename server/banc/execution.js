@@ -100,7 +100,7 @@ function executerSimulation(job, options = {}) {
   const incidents = [];
   const episodes = new Map(); // `${ville}|${produit}` → { debut, pire, n }
   const robotsSuivi = {};
-  for (const [nom, rb] of Object.entries(robots)) robotsSuivi[nom] = { patrimoine: [], postes: {}, analytique: {}, missions: [] };
+  for (const nom of Object.keys(robots)) robotsSuivi[nom] = { patrimoine: [], postes: {}, analytique: {}, missions: [] };
   const entRobot = new Map();
   const missionsVues = new Set();
   const tailles = [];
@@ -378,4 +378,4 @@ function executerSimulation(job, options = {}) {
   return analyserSimulation(brut, objectifs);
 }
 
-module.exports = { executerSimulation, Arret, categorie };
+module.exports = { executerSimulation, categorie };

@@ -149,4 +149,4 @@ function etiqueter(R, evenements, debutsJours, P) {
   };
 }
 
-module.exports = { etiqueter, zone, produitsDirects, CODES, NOMS, J };
+module.exports = { etiqueter, zone, produitsDirects, J };

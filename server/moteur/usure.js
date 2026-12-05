@@ -58,17 +58,6 @@ function besoins(regles, typeSite, part) {
   return { materiaux, cout: Math.round(typeSite.construction.cout * U.coutPartConstruction * part) };
 }
 
-/** Coût moyen par jour de l'entretien d'un site à un taux d'utilisation donné (provision de prix). */
-function coutEntretienJour(regles, typeSite, utilisation, prixMateriaux = {}) {
-  const u = usureParJour(regles, typeSite, utilisation);
-  const b = besoins(regles, typeSite, 1);
-  let c = b.cout * u;
-  for (const [p, q] of Object.entries(typeSite.construction.materiaux || {})) {
-    c += q * regles.parametres.usure.materiauxPartConstruction * u * (prixMateriaux[p] || 0);
-  }
-  return c;
-}
-
 /** Texte d'état pour une usure donnée. */
 function etatTexte(regles, usure) {
   const U = regles.parametres.usure;
@@ -78,4 +67,4 @@ function etatTexte(regles, usure) {
   return 'Bon état';
 }
 
-module.exports = { rendement, usureDuPas, usureParJour, besoins, coutEntretienJour, etatTexte, borner };
+module.exports = { rendement, usureDuPas, usureParJour, besoins, etatTexte, borner };

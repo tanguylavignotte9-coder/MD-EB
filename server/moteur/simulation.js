@@ -46,7 +46,7 @@ const concurrents = require('./concurrents');
 const liquidation = require('./liquidation');
 const cessions = require('./cessions');
 const societes = require('./societes');
-const { lireChemin, ecrireChemin } = require('../regles');
+const { ecrireChemin } = require('../regles');
 
 const VERSION_ETAT = 5;
 
@@ -180,7 +180,6 @@ function migrerV3(regles, etat) {
     }
   }
   // 1-2. Anciens PNJ.
-  let cagnotte = 0;
   const pot = { id: 'migration', argent: 0 };
   const orphelins = [];
   for (const a of Object.values(etat.agents)) {
@@ -679,4 +678,4 @@ class Simulation {
   }
 }
 
-module.exports = { Simulation, VERSION_ETAT, migrerV3 };
+module.exports = { Simulation };

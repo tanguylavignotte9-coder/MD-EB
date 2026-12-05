@@ -93,4 +93,4 @@ function comparaisonMarkdown(c) {
   return md.join('\n');
 }
 
-module.exports = { comparer, comparaisonMarkdown, aplatir, cleProbleme };
+module.exports = { comparer, comparaisonMarkdown };

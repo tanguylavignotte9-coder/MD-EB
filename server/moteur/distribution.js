@@ -176,4 +176,4 @@ function chargerLot(agent, offre) {
   offre.prixAchat = agent.prixMoyenAchat[offre.produit] || agent.coutRendu;
 }
 
-module.exports = { creerDistributeur, agirDistributeur, recevoirLot, chargerLot, meilleurPrixVente, matiere };
+module.exports = { creerDistributeur, agirDistributeur, recevoirLot, chargerLot, matiere };

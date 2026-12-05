@@ -38,4 +38,4 @@ function heureLocale(t, fuseau = 'Europe/Paris') {
   };
 }
 
-module.exports = { heureLocale, JOURS };
+module.exports = { heureLocale };
