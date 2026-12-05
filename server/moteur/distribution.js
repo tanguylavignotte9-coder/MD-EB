@@ -80,7 +80,7 @@ function agirDistributeur(ctx, agent, def) {
   // Lots ouverts au plus : le paramètre, ou davantage pour un gros négociant (de quoi couvrir
   // 1,5 fois ses ventes pendant que les lots attendent un transporteur).
   const FP = regles.parametres.fretPnj;
-  const lotsMax = Math.max(FP.lotsOuvertsMaxParNegociant, Math.ceil(1.5 * def.demandeJour / parCamion * (FP.delaiPublicationH + 2) / 24));
+  const lotsMax = Math.max(FP.lotsOuvertsMaxParNegociant, Math.ceil(1.5 * Math.max(def.demandeJour, agent.venteMoyenne * 24) / parCamion * (FP.delaiPublicationH + 2) / 24));
   for (const s of Object.keys(agent.stocks)) {
     if (s === ville) continue;
     let dispo = Math.floor(ordres.stockDisponible(agent, s, p) + 1e-9);

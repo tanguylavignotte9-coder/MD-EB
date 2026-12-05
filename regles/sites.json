@@ -95,7 +95,7 @@
     { "id": "plasturgie", "nom": "Atelier de plasturgie", "categorie": "production", "emplacement": "terrain", "recette": "plasturgie", "debutant": true,
       "implantation": { "si": "raffinerie" },
       "employesMax": 8, "capaciteJour": 6.9, "stockageM3": 600,
-      "construction": { "cout": 5400000, "heures": 48, "materiaux": { "beton": 50, "acier": 15 } }, "amortissementAns": 15,
+      "construction": { "cout": 4800000, "heures": 48, "materiaux": { "beton": 50, "acier": 15 } }, "amortissementAns": 15,
       "description": "Petite unité de polymérisation, sur une zone pétrochimique : du pétrole brut, des granulés de plastique pour l'électroménager." },
     { "id": "raffinerie", "nom": "Raffinerie", "categorie": "production", "emplacement": "terrain", "recette": "raffinage",
       "implantation": { "si": "raffinerie" },

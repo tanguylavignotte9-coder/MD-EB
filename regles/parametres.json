@@ -28,7 +28,7 @@
     "revenuExterieurParHabitantJour": 460,
     "epargneReferenceParHabitant": 1860,
     "tauxDepenseHorsFilieresParJour": 1.0,
-    "partAcciseReversee": 0.6,
+    "partAcciseReversee": 0.58,
     "pouvoirAchatMin": 0.6,
     "pouvoirAchatMax": 1.4
   },
@@ -68,7 +68,7 @@
   "fret": {
     "_commentaire": "Bourse de fret. Depuis P4, les missions PNJ sont les expéditions RÉELLES des négociants PNJ (marchandise physique, voir distribution et fretPnj) ; les anciennes missions « marchandises diverses » payées par les habitants ne sont plus créées (celles d'une partie migrée vont à leur terme). Rémunération = (fixe + tarif × tonnes × km) × aléa, avec tarif (centimes par tonne-km) = tarifTkmBase + tarifTkmPetitsLots ÷ (tonnes + 1) : les petits lots paient plus cher à la tonne. Livré en retard : seule la part partRetard est payée.",
     "fixe": 6500,
-    "tarifTkmBase": 6.2,
+    "tarifTkmBase": 5.6,
     "tarifTkmPetitsLots": 50,
     "aleaMin": 0.85,
     "aleaMax": 1.2,
@@ -186,7 +186,7 @@
     "_commentaireLignes": "P5 : lignes à haute tension (regles/reseau-electrique.json). pertes = pertes de distribution locale ; pertesParCentKm = pertes en ligne par tranche de 100 km parcourue ; peageParMWhCentKm = péage payé au gestionnaire du réseau (centimes par MWh et par tranche de 100 km) ; margeCapacite et capaciteMinMW fixent la capacité des lignes qui n'en ont pas ; pointe = coefficient de la pointe du soir par rapport à la moyenne. Le gestionnaire entretient ses lignes (usure : usureJourParCentKm × charge), renforce celles qui sont saturées plus de seuilSaturation du temps (+renfortPart de capacité, il lui faut des matériaux) et garde tresorerieJours jours de dépenses en caisse. Une ligne usée au-delà de seuilUsure perd de la capacité (jusqu'à usurePerteMax).",
     "pertesParCentKm": 0.008,
     "peageParMWhCentKm": 150,
-    "margeCapacite": 3.0,
+    "margeCapacite": 3.4,
     "capaciteMinMW": 200,
     "pointe": 1.45,
     "usureJour": 0.0009,
