@@ -51,6 +51,11 @@ export async function vueCarte(conteneur, params) {
   // Mes sites et mes camions (positions estimées entre deux villes, heure d'arrivée).
   let moi = await api.get('/api/carte-entreprises').catch(() => ({ sites: [], vehicules: [], occupation: {} }));
   let calqueCamions = null;
+  // P5 : filtre « sociétés PNJ » (nombre de sièges de sociétés PNJ par ville) — joueurs et PNJ se distinguent sur la carte.
+  let montrerPnj = sessionStorage.getItem('mdeb-carte-pnj') === '1';
+  const pnj = await api.get('/api/pnj').catch(() => []);
+  const pnjParVille = {};
+  for (const x of pnj) if (x.statut === 'active') pnjParVille[x.ville] = (pnjParVille[x.ville] || 0) + 1;
   if (!monde.ressources.some((p) => p.id === produit)) produit = monde.ressources[0].id;
 
   const zoneCarte = h('div', { class: 'bloc s7' });
@@ -88,6 +93,14 @@ export async function vueCarte(conteneur, params) {
           onclick: () => { location.hash = `#/entreprises/${site.entreprise}/site/${site.id}`; } }, s('title', {}, `${site.nom} (${site.type})`)));
       });
     }
+    if (montrerPnj) {
+      for (const [ville, n] of Object.entries(pnjParVille)) {
+        const [x, y] = positions[ville];
+        svg.append(s('g', { class: 'pastille-pnj', onclick: () => { location.hash = '#/pnj'; } },
+          s('circle', { cx: x + 14, cy: y - 14, r: 8, fill: '#d9822b' }, s('title', {}, `${n} société(s) PNJ basée(s) ici`)),
+          s('text', { x: x + 14, y: y - 11, 'text-anchor': 'middle', fill: '#fff', 'font-size': 9 }, String(n))));
+      }
+    }
     calqueCamions = s('g', { class: 'camions' });
     svg.append(calqueCamions);
     placerCamions(positions);
@@ -95,7 +108,8 @@ export async function vueCarte(conteneur, params) {
       monde.ressources.map((p) => h('option', { value: p.id, selected: p.id === produit }, p.nom)));
     vider(zoneCarte,
       h('h2', {}, 'La France', h('small', {}, 'touchez une ville')),
-      h('div', { class: 'selecteurs' }, h('label', { class: 'doux petit' }, 'Prix affichés : ', choix)),
+      h('div', { class: 'selecteurs' }, h('label', { class: 'doux petit' }, 'Prix affichés : ', choix),
+        h('label', { class: 'doux petit' }, h('input', { type: 'checkbox', checked: montrerPnj, onchange: (e) => { montrerPnj = e.target.checked; sessionStorage.setItem('mdeb-carte-pnj', montrerPnj ? '1' : '0'); dessinerCarte(); } }), ' Sociétés PNJ (sièges)')),
       svg);
   };
 

@@ -37,11 +37,11 @@ export async function vueOccasion(conteneur) {
           tableau(['Entreprise', 'Bien', 'Ville', { texte: 'Prix PNJ', classe: 'n' }, ''], d.mesBiens.map(ligneBien), 'Aucun bien acheté.'),
           h('p', { class: 'petit doux' }, `Un acheteur PNJ paie tout de suite, avec une décote (survolez le prix pour le détail). Une offre aux joueurs reste ouverte ${d.regles.dureeOffreJours} jours ; au plus ${d.regles.offresMax} offres par entreprise.`)),
         h('section', { class: 'bloc' },
-          h('h2', {}, 'Offres des joueurs'),
+          h('h2', {}, 'Offres des joueurs et des PNJ', h('small', {}, "véhicules usagés des transporteurs PNJ, sites PNJ fermés")),
           ents.length ? h('p', { class: 'petit' }, 'Acheter avec : ', choixEnt) : h('p', { class: 'petit doux' }, 'Il faut une entreprise active pour acheter.'),
           tableau(['Bien', 'Ville', 'Vendeur', { texte: 'Prix', classe: 'n' }, 'Expire', ''],
             d.offres.map((o) => h('tr', { class: o.mienne ? 'mien' : null },
-              td(`${o.genre === 'vehicule' ? '🚚' : '🏗'} ${o.nom}`), td(o.ville), td(o.vendeur), td(formater(o.prix, '€'), 'n'), td(o.expire, 'doux petit'),
+              td(`${o.genre === 'vehicule' ? '🚚' : '🏗'} ${o.nom}`), td(o.ville), td(o.pnj ? `${o.vendeur} (PNJ)` : o.vendeur), td(formater(o.prix, '€'), 'n'), td(o.expire, 'doux petit'),
               td(o.mienne
                 ? boutonAction('Retirer', async () => { if (await agir('annulerCession', { entreprise: o.entrepriseVendeur, offre: o.id }, 'Offre retirée.')) await dessiner(); })
                 : ents.length ? boutonAction('Acheter', async () => {

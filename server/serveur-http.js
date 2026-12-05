@@ -294,6 +294,10 @@ function creerServeurHttp(app) {
       return c;
     }],
     ['POST', /^\/api\/messages$/, true, ({ corps, compte, t }) => ({ ok: true, ...app.social.envoyer(compte, champ(corps, 'vers') ?? null, champ(corps, 'texte'), t) })],
+    // P5 : entreprises PNJ (profils publics) et réseau électrique.
+    ['GET', /^\/api\/pnj$/, true, ({ t }) => app.vuesPnj.liste(t)],
+    ['GET', /^\/api\/pnj\/(soc:\d{1,6})$/, true, ({ m, t }) => trouve(app.vuesPnj.profil(m[1], t))],
+    ['GET', /^\/api\/reseau-electrique$/, true, ({ t }) => app.vuesPnj.reseau(t)],
     ['GET', /^\/api\/occasion$/, true, ({ compte, t }) => app.vues.occasion(compte.id, t)],
 
     // -------------------------------------------------------- P3 : administration

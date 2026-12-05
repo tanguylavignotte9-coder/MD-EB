@@ -31,6 +31,10 @@ Une boulangerie de 6 employés consomme environ 12 sacs de farine par jour (0,03
 - le pain se vend-il ? (30 % du stock invendu se perd chaque jour) ;
 - le prix minimum est-il trop haut, ou la farine trop chère ?
 
+## Jour 4 : l'usure (nouveau)
+
+Votre boulangerie **s'use** (voir [L'usure et l'entretien](wiki:l-usure-et-l-entretien)) : la ligne « Usure » de la fiche du site montre le niveau et le rendement. Dès 30 % d'usure l'entretien se déclenche tout seul **si le béton, l'acier et les planches nécessaires sont dans le site**. Cliquez sur « Prévoir les matériaux » une fois : des règles d'achat les commandent à votre place. Sinon, le site attend... et perd en rendement.
+
 ## Jour 5 : remonter la filière
 
 La farine vient d'un moulin, qui achète des céréales. Deux idées :

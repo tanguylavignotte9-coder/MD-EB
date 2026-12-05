@@ -287,6 +287,12 @@ function pageParametres(r) {
     `- Sensibilité du prix au stock : ±${nb(P.producteurs.sensibilitePrixStock * 100)} %`,
     `- Prix toujours entre ${P.producteurs.plancherPrix} et ${P.producteurs.plafondPrix} fois le coût de revient`,
     `- Trésorerie visée : ${P.producteurs.tresorerieJours} jours de coûts à pleine capacité`, '',
+    '## L\'usure, les entreprises PNJ et le réseau (P5)', '',
+    `- Usure d'un site : ${nb(P.usure.parJourRepos * 100, 2)} % par jour au repos + ${nb(P.usure.parJourActivite * 100, 2)} % × le taux d'utilisation ; gêne dès ${nb(P.usure.seuilGene * 100)} %, rendement ${nb(P.usure.rendementMin * 100)} % à 100 % ; entretien auto dès ${nb(P.usure.seuilEntretienAuto * 100)} % (par tranche de ${nb(P.usure.partEntretien * 100)} %)`,
+    `- Emplacements réservés aux joueurs : ${P.pnj.reserveJoueursParTaille} libres de chaque taille dans chaque ville (les PNJ ne les prennent pas)`,
+    `- Les PNJ investissent après une pénurie durable (satisfaction sous ${nb(P.pnj.tensionSatisfaction * 100)} % ou prix × ${P.pnj.tensionPrix}), au plus un projet par produit tous les ${P.pnj.joursEntreProjets} jours`,
+    `- Marge plafonnée sur les produits essentiels : ${nb(P.producteurs.margeMaxEssentiels * 100)} %`,
+    `- Réseau haute tension : ${r.lignes.length} lignes, péage versé au gestionnaire, pertes proportionnelles à la distance (voir le détail ci-dessous, section « reseau »)`, '',
     '## Les joueurs', '',
     `- Ville de départ par défaut : ${r.villeParId[P.joueurs.villeDepartDefaut].nom}`,
     '- Pas de stock de départ : toute marchandise doit être achetée, puis rangée dans un site ou un véhicule.',
@@ -443,7 +449,7 @@ class Wiki {
   index() {
     const ordreGuide = ['nouveautes', 'bienvenue', 'ma-premiere-semaine', 'lire-une-infobulle', 'le-temps', 'marches-et-carnet', 'origine-des-prix', 'la-population', 'argent-sources-puits', 'patrimoine-et-compte',
       'les-filieres', 'l-electricite', 'construire-un-site', 'les-ports-et-l-etranger', 'les-transporteurs-pnj',
-      'les-evenements', 'les-saisons', 'les-concurrents', 'la-speculation', 'revendre-ses-biens', 'la-faillite', 'le-classement', 'la-messagerie',
+      'les-evenements', 'les-saisons', 'les-concurrents', 'les-entreprises-pnj-et-leurs-temperaments', 'l-usure-et-l-entretien', 'le-reseau-electrique-et-la-congestion', 'les-flottes-pnj-et-le-fret', 'la-speculation', 'revendre-ses-biens', 'la-faillite', 'le-classement', 'la-messagerie',
       'fonder-une-entreprise', 'l-immobilier', 'produire', 'les-employes', 'le-transport', 'la-bourse-de-fret', 'la-comptabilite', 'automatiser'];
     const liste = [...this.pages.values()].map((p) => ({ id: p.id, titre: p.titre, categorie: p.categorie }));
     const rang = (p) => (ordreGuide.includes(p.id) ? ordreGuide.indexOf(p.id) : 100);

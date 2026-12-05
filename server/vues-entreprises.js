@@ -20,6 +20,7 @@ const { siteImplantable } = require('./regles');
 const valorisation = require('./moteur/valorisation');
 const cessions = require('./moteur/cessions');
 const evenements = require('./moteur/evenements');
+const usureMod = require('./moteur/usure');
 
 const H = 3600000;
 const J = 86400000;
@@ -183,6 +184,36 @@ class VuesEntreprises {
     };
   }
 
+  /*
+   * P5 : usure, rendement et entretien d'un site (joueurs ET PNJ : mêmes règles). Tout est expliqué par infobulle.
+   */
+  usureSite(s, type) {
+    const R = this.regles;
+    const U = R.parametres.usure;
+    const usure = s.usure || 0;
+    const rend = usureMod.rendement(R, usure);
+    const part = Math.min(U.partEntretien, usure);
+    const need = usureMod.besoins(R, type, part);
+    const parJour = usureMod.usureParJour(R, type, U.utilisationTypique);
+    return {
+      pct: pct(usure),
+      niveau: usure >= U.alerte ? 'alerte' : usure > U.seuilGene ? 'gene' : 'bon',
+      texte: usureMod.etatTexte(R, usure),
+      explication: explique(pct(usure), '%', [
+        ligne("Usure : 0 % = neuf, 100 % = le site s'arrête."),
+        ligne(`À un taux d'utilisation courant de ${pct(U.utilisationTypique)} %, ce type de site s'use d'environ`, pct(parJour), '% par jour'),
+        ligne(`Jusqu'à ${pct(U.seuilGene)} % d'usure, aucun effet ; au-delà le rendement baisse jusqu'à ${pct(U.rendementMin)} % à 100 %.`),
+        ligne('Rendement actuel (production réelle ÷ capacité)', pct(rend), '%'),
+        ligne(`Un entretien remet à neuf ${pct(U.partEntretien)} % d'usure et consomme des matériaux (${Object.entries(need.materiaux).map(([p, q]) => `${q} ${this.nomProduit(p).toLowerCase()}`).join(', ') || 'aucun'}) et ${euros(need.cout)} € de main-d'œuvre versée aux habitants.`),
+        ligne(s.entretienAuto === false ? "L'entretien automatique est désactivé." : `Entretien automatique : déclenché à ${pct(U.seuilEntretienAuto)} % d'usure, si les matériaux sont en stock.`),
+      ], 'l-usure-et-l-entretien', `Usure — ${s.nom}`),
+      rendement: pct(rend),
+      entretienAuto: s.entretienAuto !== false,
+      entretiens: s.entretiens || 0,
+      prochainEntretien: { part: pct(part), materiaux: Object.entries(need.materiaux).map(([p, q]) => ({ produit: p, nom: this.nomProduit(p), symbole: this.sym(p), quantite: q, presents: arrondi(lieux.disponible(s, p), 1) })), coutMainOeuvre: euros(need.cout) },
+    };
+  }
+
   site(s, ent) {
     const R = this.regles;
     const type = R.siteParId[s.type];
@@ -204,6 +235,7 @@ class VuesEntreprises {
       ], 'les-employes', `Salaires — ${s.nom}`),
       ordres: ordres.ordresDuLieu(this.etat, ent, s.id).map((o) => this.app.indicateurs.ordreVue(o)),
     };
+    if (s.statut === 'actif' && s.usure !== undefined) vue.usure = this.usureSite(s, type);
     if (rec) {
       const cap = type.capaciteJour * (s.employes / type.employesMax);
       const out = rec.sortie;
@@ -658,14 +690,26 @@ class VuesEntreprises {
     }
     const offres = this.etat.cessions.offres.filter((o) => o.acheteur === null || o.acheteur === compteId || o.compteVendeur === compteId).map((o) => {
       const vendeur = this.etat.agents[o.vendeur];
+      if (o.genre === 'site-pnj') {
+        // P5 : un site PNJ fermé, proposé d'occasion (prix = valeur nette décotée).
+        const a = this.etat.agents[o.bien];
+        if (!a) return null;
+        const type = R.siteParId[(R.pnjParId[a.id] || {}).siteType];
+        return {
+          id: o.id, genre: 'site-pnj', prix: euros(o.prix), vendeur: vendeur ? vendeur.nom : a.nom, mienne: false, entrepriseVendeur: null, reservee: false,
+          expire: this.heure(o.expireT).texte, pnj: true,
+          nom: `${type ? type.nom : 'Site'} fermé de ${a.nom} (usure ${pct(a.usure || 0)} %)`, ville: this.nomVille(a.ville),
+        };
+      }
       const bien = o.genre === 'vehicule' ? this.etat.vehicules[o.bien] : this.etat.emplacements[o.bien];
       if (!vendeur || !bien) return null;
       const s = o.genre === 'emplacement' && bien.site ? this.etat.sites[bien.site] : null;
       return {
-        id: o.id, genre: o.genre, prix: euros(o.prix), vendeur: vendeur.nom, mienne: o.compteVendeur === compteId,
+        id: o.id, genre: o.genre, prix: euros(o.prix), vendeur: vendeur.nom, mienne: o.compteVendeur === compteId, pnj: vendeur.type === 'pnj',
+        usure: o.genre === 'vehicule' ? pct(bien.usure || 0) : null,
         entrepriseVendeur: o.compteVendeur === compteId ? o.vendeur : null,
         reservee: o.acheteur !== null, expire: this.heure(o.expireT).texte,
-        nom: o.genre === 'vehicule' ? `${R.vehiculeParId[bien.type].nom} (${bien.nom}, ${Math.round(bien.km).toLocaleString('fr-FR')} km)` : `${R.immobilier.emplacements[bien.taille].nom} n°${bien.numero}${s ? ` avec ${R.siteParId[s.type].nom.toLowerCase()}` : ''}`,
+        nom: o.genre === 'vehicule' ? `${R.vehiculeParId[bien.type].nom} (${bien.nom}, ${Math.round(bien.km).toLocaleString('fr-FR')} km, usure ${pct(bien.usure || 0)} %)` : `${R.immobilier.emplacements[bien.taille].nom} n°${bien.numero}${s ? ` avec ${R.siteParId[s.type].nom.toLowerCase()}` : ''}`,
         ville: this.nomVille(o.genre === 'vehicule' ? bien.ville || bien.villeAttache : bien.ville),
       };
     }).filter(Boolean);

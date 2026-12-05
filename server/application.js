@@ -27,6 +27,7 @@ const { heureLocale } = require('./temps-paris');
 const sauvegardes = require('./sauvegardes');
 const { euros } = require('./explication');
 const { Social } = require('./social');
+const { VuesPnj } = require('./vues-pnj');
 const { Administration } = require('./administration');
 
 const HORLOGE_REELLE = { maintenant: () => Date.now() };
@@ -60,6 +61,7 @@ class Application {
     this.vues = new VuesEntreprises(this);
     this.wiki = new Wiki(this.regles);
     this.social = new Social(this);
+    this.vuesPnj = new VuesPnj(this);
     this.administration = new Administration(this);
     this.tempsReel = new TempsReel({
       authentifier: (req) => this.compteDeRequete(req),

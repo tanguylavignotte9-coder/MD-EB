@@ -364,3 +364,12 @@ tr.mien td { background: var(--survol); font-weight: 600; }
 .chaine-filiere { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
 .etape-filiere { border: 1px solid var(--bord, #8883); border-radius: 8px; padding: 6px 10px; }
 .chaine-filiere .fleche { text-align: center; color: #888; }
+
+/* P5 : réseau électrique à haute tension */
+.carte-france .ligne-ht { stroke: #4a8f5c; stroke-linecap: round; opacity: .85; }
+.carte-france .ligne-ht.saturee { stroke: #d9822b; }
+.carte-france .ligne-ht.panne { stroke: #c0392b; stroke-dasharray: 6 5; }
+.carte-france .ligne-ht.travaux { stroke: #8e6bbf; stroke-dasharray: 2 5; }
+.carte-france .noeud-elec { stroke: #fff; stroke-width: 2; }
+.liste-simple { padding-left: 1.1rem; margin: .3rem 0; }
+.liste-simple li { margin: .25rem 0; }

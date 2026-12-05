@@ -12,6 +12,8 @@ import { vueClassement } from './vues/classement.js';
 import { vueJournal } from './vues/journal.js';
 import { vueMessages } from './vues/messages.js';
 import { vueOccasion } from './vues/occasion.js';
+import { vuePnj } from './vues/pnj.js';
+import { vueReseau } from './vues/reseau.js';
 import { vueAdmin } from './vues/admin.js';
 import { vueEntreprises } from './vues/entreprises.js';
 import { vueLogistique } from './vues/logistique.js';
@@ -67,6 +69,8 @@ const ECRANS = {
   occasion: vueOccasion,
   journal: vueJournal,
   classement: vueClassement,
+  pnj: vuePnj,
+  reseau: vueReseau,
   messages: vueMessages,
   admin: vueAdmin,
 };

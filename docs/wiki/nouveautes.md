@@ -1,5 +1,15 @@
 # Nouveautés
 
+## Version 0.5 — « Des PNJ qui sont de vraies entreprises »
+
+- **Les entreprises PNJ ont une vie** : nom, dirigeante ou dirigeant fictif, histoire, **tempérament** (prudent, agressif, bâtisseur, opportuniste, local, spécialiste). Elles investissent, agrandissent, ferment, se font racheter, font faillite. Voir [Les entreprises PNJ et leurs tempéraments](wiki:les-entreprises-pnj-et-leurs-temperaments) et le menu **PNJ**.
+- **Tout s'use** : sites des joueurs et des PNJ, avec entretien (matériaux + main-d'œuvre) et perte de rendement. Voir [L'usure et l'entretien](wiki:l-usure-et-l-entretien).
+- **Les transporteurs PNJ ont de vraies flottes** (achat, location, révision, renouvellement) ; leurs véhicules usagés se rachètent sur l'écran **Occasion**, comme les sites PNJ fermés. Voir [Les flottes PNJ et le fret](wiki:les-flottes-pnj-et-le-fret).
+- **Un vrai réseau électrique** à haute tension : capacité des lignes, pertes selon la distance, péage, congestion, pannes et travaux. Voir [Le réseau électrique et la congestion](wiki:le-reseau-electrique-et-la-congestion) et le menu **Réseau**.
+- **Emplacements réservés** : chaque ville garde des emplacements libres pour les joueurs.
+- **Filtres** « joueurs / PNJ » dans le classement et sur la carte.
+- **Équilibrage** : masse monétaire stabilisée (l'État reverse une partie de l'accise), marge plafonnée sur les essentiels, historique des prix aminci au-delà d'un an, entrée accessible sous 100 000 € dans chaque filière.
+
 ## Version 0.4 — « Un monde entièrement physique et plus grand »
 
 - **20 villes** françaises, avec les distances routières réelles : Dunkerque, Metz, Reims, Grenoble, Montpellier, Nice, Brest et Limoges rejoignent la carte. Voir [Les villes](wiki:villes).

@@ -10,6 +10,15 @@ export async function vueClassement(conteneur, morceaux) {
   const d = await api.get('/api/classement');
   let choix = d.categories[0].id;
   const zone = h('div');
+  let filtre = ''; // P5 : '' = tout le monde, 'joueurs', 'pnj'
+  const zoneEnt = h('div');
+  const dessinerEnt = () => vider(zoneEnt,
+    tableau(['Entreprise', 'Dirigeant', { texte: 'CA 30 j', classe: 'n' }],
+      d.entreprises.filter((e) => !filtre || (filtre === 'pnj') === Boolean(e.pnj)).map((e) => h('tr', {},
+        td(h('a', { href: `#/classement/profil/${e.id}` }, e.nom)),
+        td(e.pnj ? h('span', { class: 'doux' }, e.dirigeant) : e.dirigeant),
+        td(formater(e.ca, '€'), 'n'))),
+      'Aucune entreprise.'));
 
   const dessiner = () => {
     const cat = d.categories.find((c) => c.id === choix);
@@ -28,6 +37,7 @@ export async function vueClassement(conteneur, morceaux) {
         'Aucun joueur pour le moment.'));
   };
   dessiner();
+  dessinerEnt();
 
   vider(conteneur,
     h('div', { class: 'titre-page' }, h('h1', {}, 'Classement'), h('span', { class: 'doux' }, 'mis à jour à chaque pas')),
@@ -35,13 +45,10 @@ export async function vueClassement(conteneur, morceaux) {
       h('section', { class: 'bloc s7' }, h('h2', {}, 'Les joueurs'), zone),
       h('section', { class: 'bloc s5' },
         h('h2', {}, 'Entreprises du monde', h('small', {}, "chiffre d'affaires des 30 derniers jours")),
-        tableau(['Entreprise', 'Dirigeant', { texte: 'CA 30 j', classe: 'n' }],
-          d.entreprises.map((e) => h('tr', {},
-            td(h('a', { href: `#/classement/profil/${e.id}` }, e.nom)),
-            td(e.pnj ? h('span', { class: 'doux' }, e.dirigeant) : e.dirigeant),
-            td(formater(e.ca, '€'), 'n'))),
-          'Aucune entreprise.'),
-        h('p', { class: 'petit doux' }, 'Les entreprises PNJ sont des concurrents tenus par des investisseurs locaux. ', h('a', { href: '#/wiki/les-concurrents' }, 'En savoir plus'))),
+        h('div', { class: 'selecteurs' }, h('select', { 'aria-label': 'Filtrer joueurs / PNJ', onchange: (e) => { filtre = e.target.value; dessinerEnt(); } },
+          h('option', { value: '' }, 'Joueurs et PNJ'), h('option', { value: 'joueurs' }, 'Joueurs seulement'), h('option', { value: 'pnj' }, 'PNJ seulement'))),
+        zoneEnt,
+        h('p', { class: 'petit doux' }, 'Les entreprises PNJ sont des concurrents tenus par des investisseurs locaux. ', h('a', { href: '#/pnj' }, 'Les sociétés PNJ'), ' · ', h('a', { href: '#/wiki/les-concurrents' }, 'En savoir plus'))),
       h('section', { class: 'bloc' },
         h('h2', {}, 'Palmarès des parties précédentes'),
         d.palmares.length ? d.palmares.map((p) => h('div', {},
