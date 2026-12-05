@@ -57,9 +57,10 @@ test('P5 — réseau : une ligne saturée sépare les régions et les prix de gr
   const isole = sim.etat.reseau.prixGrosVille[ville];
   const autres = prix().filter((x) => x !== isole);
   assert.notEqual(isole, Math.min(...autres), 'le prix de la ville isolée diverge');
-  // On rétablit : les prix se rapprochent.
+  // On rétablit : les prix se rapprochent. (Mesure à la même heure que la référence, minuit : aux heures
+  // de pointe, les villes servies en dernier paient la centrale la plus chère même sans congestion.)
   lignes.forEach((l, i) => { sim.etat.reseau.lignes[l.id].cap = caps[i]; });
-  avancer(sim, 2 * JOUR);
+  avancer(sim, 2 * JOUR + 12 * HEURE);
   assert.ok(ecart() < ecartIsole, `les prix se rapprochent une fois la ligne rétablie (×${ecartIsole.toFixed(2)} → ×${ecart().toFixed(2)})`);
   conserve(sim);
 });

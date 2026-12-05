@@ -9,6 +9,7 @@ Ce document a deux parties : d'abord **les règles en vigueur** (l'état actuel,
 - [Règles en vigueur (v1.0)](#règles-en-vigueur-v10)
 - [Ce qui reste abstrait (v1.0)](#ce-qui-reste-abstrait-v10)
 - [Fichiers renommés en V1](#fichiers-renommés-en-v1)
+- [Tour d'équilibrage n° 1](#tour-déquilibrage-n-1)
 - [Version 1.0 — Stabilisation](#version-10--stabilisation)
 - [Jalon P6 — Le banc d'équilibrage](#jalon-p6--le-banc-déquilibrage)
 - [Jalon P5 — Des PNJ qui sont de vraies entreprises](#jalon-p5--des-pnj-qui-sont-de-vraies-entreprises)
@@ -71,6 +72,17 @@ L'historique ci-dessous cite les noms de fichiers de son époque. Correspondance
 | grille de robots dans `server/banc/monde.js` | `server/robots/grille.js` |
 | `scripts/simuler.js`, `simuler-p2.js` … `simuler-p5.js` (`npm run simuler*`) | supprimés : remplacés par le banc (`npm run banc`) et `npm run empreinte` |
 | `docs/RAPPORT-SIMULATION*.md`, `docs/RAPPORT-BANC-DEMO.md` | `docs/historique/` |
+
+# Tour d'équilibrage n° 1
+
+Rapport de départ : « complet test 1 » (5 graines, 365 jours). Le détail et les mesures sont dans [`JOURNAL-EQUILIBRAGE.md`](JOURNAL-EQUILIBRAGE.md).
+
+| Décision | Raison |
+|---|---|
+| Un négociant démarre avec son stock visé **plus** les ventes pendant le délai d'acheminement, comme un port | Un monde neuf doit être sain dès J1 ; sans ce stock « en route », tous les négociants commandaient 40 h de ventes au premier pas et l'onde remontait les filières (prix ×4 à J4–J6) |
+| La capacité de départ des lignes vient du **flux maximal** sur 12 mois × 24 h, calculé comme le moteur (ordre de mérite, usines puis ménages) ; `reseau.margeCapacite` 3,4 → 2 | L'ancienne estimation « à la pointe » se trompait d'un facteur 2 à l'infini sur certaines lignes ; deux lignes étaient saturées dès J1 |
+| Un site PNJ ne s'agrandit que s'il gagne de l'argent (`pnj.extensionMargeMin`) ; une reprise exige une marge attendue aux prix du jour (`pnj.repriseMargeMin`) ; le repreneur repart de zéro ; le dernier site renfloué est compté à part | Décisions d'extension, de fermeture et de reprise cohérentes entre elles (fin des cycles reprise → extension → fermeture) |
+| Objectifs du banc : le spéculateur n'est jugé qu'avec des événements ; la masse monétaire est jugée sur sa **dérive** (pente ≤ 3 % / 90 j) et sa **saisonnalité** (amplitude des moyennes mensuelles ≤ 12 %), plus sur l'écart à janvier | Sans événement, la spéculation n'a pas d'objet ; une saison régulière n'est pas une instabilité |
 
 # Version 1.0 — Stabilisation
 

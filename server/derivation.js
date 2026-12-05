@@ -535,26 +535,48 @@ function deriverLignes(r) {
       r.cheminsElec[a][b] = { km: dist[b], aretes, pertes: 1 - garde, peage };
     }
   }
-  // Capacité des lignes sans valeur : pointe du soir (19 h, sans soleil), centrales au mérite.
-  const plantes = r.etablissements.filter((e) => e.genre === 'centrale').map((e) => {
+  // Capacité des lignes sans valeur : le flux le plus fort de l'année, calculé comme le fait le moteur
+  // (reseau.fournir), heure par heure d'une journée type de chaque mois :
+  //   - les centrales PNJ sont appelées dans l'ordre de mérite (coût croissant), avec leur profil
+  //     horaire (soleil) et leur saison ;
+  //   - les consommateurs tirent dans l'ordre du moteur : d'abord les établissements (leur production
+  //     de départ, régulière sur la journée), puis les habitants de chaque ville (profil horaire, jour
+  //     de semaine le plus chargé, saison) ;
+  //   - chaque tirage prend la centrale disponible la moins chère et emprunte le chemin le plus court.
+  // Capacité = ce flux maximal × margeCapacite (au moins capaciteMinMW). Avant la V1.1, le flux était
+  // estimé à la seule pointe du soir, ville par ville et sans les établissements : il ignorait des
+  // lignes entières (Bordeaux – Limoges : 0 MW estimé, plus de 400 MW réels).
+  const centrales = r.etablissements.filter((e) => e.genre === 'centrale').map((e) => {
     const rec = r.recetteParId[e.recette];
-    let cap = e.capaciteParPas * r.pasParHeure * (rec.profilCapacite ? r.profilsHoraires[rec.profilCapacite][r.parametres.reseau.heurePointe] : 1);
-    let cout = rec.salaireParUnite;
+    let cout = rec.salaireParUnite + (e.provisionParUnite || 0);
     for (const [i, q] of Object.entries(rec.entrees)) cout += q * r.prixDepart[e.ville][i];
-    return { ville: e.ville, cap, cout };
-  }).filter((p) => p.cap > 0).sort((a, b) => a.cout - b.cout);
+    return { ville: e.ville, recette: rec.id, capH: e.capaciteParPas * r.pasParHeure, profil: rec.profilCapacite ? r.profilsHoraires[rec.profilCapacite] : null, cout };
+  }).filter((p) => p.capH > 0).sort((a, b) => a.cout - b.cout);
+  const industriels = r.etablissements.filter((e) => !r.recetteParId[e.recette].centrale && r.recetteParId[e.recette].electriciteKWh)
+    .map((e) => ({ ville: e.ville, mwhH: e.demandeJour / 24 * r.recetteParId[e.recette].electriciteKWh / 1000 }));
+  const conso = r.ressourceParId.electricite && r.ressourceParId.electricite.consommation;
+  const profilMenages = conso ? r.profilsHoraires[conso.profilHoraire] : new Array(24).fill(1);
+  const hebdoMax = conso ? Math.max(...r.profilsHebdo[conso.profilHebdo]) : 1;
+  const saison = (section, cle, m) => { const x = r.saisons && r.saisons[section] && r.saisons[section][cle]; return Array.isArray(x) ? x[m] : 1; };
   const flux = new Array(r.lignes.length).fill(0);
-  const villes = [...r.villes].sort((a, b) => r.demandeJour[b.id].electricite - r.demandeJour[a.id].electricite);
-  for (const v of villes) {
-    let reste = r.demandeJour[v.id].electricite / 24 * R.pointe;
-    for (const p of plantes) {
-      if (reste <= EPS) break;
-      if (p.cap <= EPS) continue;
-      const ch = r.cheminsElec[p.ville][v.id];
-      const q = Math.min(p.cap, reste / (1 - ch.pertes - R.pertes));
-      p.cap -= q;
-      reste -= q * (1 - ch.pertes - R.pertes);
-      for (const i of ch.aretes) flux[i] += q;
+  for (let m = 0; m < 12; m++) {
+    for (let h = 0; h < 24; h++) {
+      const dispo = centrales.map((p) => p.capH * (p.profil ? p.profil[h] : 1) * saison('capacite', p.recette, m));
+      const fluxH = new Array(r.lignes.length).fill(0);
+      const tirer = (ville, mwh) => {
+        let aArriver = mwh / (1 - R.pertes);
+        for (let k = 0; k < centrales.length && aArriver > EPS; k++) {
+          if (dispo[k] <= EPS) continue;
+          const ch = r.cheminsElec[centrales[k].ville][ville];
+          const q = Math.min(dispo[k], aArriver / (1 - ch.pertes));
+          dispo[k] -= q;
+          aArriver -= q * (1 - ch.pertes);
+          for (const i of ch.aretes) fluxH[i] += q;
+        }
+      };
+      for (const e of industriels) tirer(e.ville, e.mwhH);
+      for (const v of r.villes) tirer(v.id, (r.demandeMenages[v.id].electricite || 0) / 24 * profilMenages[h] * hebdoMax * saison('demande', 'electricite', m));
+      fluxH.forEach((f, i) => { if (f > flux[i]) flux[i] = f; });
     }
   }
   r.lignes.forEach((l, i) => {

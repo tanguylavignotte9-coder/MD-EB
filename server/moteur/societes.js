@@ -31,7 +31,7 @@ const argent = require('./argent');
 const ordres = require('./ordres');
 const matiere = require('./matiere');
 const sites = require('./pnj-sites');
-const { creerProducteur, TEMPERAMENT_NEUTRE } = require('./producteurs');
+const { creerProducteur, coutUnitaire, TEMPERAMENT_NEUTRE } = require('./producteurs');
 const { definirEtablissement, villesCommerce, fretUnitaire } = require('../derivation');
 const distribution = require('./distribution');
 const cessions = require('./cessions');
@@ -371,12 +371,14 @@ function fermerSite(ctx, a, def, motif) {
     a.joursPerte = 0;
     a.recapCumul = 0;
     a.margeLisse = regles.parametres.pnj.margeLisseeReprise;
-    soc.stats.reprises += 1;
+    // (un renflouement, pas une reprise : le site ne change pas de propriétaire)
+    soc.stats.renflouements = (soc.stats.renflouements || 0) + 1;
     noter(ctx, soc, `${def.nom} (${regles.villeParId[a.ville].nom}) frôle la faillite : des investisseurs locaux la renflouent, c'est le dernier site de ${regles.ressourceParId[a.produit].nom.toLowerCase()} du pays.`, { titre: `${def.nom} sauvée par des investisseurs`, texte: `Dernier site du pays pour ${regles.ressourceParId[a.produit].nom.toLowerCase()}, ${soc.nom} a été renfloué.`, ville: a.ville });
     return;
   }
   a.statut = 'liquidation';
   a.fermeT = t;
+  oublierActivite(a);
   assurerApprovisionnement(ctx, a.ville, a.produit);
   a.motifFermeture = motif;
   soc.stats.fermetures += 1;
@@ -432,13 +434,42 @@ function demolirSite(ctx, a, def) {
   }
 }
 
+// Les compteurs d'activité (jours à plein, jours inactifs, jours de pertes) décrivent l'exploitation
+// d'UN propriétaire : ils repartent de zéro quand le site ferme ou change de main. (Avant la V1.1, un
+// repreneur héritait des « jours à plein » de l'exploitant précédent et agrandissait le site une semaine
+// après l'avoir racheté, alors qu'il perdait de l'argent.)
+function oublierActivite(a) {
+  a.joursSature = 0;
+  a.joursInactif = 0;
+  a.joursPerte = 0;
+}
+
+/*
+ * Marge qu'un exploitant peut attendre de ce site AUX PRIX DU JOUR : prix de son produit dans sa ville
+ * contre son coût de revient complet, intrants comptés au prix du marché local (comme le calculerait
+ * un joueur qui étudie le rachat). Sert à la reprise d'un site fermé.
+ */
+function margeAttendue(ctx, a, def) {
+  const { etat, regles } = ctx;
+  const rec = regles.recetteParId[a.recette];
+  const m = etat.marches[ordres.cleMarche(a.ville, a.produit)];
+  const prix = m.dernierPrix || regles.prixDepart[a.ville][a.produit];
+  const prixIntrants = {};
+  for (const e of Object.keys(rec.entrees)) prixIntrants[e] = sites.prixReference(etat, regles, a.ville, e);
+  const cout = coutUnitaire(regles, { recette: a.recette, prixMoyenAchat: prixIntrants }, def, etat, ctx.effets).total;
+  return prix > 0 ? (prix - cout) / prix : -1;
+}
+
 // --- Reprise d'un site fermé par une autre société ---
 
-function valeurPlaceReprise(ctx, a) {
+// Une reprise a deux conditions : le pays manque de ce produit (tension), ET le site serait rentable
+// aux prix du jour (un site fermé pour pertes ne se rachète pas tant que ses prix ne le permettent pas).
+function valeurPlaceReprise(ctx, a, def) {
   const { etat } = ctx;
   const t = etat.tension[a.produit];
   const P = ctx.regles.parametres.pnj;
-  return t && (t.ratio > P.repriseTensionPrix || t.sat < P.repriseTensionSatisfaction || t.j > 0);
+  const tendu = t && (t.ratio > P.repriseTensionPrix || t.sat < P.repriseTensionSatisfaction || t.j > 0);
+  return Boolean(tendu) && margeAttendue(ctx, a, def) >= P.repriseMargeMin;
 }
 
 function reprendreSite(ctx, a, def, soc) {
@@ -457,7 +488,7 @@ function reprendreSite(ctx, a, def, soc) {
   a.statut = 'actif';
   a.societe = soc.id;
   a.temp = soc.temperament;
-  a.joursPerte = 0;
+  oublierActivite(a);
   a.recapCumul = 0;
   a.margeLisse = regles.parametres.pnj.margeLisseeReprise;
   a.baisse = null;
@@ -508,7 +539,7 @@ function lancerExtension(ctx, a, def, soc) {
   a.projet = { genre: 'extension', materiaux: besoin.materiaux, cout: besoin.cout, heures: besoin.heures, budget, part: P.extensionPart, debutT: ctx.t, finT: null };
   a.joursSature = 0;
   soc.stats.extensions += 1;
-  noter(ctx, soc, `${def.nom} (${regles.villeParId[a.ville].nom}) s'agrandit de ${Math.round(P.extensionPart * 100)} % : le site tourne à plein depuis des jours.`);
+  noter(ctx, soc, `${def.nom} (${regles.villeParId[a.ville].nom}) s'agrandit de ${Math.round(P.extensionPart * 100)} % : le site tourne à plein depuis des jours et gagne de l'argent.`);
   return true;
 }
 
@@ -592,8 +623,9 @@ function investir(ctx) {
     if (projetsEnCours(etat, regles) >= P.projetsMaxSimultanes) return;
     const dernier = etat.societes.dernierProjet && etat.societes.dernierProjet[p];
     if (dernier && t - dernier < P.joursEntreProjets * J) continue;
-    // 1. Agrandir un site saturé.
-    const satures = regles.etablissements.map((d) => etat.agents[d.id]).filter((a) => a && a.produit === p && a.statut === 'actif' && !a.projet && (a.joursSature || 0) >= P.extensionJours && a.genre !== 'centrale');
+    // 1. Agrandir un site saturé ET rentable (un site qui tourne à plein en vendant à perte ne s'agrandit pas).
+    const satures = regles.etablissements.map((d) => etat.agents[d.id]).filter((a) => a && a.produit === p && a.statut === 'actif' && !a.projet && (a.joursSature || 0) >= P.extensionJours && a.genre !== 'centrale'
+      && !((a.joursPerte || 0) > 0) && a.margeLisse !== undefined && a.margeLisse >= P.extensionMargeMin);
     let fait = false;
     for (const a of satures) {
       const soc = etat.societes.liste[a.societe];
@@ -683,7 +715,7 @@ function cycleDesSitesFermes(ctx) {
     if (a.statut === 'liquidation' && (t - a.fermeT >= P.liquidationJours * J || !sites.resteStock(a))) abandonnerSite(ctx, a, def);
     else if (a.statut === 'abandonne') {
       // Une société intéressée (tension sur ce produit) peut racheter le site.
-      if (valeurPlaceReprise(ctx, a)) {
+      if (valeurPlaceReprise(ctx, a, def)) {
         const candidats = Object.values(etat.societes.liste).filter((s) => s.statut === 'active' && !s.transport && s.id !== a.societe && (!temperamentDe(regles, s).specialiste || s.sites.some((x) => etat.agents[x] && etat.agents[x].produit === a.produit))).sort((x, y) => x.id.localeCompare(y.id));
         for (const s of candidats) {
           const tp = temperamentDe(regles, s);
@@ -725,5 +757,5 @@ function revueQuotidienne(ctx) {
 module.exports = {
   creerSocietes, reglesDuMonde, revueQuotidienne, retirerSiteVendu,
   // exposés pour les tests
-  societeEligible, investir, fermerSite, reprendreSite, zoneDisponible,
+  societeEligible, investir, fermerSite, reprendreSite, zoneDisponible, margeAttendue, valeurPlaceReprise,
 };

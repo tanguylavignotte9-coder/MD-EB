@@ -39,8 +39,20 @@ function creerDistributeur(regles, def) {
     attente: {},
     sourceChoisie: null,
   });
-  a.stocks[def.ville][def.produit] = def.cibleStock;
+  // Au départ (comme une douane) : le stock visé, plus de quoi tenir jusqu'à l'arrivée des premières
+  // commandes. Un négociant en régime a toujours ce délai d'acheminement « en route » ; sans lui, tous
+  // les négociants commanderaient ce délai d'un coup au premier pas, et l'onde remonterait les filières.
+  a.stocks[def.ville][def.produit] = def.cibleStock + stockAcheminement(regles, a.venteMoyenne);
   return a;
+}
+
+/** Ventes pendant le délai d'acheminement (regroupement en lot, bourse de fret, route) : ce qu'un négociant compte « en route ». */
+function delaiAcheminementH(regles) {
+  const D = regles.parametres.distribution;
+  return D.attenteMaxH + regles.parametres.fretPnj.delaiPublicationH + D.acheminementMargeH;
+}
+function stockAcheminement(regles, venteParHeure) {
+  return venteParHeure * delaiAcheminementH(regles);
 }
 
 // Meilleure offre de vente d'un marché (prix), hors ordres de l'agent lui-même et des autres
@@ -128,7 +140,7 @@ function agirDistributeur(ctx, agent, def) {
   //    bourse de fret, une journée de route au plus).
   let position = stock + agent.enRoute;
   for (const s of Object.keys(agent.stocks)) if (s !== ville) position += ordres.stock(agent, s, p);
-  const acheminementH = D.attenteMaxH + regles.parametres.fretPnj.delaiPublicationH + D.acheminementMargeH;
+  const acheminementH = delaiAcheminementH(regles);
   const besoin = Math.ceil(cible + agent.venteMoyenne * acheminementH - position);
   agent.sourceChoisie = null;
   if (besoin > 0) {

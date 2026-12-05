@@ -32,7 +32,9 @@ Comme vous : sur de **vrais emplacements**. Chaque ville garde toujours {{pnj.re
 ## Investir, fermer, être repris
 
 - **Investir** : une pénurie *durable* (satisfaction des habitants sous {{pct:pnj.tensionSatisfaction}} ou prix au-dessus de {{pnj.tensionPrix}} fois le prix de départ) pousse une société à ouvrir un **chantier** : les matériaux sont achetés sur le marché de la ville, livrés, puis les travaux durent le temps indiqué. Les habitants de la ville apportent le capital. Rien n'est créé de rien.
+- **S'agrandir** : un site qui tourne à plein depuis des jours **et gagne de l'argent** (marge d'au moins {{pct:pnj.extensionMargeMin}}, aucune perte récente) s'agrandit. Un site saturé qui vend à perte ne s'agrandit pas : produire plus perdrait plus.
 - **Fermer** : un site qui perd de l'argent trop longtemps est fermé : il vend son stock, puis est **proposé d'occasion** (prix = valeur nette décotée) sur l'écran *Occasion* — où **vous** pouvez le racheter — ou démoli.
+- **Reprendre** : un site abandonné n'est repris par une société que si le pays manque du produit **et** si le site gagnerait de l'argent aux prix du jour (marge attendue d'au moins {{pct:pnj.repriseMargeMin}}, intrants comptés). Le repreneur repart de zéro : il n'hérite pas des compteurs de l'ancien exploitant (jours à plein, jours de perte). Le dernier site d'un produit, lui, ne ferme jamais : des investisseurs le **renflouent** (compté à part, ce n'est pas une reprise).
 - **Faillite** : une société sans site disparaît ; ses sites repris par une autre société ou un joueur gardent leur usure.
 - **Sécurité d'approvisionnement** : quand une filière s'effondre, un **négociant-importateur** passe par un port, ou des investisseurs reprennent un site abandonné. Jamais de marchandise tombée du ciel : l'importation se paie à l'étranger.
 
