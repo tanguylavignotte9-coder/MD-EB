@@ -69,7 +69,8 @@ const ECRANS = {
   occasion: vueOccasion,
   journal: vueJournal,
   classement: vueClassement,
-  pnj: vuePnj,
+  annuaire: vuePnj,
+  pnj: vuePnj, // ancienne adresse de l'annuaire (liens gardés)
   reseau: vueReseau,
   messages: vueMessages,
   admin: vueAdmin,

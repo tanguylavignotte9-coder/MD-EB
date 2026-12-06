@@ -86,7 +86,7 @@
     { "id": "centrale-nucleaire", "nom": "Centrale nucléaire", "agent": "Centrale nucléaire", "sortie": "electricite", "centrale": true,
       "part": 0.7, "facteurCapacite": 1.4,
       "entrees": { "uranium": 0.003 }, "salaireParUnite": 2500,
-      "description": "Le socle du réseau : une production régulière, jour et nuit, à coût modéré. 3 grammes de combustible par MWh." },
+      "description": "La base du réseau : une production régulière, jour et nuit, à coût modéré. 3 grammes de combustible par MWh." },
     { "id": "centrale-hydraulique", "nom": "Centrale hydraulique", "agent": "Barrage", "sortie": "electricite", "centrale": true,
       "part": 0.12, "facteurCapacite": 1.8,
       "salaireParUnite": 1800,

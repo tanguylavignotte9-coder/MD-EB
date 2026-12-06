@@ -12,7 +12,7 @@
  */
 
 const CATEGORIES = {
-  dotation_initiale: { type: 'source', nom: "Dotation initiale du monde", description: "Argent présent à la création du monde (trésorerie des habitants et des entreprises PNJ)." },
+  dotation_initiale: { type: 'source', nom: "Dotation initiale du monde", description: "Argent présent à la création du monde (trésorerie des habitants et des entreprises installées)." },
   capital_joueurs: { type: 'source', nom: 'Capital de départ des joueurs', description: 'Somme versée à chaque nouveau joueur (paramètre argent.capitalDepartJoueur).' },
   revenus_exterieurs: { type: 'source', nom: 'Revenus extérieurs des habitants', description: "Salaires et revenus des secteurs que le jeu ne simule pas (services, administrations...). Paramètre argent.revenuExterieurParHabitantJour." },
   depenses_hors_filieres: { type: 'puits', nom: 'Dépenses hors filières', description: "Ce que les habitants dépensent pour tout ce que le jeu ne simule pas (logement, loisirs...). Ils dépensent l'épargne qui dépasse leur épargne de référence." },
@@ -47,24 +47,24 @@ const INTERNES = {
   fret_entreprises: 'Transport payé entre entreprises (bourse de fret)',
   capital_entreprises: 'Capital apporté aux entreprises par les joueurs',
   dividendes_entreprises: 'Dividendes versés aux joueurs par leurs entreprises',
-  capital_concurrents: 'Capital apporté aux entreprises PNJ concurrentes par les habitants',
-  dividendes_concurrents: 'Dividendes versés aux habitants par les entreprises PNJ concurrentes',
-  cessions_pnj: 'Terrains et locaux rachetés par des acheteurs PNJ (habitants)',
+  capital_concurrents: 'Capital apporté aux entreprises concurrentes par les habitants',
+  dividendes_concurrents: 'Dividendes versés aux habitants par les entreprises concurrentes',
+  cessions_pnj: 'Terrains et locaux rachetés par des repreneurs (habitants)',
   cessions_joueurs: 'Biens vendus entre joueurs',
   cautions: "Dettes d'entreprises liquidées payées par la caution du dirigeant",
   liquidations: 'Boni de liquidation rendu aux propriétaires',
   // P4
   electricite: "Électricité achetée au réseau (puis payée aux centrales)",
   acheminement_electricite: "Acheminement de l'électricité (entretien des lignes, versé aux habitants)",
-  fret_pnj: 'Transport des lots des négociants PNJ (joueurs et convois PNJ)',
+  fret_pnj: 'Transport des lots des comptoirs de négoce (joueurs et convois des transporteurs)',
   // P5
   entretien_sites: "Main-d'œuvre de l'entretien des sites, versée aux habitants",
   peage_reseau: "Péage d'acheminement versé au gestionnaire du réseau électrique",
-  capital_societes: "Capital apporté aux sociétés PNJ par les habitants (nouveaux sites, renflouements)",
-  liquidations_pnj: "Caisse d'une société PNJ fermée, rendue aux habitants",
+  capital_societes: "Capital apporté aux entreprises par les habitants (nouveaux sites et comptoirs, renflouements)",
+  liquidations_pnj: "Caisse d'un site ou d'un comptoir fermé, rendue aux habitants",
   ferraille: 'Véhicules mis à la casse (payés par les habitants)',
-  vehicules_occasion: "Véhicules d'occasion achetés à un transporteur PNJ",
-  sites_occasion: "Sites PNJ fermés rachetés par des joueurs ou d'autres sociétés",
+  vehicules_occasion: "Véhicules d'occasion achetés à un transporteur",
+  sites_occasion: "Sites et dépôts fermés rachetés par des joueurs ou d'autres entreprises",
 };
 
 function creerGrandLivre() {

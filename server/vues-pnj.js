@@ -1,16 +1,26 @@
 'use strict';
 /*
- * Vues publiques des entreprises PNJ (profils) et du réseau électrique (carte) — P5.
+ * Vues publiques des entreprises (annuaire, profils) et du réseau électrique (carte) — P5.
  *
  * Tout ce qui sort d'ici est PUBLIC : un joueur voit ce que ferait un observateur du monde (histoire,
- * sites, prix, tempérament, décisions marquantes). Chaque prix et chaque décision d'un PNJ s'explique
+ * sites, prix, réputation, décisions marquantes). Chaque prix et chaque décision d'une entreprise s'explique
  * par une infobulle (format de explication.js).
+ *
+ * Immersion (patch « immersion et négoce ») : à l'écran, une société du monde (code : « PNJ », sociétés à
+ * « tempérament ») est simplement « une entreprise », avec une « réputation ». L'annuaire réunit les
+ * entreprises du monde et celles des joueurs (« dirigée par <pseudo> »).
  */
 const { explique, ligne, euros } = require('./explication');
 const usureMod = require('./moteur/usure');
 const reseauMod = require('./moteur/reseau');
 const { J } = require('./constantes');
 const { arrondi, pct } = require('./utilitaires');
+
+// Les métiers d'une entreprise, tels qu'affichés.
+const METIERS = { production: 'Production', transport: 'Transport', negoce: 'Négoce' };
+const metierDe = (soc) => (soc.transport ? 'transport' : soc.negoce ? 'negoce' : 'production');
+// L'état d'un site ou d'un comptoir, tel qu'affiché.
+const STATUTS_SITE = { actif: 'en activité', chantier: 'en chantier', liquidation: 'en liquidation', abandonne: 'fermé, à vendre' };
 
 
 class VuesPnj {
@@ -21,42 +31,89 @@ class VuesPnj {
   get regles() { return this.app.regles; }
   get etat() { return this.app.simulation.etat; }
 
-  /** Liste des sociétés PNJ (cartes courtes). */
+  /**
+   * L'annuaire : toutes les entreprises, du monde et des joueurs (cartes courtes, même présentation).
+   * Le chiffre d'affaires sur 30 jours est celui du classement (mêmes règles pour tous).
+   */
   liste(t) {
     const R = this.regles;
-    return Object.values(this.etat.societes.liste).map((s) => {
+    const etat = this.etat;
+    const societes = Object.values(etat.societes.liste).map((s) => {
       const tp = R.temperamentParId[s.temperament];
-      const vivants = s.sites.map((id) => this.etat.agents[id]).filter((a) => a && (a.statut === 'actif' || a.statut === 'chantier'));
+      const vivants = s.sites.map((id) => etat.agents[id]).filter((a) => a && (a.statut === 'actif' || a.statut === 'chantier'));
+      const metier = metierDe(s);
       return {
         id: s.id, nom: s.nom, dirigeant: s.dirigeant, ville: s.ville, nomVille: R.villeParId[s.ville].nom,
-        temperament: s.temperament, nomTemperament: tp ? tp.nom : s.temperament, transport: s.transport,
-        statut: s.statut, sites: vivants.length, anciennete: Math.max(0, Math.floor((t - s.creeT) / J)),
-        metier: s.metier,
+        reputation: s.temperament, nomReputation: tp ? tp.nom : '—', joueur: false,
+        metier, nomMetier: METIERS[metier], statut: s.statut, sites: vivants.length, anciennete: Math.max(0, Math.floor((t - s.creeT) / J)),
+        ca30: (s.ca30 || []).reduce((x, y) => x + y, 0) / 100, lien: `#/annuaire/${s.id}`,
       };
-    }).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    });
+    const entreprises = etat.idsEntreprises.map((id) => etat.agents[id]).filter(Boolean).map((e) => {
+      const j = e.concurrent ? null : etat.agents[`j:${e.compteId}`];
+      const metier = e.sites.length ? 'production' : e.vehicules.length ? 'transport' : 'production';
+      return {
+        id: e.id, nom: e.nom, dirigeant: e.concurrent ? `Investisseurs de ${R.villeParId[e.siege].nom}` : (j ? j.pseudo : '?'),
+        ville: e.siege, nomVille: R.villeParId[e.siege].nom, reputation: null, nomReputation: e.concurrent ? '—' : 'entreprise de joueur',
+        joueur: !e.concurrent, metier, nomMetier: METIERS[metier], statut: e.statut === 'active' ? 'active' : 'faillite',
+        sites: e.sites.length, anciennete: Math.max(0, Math.floor((t - e.creeLe) / J)),
+        ca30: (e.historique || []).reduce((x, h) => x + h.ca, 0), lien: `#/classement/profil/${e.id}`,
+      };
+    });
+    return [...societes, ...entreprises].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   }
 
-  /** Les explications d'un prix de vente PNJ : coût de revient, marge visée, stock, tempérament, baisse ciblée. */
+  /** Les explications d'un prix de vente d'établissement : coût de revient, marge visée, stock, réputation, baisse ciblée. */
   explicationPrix(a, def) {
+    if (def && def.genre === 'distributeur') return this.explicationPrixComptoir(a, def);
     const R = this.regles;
     const P = R.parametres.producteurs;
     const tp = R.temperamentParId[a.temp] || null;
     const u = `€/${R.ressourceParId[a.produit].symbole}`;
+    const ville = R.villeParId[a.ville].nom;
     return explique(euros(a.prixVente), u, [
       ligne('Coût de revient (intrants, électricité, salaires, entretien et usure provisionnés, loyer des emplacements, amortissement du site)', euros(a.coutUnitaire), u),
-      ligne(`Marge visée : ${pct(P.margeCible)} % × le tempérament « ${tp ? tp.nom : 'neutre'} » (×${tp ? tp.marge : 1})`, pct(P.margeCible * (tp ? tp.marge : 1)), '%', '×'),
+      ligne(`Marge visée : ${pct(P.margeCible)} % de base${tp ? `, × ${tp.marge} (${tp.motif})` : ''}`, pct(P.margeCible * (tp ? tp.marge : 1)), '%', '×'),
       ligne(`Stock : ${a.ratioStock !== undefined ? pct(a.ratioStock) : '—'} % de la cible — plus il est bas, plus le prix monte`, arrondi(a.facteurStock || 1, 3), '', '×'),
-      a.facteurTemperament && a.facteurTemperament !== 1 ? ligne(a.baisseEnCours ? `Baisse ciblée contre un concurrent voisin (−${pct(a.baisseEnCours)} %) et autres réactions` : 'Réaction du tempérament (rumeur, entente avec un partenaire)', arrondi(a.facteurTemperament, 3), '', '×') : null,
+      a.facteurTemperament && a.facteurTemperament !== 1 ? ligne(a.baisseEnCours
+        ? `Prix bas : ${tp ? tp.motif : 'baisse ciblée'} face à un nouveau concurrent à ${ville} (−${pct(a.baisseEnCours)} %)`
+        : `Prix ajusté : ${tp ? tp.motif : 'réaction de l\'entreprise'} (rumeur, entente avec un partenaire)`, arrondi(a.facteurTemperament, 3), '', '×') : null,
       ligne(`Prix plafonné à ${pct(P.plafondPrix)} % du coût ; sur un produit essentiel, la marge ne dépasse jamais ${pct(P.margeMaxEssentiels)} %.`),
       ligne('Prix de vente demandé', euros(a.prixVente), u, '='),
-    ], 'les-entreprises-pnj-et-leurs-temperaments', `Prix — ${a.nom}`);
+    ], 'les-entreprises-et-leur-reputation', `Prix — ${a.nom}`);
+  }
+
+  /** Les explications du prix d'un comptoir de négoce : marchandise rendue, charges du dépôt, marge, stock. */
+  explicationPrixComptoir(a, def) {
+    const R = this.regles;
+    const D = R.parametres.distribution;
+    const P = R.parametres.producteurs;
+    const tp = R.temperamentParId[a.temp] || null;
+    const u = `€/${R.ressourceParId[a.produit].symbole}`;
+    if (a.statut === 'liquidation') {
+      return explique(euros(a.prixVente), u, [
+        ligne(`Le comptoir ferme (${a.motifFermeture || 'décision de l\'entreprise'}) : son stock est soldé, même sous son coût.`),
+        ligne('Prix de solde demandé', euros(a.prixVente), u, '='),
+      ], 'les-entreprises-de-negoce', `Prix — ${a.nom}`);
+    }
+    return explique(euros(a.prixVente), u, [
+      ligne('Marchandise rendue au dépôt (achat dans la ville d\'origine + transport, moyenne des lots reçus)', euros(a.coutRendu), u),
+      ligne(`Charges du dépôt par unité vendue (loyer, frais fixes, électricité, entretien provisionné, amortissement) — ${R.siteParId[def.siteType].nom.toLowerCase()} de ${arrondi(def.capaciteM3 * (a.echelle || 1), 0)} m³`, euros(def.chargesParUnite), u, '+'),
+      ligne('Coût complet : le comptoir ne vend jamais en dessous (sauf s\'il ferme)', euros(a.coutRendu + def.chargesParUnite), u, '='),
+      ligne(`Marge visée : ${pct(D.marge)} % de base${tp ? `, × ${tp.marge} (${tp.motif})` : ''}`, pct(a.margeVisee !== undefined ? a.margeVisee : D.marge), '%', '×'),
+      ligne(`Stock et marchandise en route : ${a.ratioStock !== undefined ? pct(a.ratioStock) : '—'} % de ce que vise le comptoir — plus c'est bas, plus le prix monte`, arrondi(a.facteurStock || 1, 3), '', '×'),
+      a.limitePlace ? ligne('Dépôt plein : le comptoir commande moins (il ne casse pas ses prix pour faire de la place).') : null,
+      ligne(`Prix plafonné à ${pct(P.plafondPrix)} % du coût complet.`),
+      ligne('Prix de vente demandé', euros(a.prixVente), u, '='),
+    ].filter(Boolean), 'les-entreprises-de-negoce', `Prix — ${a.nom}`);
   }
 
   site(a, def) {
     const R = this.regles;
     const type = def ? R.siteParId[def.siteType] : null;
     const v = {
-      id: a.id, nom: a.nom, ville: a.ville, nomVille: R.villeParId[a.ville].nom, statut: a.statut || 'actif',
+      id: a.id, nom: a.nom, ville: a.ville, nomVille: R.villeParId[a.ville].nom, statut: a.statut || 'actif', nomStatut: STATUTS_SITE[a.statut || 'actif'],
+      comptoir: Boolean(def && def.genre === 'distributeur'),
       produit: a.produit || null, nomProduit: a.produit ? R.ressourceParId[a.produit].nom : null, echelle: a.echelle || 1,
     };
     if (a.statut === 'chantier' && a.projet) {
@@ -69,14 +126,19 @@ class VuesPnj {
         pct: pct(a.usure), rendement: pct(rend), entretiens: a.entretiens || 0, attente: a.attenteEntretien || null,
         niveau: a.usure >= U.alerte ? 'alerte' : a.usure > U.seuilGene ? 'gene' : 'bon',
         explication: explique(pct(a.usure), '%', [
-          ligne("Un site PNJ s'use et s'entretient comme celui d'un joueur : même règle, mêmes matériaux achetés sur le marché de sa ville."),
+          ligne("Ce site s'use et s'entretient comme celui d'un joueur : même règle, mêmes matériaux achetés sur le marché de sa ville."),
           ligne(`Rendement actuel : ${pct(rend)} % de sa capacité (gêne dès ${pct(U.seuilGene)} % d'usure).`),
           ligne(`Entretien déclenché à ${pct(U.seuilEntretienAuto)} % d'usure.`),
           a.attenteEntretien ? ligne(`Entretien en attente : ${a.attenteEntretien}.`) : null,
         ].filter(Boolean), 'l-usure-et-l-entretien', `Usure — ${a.nom}`),
       };
     }
-    if (a.produit && a.statut === 'actif' && a.prixVente) v.prix = this.explicationPrix(a, def);
+    if (a.produit && (a.statut === 'actif' || (v.comptoir && a.statut === 'liquidation')) && a.prixVente) v.prix = this.explicationPrix(a, def);
+    if (v.comptoir && def) {
+      v.depot = { type: R.siteParId[def.siteType].nom, volumeM3: arrondi(def.capaciteM3 * (a.echelle || 1), 0), remplissage: pct(a.remplissage || 0) };
+      v.sources = (def.sources || []).map((x) => R.villeParId[typeof x === 'string' ? x : x.ville].nom);
+      if (a.statut === 'liquidation' || a.statut === 'abandonne') v.motif = a.motifFermeture || null;
+    }
     return v;
   }
 
@@ -86,28 +148,30 @@ class VuesPnj {
     const soc = this.etat.societes.liste[id];
     if (!soc) return null;
     const tp = R.temperamentParId[soc.temperament];
+    const metier = metierDe(soc);
     const agents = soc.sites.map((sid) => this.etat.agents[sid]).filter(Boolean);
     const sites = agents.map((a) => this.site(a, R.pnjParId[a.id]));
     const transport = soc.transport ? this.flotte(agents[0]) : null;
     const resultat = agents.reduce((s, a) => s + (a.argent || 0), 0);
     return {
       id: soc.id, nom: soc.nom, dirigeant: soc.dirigeant, annee: soc.annee, histoire: soc.histoire,
-      ville: soc.ville, nomVille: R.villeParId[soc.ville].nom, statut: soc.statut, metier: soc.metier,
+      ville: soc.ville, nomVille: R.villeParId[soc.ville].nom, statut: soc.statut, metier, nomMetier: METIERS[metier],
+      famille: soc.negoce || null, ca30: euros((soc.ca30 || []).reduce((x, y) => x + y, 0)),
       anciennete: Math.max(0, Math.floor((t - soc.creeT) / J)),
-      temperament: tp ? {
+      reputation: tp ? {
         id: tp.id, nom: tp.nom, description: tp.description,
         explication: explique(tp.nom, '', [
           ligne(tp.description),
           ligne('Marge visée (× la marge de base)', tp.marge, '', '×'),
           ligne('Stock visé (× la normale)', tp.stock, '', '×'),
-          ligne('Patience avant de fermer un site qui perd de l\'argent', tp.patienceJours, 'jours'),
-          ligne('Délai avant d\'investir face à une pénurie (× la normale)', tp.delaiProjet, '', '×'),
+          ligne('Patience avant de fermer un site ou un comptoir qui perd de l\'argent', tp.patienceJours, 'jours'),
+          ligne('Délai avant d\'investir face à une pénurie ou d\'ouvrir un comptoir (× la normale)', tp.delaiProjet, '', '×'),
           ligne(`Réaction à un nouveau concurrent voisin : ${({ stock: 'se constitue des réserves', prix: 'baisse ses prix chez lui', ailleurs: 'cherche un autre marché', alliance: 'noue une entente d\'achats réservés' })[tp.reaction.type] || tp.reaction.type}.`),
-        ], 'les-entreprises-pnj-et-leurs-temperaments', `Tempérament — ${tp.nom}`),
+        ], 'les-entreprises-et-leur-reputation', `Réputation — ${tp.nom}`),
       } : null,
       sites, transport,
       stats: soc.stats,
-      tresorerie: explique(euros(resultat), '€', [ligne('Trésorerie cumulée des sites de la société (public : les comptes sont visibles du monde)', euros(resultat), '€')], 'les-entreprises-pnj-et-leurs-temperaments', `Trésorerie — ${soc.nom}`),
+      tresorerie: explique(euros(resultat), '€', [ligne(`Trésorerie cumulée de ses ${metier === 'negoce' ? 'comptoirs' : 'sites'} (comptes publiés : visibles de tous)`, euros(resultat), '€')], metier === 'negoce' ? 'les-entreprises-de-negoce' : 'les-entreprises-et-leur-reputation', `Trésorerie — ${soc.nom}`),
       allies: soc.allies.map((x) => this.etat.societes.liste[x]).filter(Boolean).map((x) => ({ id: x.id, nom: x.nom })),
       journal: soc.journal.slice(0, 30).map((e) => ({ t: e.t, jour: this.app.indicateurs.heure(e.t).texte, texte: e.texte })),
     };

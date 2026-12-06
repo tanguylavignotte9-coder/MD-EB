@@ -96,6 +96,16 @@ Pas d'équilibrage dans ce patch : les résultats du banc changent (voulu), mais
 | Banc : le mécanisme « négociants de secours » devient « nouvelles entreprises de négoce » (`mecanismes.negoce`, scénario `sansNegoce`) ; la vie des entreprises est mesurée **par métier** (production, transport, négoce) | Les anciens blocs restent lisibles. |
 | Vérification « 30 jours sans joueur » : l'emballement compare le prix moyen des 10 derniers jours à celui des 10 jours d'avant (au lieu de deux relevés d'un jour) | Un marché vidé d'un coup tous les quelques jours (bouteilles de Lyon, bétail de Rennes) oscille de ±20 % sans s'emballer, à l'identique avant ce patch ; le verdict dépendait du jour du relevé. |
 
+## Immersion
+
+| Décision | Raison |
+|---|---|
+| Aucun mot de jeu vidéo à l'écran (PNJ, non-joueur, tempérament, socle, robot, agent, graine) ; noms de code inchangés ; table de correspondance dans `GLOSSAIRE.md` ; test `vocabulaire-ecran` (interface, textes du serveur et du moteur, wiki rédigé et généré, textes des règles affichés) | Le monde doit se lire comme un pays, pas comme un jeu. Les messages de démarrage (`regles.js`, `derivation.js`) et le banc gardent le vocabulaire technique. |
+| Le tempérament s'affiche comme une **réputation** (`temperaments.json` : `nom`, `description`, `motif`) ; les infobulles le citent (« prix bas : politique commerciale agressive face à un nouveau concurrent à Lyon ») | L'explicabilité reste entière, dans la langue du monde. |
+| **Annuaire** unifié (`#/annuaire`, ancien `#/pnj`) : toutes les entreprises, du monde et des joueurs (« dirigée par <pseudo> »), filtres métier / réputation / statut / « entreprises de joueurs » ; le classement des entreprises inclut celles du monde, au chiffre d'affaires des 30 derniers jours (`soc.ca30`, même mesure que pour les joueurs) | Mêmes règles, même présentation. |
+| Pages du wiki renommées : « Les entreprises et leur réputation », « Les transporteurs », « Les flottes et le fret » ; nouvelle page « Les entreprises de négoce » ; les anciens noms redirigent (`REDIRECTIONS`, `server/wiki.js`) | Les liens gardés continuent de marcher. |
+| Page « paramètres » du wiki : noms de section et de clé en police de code, titres lisibles pour `pnj`, `fretPnj`, `transporteursPnj`, `distribution`, `negoce` | Ce sont des noms de code, utiles pour l'administration ; le texte autour est dans la langue du monde. |
+
 ## Migration v6 → v7
 
 Les négociants d'une partie existante (v1.0 = état v5, ou beta = état v6) deviennent des comptoirs : identifiant, argent, stocks, ordres et lots en route gardés ; un dépôt neuf (usure nulle) ; les négociants « de secours » et ceux créés en partie deviennent des comptoirs dimensionnés sur leurs ventes réelles (ils vivront ou fermeront selon leurs résultats). Ils sont regroupés en entreprises de négoce ; les zones reçoivent leurs dépôts et rendent l'ancien terrain du négoce s'il est libre. Ni argent ni marchandise créés ou détruits (`test/migration-negoce.test.js`, sur deux parties de référence).

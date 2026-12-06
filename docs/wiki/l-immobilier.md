@@ -17,7 +17,7 @@ Les grandes villes en ont davantage. Quand tous sont pris, il faut attendre qu'u
 |---|---|---|
 | Ce que ça coûte | le prix d'achat, une fois | un loyer, payé en continu |
 | Comptabilité | un actif (terrain), non amorti | une charge de chaque jour |
-| Pour s'en aller | revendre l'emplacement, à un PNJ ou à un joueur ([Revendre ses biens](wiki:revendre-ses-biens)) | libérer l'emplacement (site vide) |
+| Pour s'en aller | revendre l'emplacement, à un repreneur professionnel ou à un joueur ([Revendre ses biens](wiki:revendre-ses-biens)) | libérer l'emplacement (site vide) |
 
 Le prix dépend de la ville : **prix de base × (habitants ÷ {{immobilier.populationReference}})^{{immobilier.exposantTaille}} × niveau de revenu de la ville × situation de l'emplacement** (un facteur propre à chaque emplacement, tiré une fois pour toutes entre {{immobilier.variationMin}} et {{immobilier.variationMin}} + {{immobilier.variationAmplitude}}). Survolez un prix pour le calcul.
 

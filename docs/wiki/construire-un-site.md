@@ -23,6 +23,6 @@ Un chantier n'accepte **que** ses matériaux, et seulement dans la quantité pr�
 
 Les matériaux mis en œuvre ne sont pas une perte : leur valeur est ajoutée à celle du bâtiment (écriture « production immobilisée ») et amortie avec lui.
 
-## Les concurrents PNJ
+## Les entreprises concurrentes
 
-Les entreprises PNJ concurrentes (voir [Les concurrents](wiki:les-concurrents)) suivent les mêmes règles : elles achètent leurs matériaux sur le marché avant de pouvoir produire. Le béton, l'acier et les planches sont aussi achetés par les chantiers des habitants : c'est une vraie demande, qui varie avec les saisons et les événements (boom immobilier...).
+Les entreprises concurrentes (voir [Les concurrents](wiki:les-concurrents)) suivent les mêmes règles : elles achètent leurs matériaux sur le marché avant de pouvoir produire. Le béton, l'acier et les planches sont aussi achetés par les chantiers des habitants : c'est une vraie demande, qui varie avec les saisons et les événements (boom immobilier...).

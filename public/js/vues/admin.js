@@ -39,7 +39,7 @@ export async function vueAdmin(conteneur, morceaux, { contexte }) {
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'État en mémoire'), h('span', { class: 'grand' }, octets(s.etatOctets))),
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Base de données'), h('span', { class: 'grand' }, octets(s.baseOctets))),
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Connectés'), h('span', { class: 'grand' }, String(s.connectes.length)), h('span', { class: 'petit doux' }, ` ${s.connectes.join(', ')}`)),
-        h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Joueurs · entreprises · PNJ'), h('span', { class: 'grand' }, `${s.compte.joueurs} · ${s.compte.entreprises} · ${s.compte.concurrents}`)),
+        h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Joueurs · entreprises · concurrents'), h('span', { class: 'grand' }, `${s.compte.joueurs} · ${s.compte.entreprises} · ${s.compte.concurrents}`)),
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Événements en cours'), h('span', { class: 'grand' }, String(s.evenementsEnCours))),
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Partie'), h('span', { class: 'grand' }, `n°${s.partie}`))),
       h('p', { class: 'petit doux' }, `${s.pas.explication} Dernier pas : ${quand(s.dernierPas)}. Serveur démarré le ${quand(s.demarreLe)}.`,
@@ -47,13 +47,13 @@ export async function vueAdmin(conteneur, morceaux, { contexte }) {
       replie('Sources et puits d\'argent (hier / aujourd\'hui)',
         tableau(['Catégorie', 'Type', { texte: 'Hier', classe: 'n' }, { texte: "Aujourd'hui", classe: 'n' }],
           s.hier.map((c, i) => h('tr', {}, td(c.nom), td(c.type), td(euros(c.montant), 'n'), td(euros(s.aujourdhui[i].montant), 'n'))))),
-      s.physique ? replie('Monde physique : réseau électrique, convois PNJ, migration', h('div', {},
+      s.physique ? replie('Monde physique : réseau électrique, convois des transporteurs, migration', h('div', {},
         s.physique.reseau ? h('p', {}, `Électricité : prix de gros ${euros(s.physique.reseau.prixGros)} / MWh, prix rendu ${euros(s.physique.reseau.prixDetail)} / MWh.`,
           s.physique.reseau.hier ? ` Hier : ${formater(Math.round(s.physique.reseau.hier.produit))} MWh produits, ${formater(Math.round(s.physique.reseau.hier.livre))} MWh livrés, ${formater(Math.round(s.physique.reseau.hier.pertes))} MWh de pertes, ${formater(Math.round(s.physique.reseau.hier.delestage))} MWh délestés.` : '') : null,
-        h('p', {}, `Convois PNJ en route : ${s.physique.convoisEnRoute}. Lots PNJ ouverts sur la bourse de fret : ${s.physique.lotsOuverts}.`,
+        h('p', {}, `Convois des transporteurs en route : ${s.physique.convoisEnRoute}. Lots des comptoirs de négoce ouverts sur la bourse de fret : ${s.physique.lotsOuverts}.`,
           s.physique.convoisHier ? ` Hier : ${s.physique.convoisHier.convois} convois, ${s.physique.convoisHier.vehicules} véhicules, ${s.physique.convoisHier.lots} lots.` : ''),
-        s.physique.migrationP4 ? h('p', { class: 'petit' }, `Migration vers la v0.4 : ${s.physique.migrationP4.gardes} entreprises PNJ gardées, ${s.physique.migrationP4.dissous} dissoutes, ${s.physique.migrationP4.crees} établissements créés `
-          + `(trésorerie financée à ${Math.round(s.physique.migrationP4.facteurTresorerie * 100)} %), ${s.physique.migrationP4.stocksConfies} stocks confiés aux négociants, nouvelles villes : ${s.physique.migrationP4.nouvellesVilles.length}.`) : null)) : null,
+        s.physique.migrationP4 ? h('p', { class: 'petit' }, `Migration vers la v0.4 : ${s.physique.migrationP4.gardes} établissements gardés, ${s.physique.migrationP4.dissous} dissoutes, ${s.physique.migrationP4.crees} établissements créés `
+          + `(trésorerie financée à ${Math.round(s.physique.migrationP4.facteurTresorerie * 100)} %), ${s.physique.migrationP4.stocksConfies} stocks confiés aux comptoirs de négoce, nouvelles villes : ${s.physique.migrationP4.nouvellesVilles.length}.`) : null)) : null,
       replie('Lignes en base', tableau(['Table', { texte: 'Lignes', classe: 'n' }], Object.entries(s.tables).map(([k, v]) => h('tr', {}, td(k), td(formater(v), 'n'))))),
       boutonAction('Actualiser', sante));
   };

@@ -1,5 +1,6 @@
-// Classement des joueurs (patrimoine, rendement, CA, résultat, transport), entreprises du monde
-// (joueurs et PNJ) et palmarès des parties précédentes. Plus la fiche publique d'une entreprise.
+// Classement des joueurs (patrimoine, rendement, CA, résultat, transport), toutes les entreprises par
+// chiffre d'affaires (celles des joueurs et les autres) et palmarès des parties précédentes.
+// Plus la fiche publique d'une entreprise de joueur ou d'une entreprise concurrente.
 import { api } from '../api.js';
 import { h, vider, formater } from '../dom.js';
 import { val } from '../infobulle.js';
@@ -10,13 +11,13 @@ export async function vueClassement(conteneur, morceaux) {
   const d = await api.get('/api/classement');
   let choix = d.categories[0].id;
   const zone = h('div');
-  let filtre = ''; // P5 : '' = tout le monde, 'joueurs', 'pnj'
+  let filtre = ''; // '' = toutes les entreprises, 'joueurs' = entreprises de joueurs
   const zoneEnt = h('div');
   const dessinerEnt = () => vider(zoneEnt,
-    tableau(['Entreprise', 'Dirigeant', { texte: 'CA 30 j', classe: 'n' }],
-      d.entreprises.filter((e) => !filtre || (filtre === 'pnj') === Boolean(e.pnj)).map((e) => h('tr', {},
-        td(h('a', { href: `#/classement/profil/${e.id}` }, e.nom)),
-        td(e.pnj ? h('span', { class: 'doux' }, e.dirigeant) : e.dirigeant),
+    tableau(['Entreprise', 'Dirigée par', { texte: 'CA 30 j', classe: 'n' }],
+      d.entreprises.filter((e) => !filtre || e.joueur).map((e) => h('tr', {},
+        td(h('a', { href: e.lien }, e.nom)),
+        td(e.joueur ? e.dirigeant : h('span', { class: 'doux' }, e.dirigeant)),
         td(formater(e.ca, '€'), 'n'))),
       'Aucune entreprise.'));
 
@@ -44,11 +45,11 @@ export async function vueClassement(conteneur, morceaux) {
     h('div', { class: 'grille' },
       h('section', { class: 'bloc s7' }, h('h2', {}, 'Les joueurs'), zone),
       h('section', { class: 'bloc s5' },
-        h('h2', {}, 'Entreprises du monde', h('small', {}, "chiffre d'affaires des 30 derniers jours")),
-        h('div', { class: 'selecteurs' }, h('select', { 'aria-label': 'Filtrer joueurs / PNJ', onchange: (e) => { filtre = e.target.value; dessinerEnt(); } },
-          h('option', { value: '' }, 'Joueurs et PNJ'), h('option', { value: 'joueurs' }, 'Joueurs seulement'), h('option', { value: 'pnj' }, 'PNJ seulement'))),
+        h('h2', {}, 'Les entreprises', h('small', {}, "chiffre d'affaires des 30 derniers jours")),
+        h('div', { class: 'selecteurs' }, h('select', { 'aria-label': 'Entreprises affichées', onchange: (e) => { filtre = e.target.value; dessinerEnt(); } },
+          h('option', { value: '' }, 'Toutes les entreprises'), h('option', { value: 'joueurs' }, 'Entreprises de joueurs'))),
         zoneEnt,
-        h('p', { class: 'petit doux' }, 'Les entreprises PNJ sont des concurrents tenus par des investisseurs locaux. ', h('a', { href: '#/pnj' }, 'Les sociétés PNJ'), ' · ', h('a', { href: '#/wiki/les-concurrents' }, 'En savoir plus'))),
+        h('p', { class: 'petit doux' }, 'Les autres entreprises (usines, maisons de négoce, transporteurs, concurrents) suivent les mêmes règles que vous. ', h('a', { href: '#/annuaire' }, 'L\'annuaire'), ' · ', h('a', { href: '#/wiki/les-concurrents' }, 'En savoir plus'))),
       h('section', { class: 'bloc' },
         h('h2', {}, 'Palmarès des parties précédentes'),
         d.palmares.length ? d.palmares.map((p) => h('div', {},
@@ -62,11 +63,11 @@ export async function vueClassement(conteneur, morceaux) {
 async function vueProfil(conteneur, id) {
   const p = await api.get(`/api/profil/${id}`);
   vider(conteneur,
-    h('div', { class: 'titre-page' }, h('h1', {}, p.nom), h('span', { class: `pastille ${p.pnj ? 'moyen' : 'ok'}` }, p.pnj ? 'Concurrent PNJ' : 'Entreprise de joueur'), h('a', { href: '#/classement' }, '← classement')),
+    h('div', { class: 'titre-page' }, h('h1', {}, p.nom), h('span', { class: `pastille ${p.joueur ? 'ok' : 'moyen'}` }, p.joueur ? 'Entreprise de joueur' : 'Entreprise concurrente'), h('a', { href: '#/classement' }, '← classement')),
     h('section', { class: 'bloc' },
       h('h2', {}, 'Fiche publique', h('small', {}, 'aucune donnée confidentielle (trésorerie, marges, clients) n\'est montrée')),
       h('div', { class: 'chiffres' },
-        h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Dirigeant'), h('span', {}, p.dirigeant)),
+        h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Dirigée par'), h('span', {}, p.dirigeant)),
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Siège'), h('span', {}, p.siege)),
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Ancienneté'), h('span', {}, `${p.anciennete} jour(s)`)),
         h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Taille'), h('span', {}, val(p.taille))),
@@ -75,5 +76,5 @@ async function vueProfil(conteneur, id) {
       p.secteurs.length ? h('p', {}, p.secteurs.join(' · ')) : h('p', { class: 'vide-texte' }, 'Pas encore de site.'),
       h('h3', {}, 'Présente à'),
       p.villes.length ? h('p', {}, p.villes.join(' · ')) : h('p', { class: 'vide-texte' }, '—'),
-      p.pnj ? h('p', { class: 'petit doux' }, 'Ce concurrent suit exactement les mêmes règles que vous. ', h('a', { href: '#/wiki/les-concurrents' }, 'Les concurrents (wiki)')) : null));
+      !p.joueur ? h('p', { class: 'petit doux' }, 'Ce concurrent suit exactement les mêmes règles que vous. ', h('a', { href: '#/wiki/les-concurrents' }, 'Les concurrents (wiki)')) : null));
 }

@@ -220,7 +220,7 @@ async function vueFret(conteneur, contexte, onglets) {
       h('div', { class: 'titre-page' }, h('h1', {}, 'Bourse de fret'), onglets),
       h('div', { class: 'grille' },
         h('section', { class: 'bloc' },
-          h('h2', {}, 'Offres ouvertes', h('small', {}, h('a', { href: '#/wiki/la-bourse-de-fret' }, 'comment ça marche ?'), ' · ', h('a', { href: '#/wiki/les-transporteurs-pnj' }, 'lots des négociants PNJ'))),
+          h('h2', {}, 'Offres ouvertes', h('small', {}, h('a', { href: '#/wiki/la-bourse-de-fret' }, 'comment ça marche ?'), ' · ', h('a', { href: '#/wiki/les-transporteurs' }, 'lots des comptoirs de négoce'))),
           h('p', {}, selVilleDepart, ' ', h('span', { class: 'petit doux' }, `${offres.length} offre${offres.length > 1 ? 's' : ''}`)),
           tableau(['Trajet', 'Chargement', { texte: 'Rémunération', classe: 'n' }, 'Livrer avant', 'Expéditeur', 'Prendre avec'],
             offres.map((o) => {
@@ -232,7 +232,7 @@ async function vueFret(conteneur, contexte, onglets) {
               return h('tr', { class: o.mien ? 'mien' : null },
                 td(h('span', {}, h('strong', {}, `${o.nomOrigine} → ${o.nomDestination}`), h('br'), h('span', { class: 'doux petit' }, `${formater(o.km)} km`))),
                 td(h('span', {}, o.nature, h('br'), h('span', { class: 'doux petit' }, `${formater(o.t)} t · ${formater(o.m3)} m³${NOMS_COND[o.conditionnement] || ''}`),
-                  o.pnj && o.limitePnjT > t ? [h('br'), h('span', { class: 'doux petit' }, `convoi PNJ dans ${duree(o.limitePnjT - t)} s'il n'est pas pris`)] : null)),
+                  o.pnj && o.limitePnjT > t ? [h('br'), h('span', { class: 'doux petit' }, `part en convoi d'un transporteur dans ${duree(o.limitePnjT - t)} s'il n'est pas pris`)] : null)),
                 td(val(o.remuneration), 'n'),
                 td(h('span', {}, val(o.echeance), h('br'), h('span', { class: 'doux petit' }, `à prendre d'ici ${duree(o.limitePriseT - t)}`))),
                 td(o.expediteur, 'petit'),

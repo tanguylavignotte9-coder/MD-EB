@@ -51,9 +51,9 @@ test('wiki : chaque élément des règles a sa fiche', () => {
   const absents = [];
   for (const [section, valeurs] of Object.entries(R.parametres)) {
     if (!valeurs || typeof valeurs !== 'object') continue;
-    for (const cle of Object.keys(valeurs)) if (!cle.startsWith('_') && !ref.includes(`| ${cle} |`)) absents.push(`${section}.${cle}`);
+    for (const cle of Object.keys(valeurs)) if (!cle.startsWith('_') && !ref.includes(`| \`${cle}\` |`)) absents.push(`${section}.${cle}`);
   }
-  for (const g of R.reglages) if (!ref.includes(`| ${g.chemin.split('.').pop()} |`)) absents.push(g.chemin);
+  for (const g of R.reglages) if (!ref.includes(`| \`${g.chemin.split('.').pop()}\` |`)) absents.push(g.chemin);
   assert.deepEqual(absents, [], `paramètres absents du wiki : ${absents.join(', ')}`);
 });
 
@@ -115,4 +115,15 @@ test('wiki : toutes les infobulles envoyées pendant une partie mènent à une p
   } finally {
     await app.arreter();
   }
+});
+
+test('pages renommées (immersion) : l\'ancien nom mène toujours à la nouvelle page', () => {
+  const { Wiki, REDIRECTIONS } = require('../server/wiki');
+  const w = new Wiki(require('./aide').regles());
+  for (const [ancien, nouveau] of Object.entries(REDIRECTIONS)) {
+    assert.ok(w.pages.has(nouveau), `${nouveau} existe`);
+    assert.ok(!w.pages.has(ancien), `${ancien} n'est plus une page à part`);
+    assert.equal(w.page(ancien).id, nouveau, `${ancien} → ${nouveau}`);
+  }
+  assert.ok(w.page('les-entreprises-de-negoce'), 'la page du négoce existe');
 });

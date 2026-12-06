@@ -10,7 +10,7 @@ Un guide pas à pas pour monter une **boulangerie intégrée à Paris** avec le 
 4. **Livrez les matériaux** sur le chantier : 40 m³ de béton, 2 t d'acier et 8 m³ de planches. Le plus simple : sur le marché de Paris, achetez-les en choisissant le chantier comme lieu de livraison (comptez quelques milliers d'euros). Survolez le chantier : il dit ce qui manque encore. Voir [Construire un site](wiki:construire-un-site).
 5. Dès que tout est sur place, les **24 heures** de travaux commencent.
 
-Pendant les travaux, regardez le marché du pain à Paris et celui de la farine. Survolez les prix : vous verrez qui vend (le moulin PNJ, un négociant...) et à quel coût.
+Pendant les travaux, regardez le marché du pain à Paris et celui de la farine. Survolez les prix : vous verrez qui vend (le moulin de la ville, un comptoir de négoce...) et à quel coût.
 
 ## Jour 2 : produire
 
@@ -44,9 +44,9 @@ La farine vient d'un moulin, qui achète des céréales. Deux idées :
 
 ## Jours 6 et 7 : le transport
 
-Louez un **porteur** et créez une **navette** entre un entrepôt dans une ville à blé et votre moulin. Entre deux allers-retours, prenez des lots des négociants PNJ sur la [bourse de fret](wiki:la-bourse-de-fret) pour ne pas rouler à vide : ce sont de vraies marchandises, qui attendent un transporteur (voir [Les transporteurs PNJ](wiki:les-transporteurs-pnj)).
+Louez un **porteur** et créez une **navette** entre un entrepôt dans une ville à blé et votre moulin. Entre deux allers-retours, prenez des lots des comptoirs de négoce sur la [bourse de fret](wiki:la-bourse-de-fret) pour ne pas rouler à vide : ce sont de vraies marchandises, qui attendent un transporteur (voir [Les transporteurs](wiki:les-transporteurs)).
 
-Autre départ possible : le transport seul. Un camion loué et les lots des négociants suffisent pour gagner sa vie, sans rien construire.
+Autre départ possible : le transport seul. Un camion loué et les lots des comptoirs de négoce suffisent pour gagner sa vie, sans rien construire.
 
 ## Les erreurs classiques
 

@@ -182,20 +182,20 @@ export async function vueMarches(conteneur, params, { contexte }) {
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Prix rendu (aux consommateurs)'), val(r.prixRendu)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Raccordement de la ville'), val(r.capacite)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Le réseau hier'), val(r.hier)))] : null,
-      d.vendeursPnj.length > 1 ? h('p', {}, h('strong', {}, 'Vendeurs PNJ ici : '), d.vendeursPnj.join(', ')) : null,
-      p ? [h('h3', {}, `Vendeur PNJ : ${p.nom}`),
+      d.vendeursPnj.length > 1 ? h('p', {}, h('strong', {}, 'Autres vendeurs installés ici : '), d.vendeursPnj.join(', ')) : null,
+      p ? [h('h3', {}, `Vendeur installé : ${p.nom}`),
         h('div', { class: 'chiffres' },
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Coût de revient'), val(p.cout)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Prix demandé'), val(p.prixVente)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Stock'), val(p.stock)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Activité'), val(p.utilisation)))]
-        : r ? null : h('p', { class: 'vide-texte' }, "Aucun PNJ ne vend ce produit dans cette ville (ni établissement, ni négociant, ni port) : seuls des joueurs peuvent en proposer."),
+        : r ? null : h('p', { class: 'vide-texte' }, "Aucune entreprise installée ne vend ce produit dans cette ville (ni usine, ni comptoir de négoce, ni port) : seuls des joueurs peuvent en proposer."),
       d.demande ? [h('h3', {}, `Acheteurs : les habitants de ${d.nomVille}`),
         h('div', { class: 'chiffres' },
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Besoin en ce moment'), val(d.demande.besoinMaintenant)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Prix max. accepté'), val(d.demande.prixMax)),
           h('div', { class: 'chiffre' }, h('span', { class: 'libelle' }, 'Satisfaction'), val(d.demande.satisfaction)))] : null,
-      d.acheteursPnj.length ? h('p', {}, h('strong', {}, 'Acheteurs PNJ : '), d.acheteursPnj.join(', ')) : null,
+      d.acheteursPnj.length ? h('p', {}, h('strong', {}, 'Entreprises acheteuses : '), d.acheteursPnj.join(', ')) : null,
       h('p', { class: 'petit' }, h('a', { href: `#/wiki/ressources/${produit}` }, `Fiche wiki : ${d.nomProduit}`), ' · ', h('a', { href: `#/carte/${ville}` }, `${d.nomVille} sur la carte`),
         d.filieres.length ? [' · Filière : ', d.filieres.map((f, i) => [i ? ', ' : '', h('a', { href: `#/filieres/${f.id}` }, f.nom)])] : null));
   };
@@ -222,7 +222,7 @@ export async function vueMarches(conteneur, params, { contexte }) {
 const CLE_FAVORIS = 'mdeb-marches-favoris';
 const CLE_FILTRES = 'mdeb-marches-filtres';
 const NOMS_VENDEURS = {
-  producteur: 'producteur PNJ', negociant: 'négociant PNJ', port: 'port / frontière', reseau: 'réseau électrique', joueur: 'joueur', concurrent: 'entreprise PNJ',
+  producteur: 'producteur', negociant: 'comptoir de négoce', port: 'port / frontière', reseau: 'réseau électrique', joueur: 'joueur', concurrent: 'entreprise concurrente',
 };
 const PAR_PAGE = 60;
 

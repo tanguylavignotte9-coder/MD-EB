@@ -1,10 +1,10 @@
 # Les concurrents
 
-Vous n'êtes pas seuls à entreprendre : des **investisseurs locaux** (des PNJ, personnages non joueurs) fondent eux aussi des entreprises quand une activité leur paraît rentable. On les reconnaît à la mention **(PNJ)** et dans le [classement](#/classement) des entreprises.
+Vous n'êtes pas seuls à entreprendre : des **investisseurs locaux** fondent eux aussi des entreprises quand une activité leur paraît rentable. Elles sont dirigées par « les investisseurs de » leur ville ; on les trouve dans l'[annuaire](#/annuaire) et dans le [classement](#/classement) des entreprises.
 
 ## Les mêmes règles que vous
 
-Une entreprise PNJ est une entreprise comme la vôtre : capital (apporté par l'épargne des habitants de sa ville), emplacement loué, travaux, employés payés, achats sur le marché avec le même plafond anti-accaparement, loyers, comptabilité, découvert, cessation et liquidation. **Aucun avantage caché** : elle ne crée pas d'argent, ne voit pas vos ordres et ne triche pas sur les prix.
+Une entreprise concurrente est une entreprise comme la vôtre : capital (apporté par l'épargne des habitants de sa ville), emplacement loué, travaux, employés payés, achats sur le marché avec le même plafond anti-accaparement, loyers, comptabilité, découvert, cessation et liquidation. **Aucun avantage caché** : elle ne crée pas d'argent, ne voit pas vos ordres et ne triche pas sur les prix.
 
 ## Quand en apparaît-il un ?
 

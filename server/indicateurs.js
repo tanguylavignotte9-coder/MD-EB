@@ -42,11 +42,11 @@ class Indicateurs {
     const a = this.etat.agents[id];
     if (!a) return id;
     if (a.type === 'population') return `Habitants de ${this.regles.villeParId[a.ville].nom}`;
-    if (a.type === 'pnj') return `${this.regles.pnjParId[id] ? this.regles.pnjParId[id].nom : id} (PNJ)`;
+    if (a.type === 'pnj') return this.regles.pnjParId[id] ? this.regles.pnjParId[id].nom : (a.nom || id);
     if (a.type === 'reseau') return 'Réseau électrique';
     if (a.type === 'joueur') return a.compteId === compteIdLecteur ? 'Vous' : a.pseudo;
     if (a.type === 'entreprise') {
-      if (a.concurrent) return `${a.nom} (PNJ)`;
+      if (a.concurrent) return a.nom;
       return a.compteId === compteIdLecteur ? `${a.nom} (vous)` : a.nom;
     }
     return id;
@@ -118,7 +118,7 @@ class Indicateurs {
     for (const def of this.vendeursPnj(ville, produit)) {
       const a = this.etat.agents[def.id];
       if (!a) continue;
-      if (def.genre === 'distributeur') lignes.push(ligne(`Coût rendu du négociant (${def.nom}) : achat + transport`, euros(a.coutRendu), u));
+      if (def.genre === 'distributeur') lignes.push(ligne(`Coût complet du comptoir de négoce (${def.nom}) : achat + transport + charges du dépôt`, euros(a.coutRendu + def.chargesParUnite), u));
       else if (def.genre === 'douane') lignes.push(ligne(`Coût d'importation (${def.nom}) : prix mondial + frais`, euros(a.coutRendu[produit] || 0), u));
       else lignes.push(ligne(`Coût de revient du producteur local (${def.nom})`, euros(a.coutUnitaire), u));
     }
@@ -196,7 +196,7 @@ class Indicateurs {
     return noms;
   }
 
-  /** Fiche d'un PNJ, quel que soit son genre (mêmes champs pour l'affichage). */
+  /** Fiche d'un établissement, comptoir, port ou transporteur, quel que soit son genre (mêmes champs pour l'affichage). */
   pnj(def) {
     if (def.genre === 'distributeur') return this.negociant(def);
     if (def.genre === 'douane') return this.douane(def);
@@ -212,24 +212,22 @@ class Indicateurs {
     const sym = R.ressourceParId[def.produit].symbole;
     const src = a.sourceChoisie;
     return {
-      id: def.id, nom: def.nom, genre: 'negociant', nomRecette: 'Négoce (achat dans une autre ville, transport, revente)', produit: def.produit,
-      cout: explique(euros(a.coutRendu), u, [
-        ligne('Coût rendu moyen de son stock = prix payé à la source + transport payé', euros(a.coutRendu), u),
+      id: def.id, nom: def.nom, genre: 'negociant', nomRecette: 'Comptoir de négoce (achat dans une autre ville, transport, revente)', produit: def.produit,
+      societe: a.societe ? { id: a.societe, nom: (this.etat.societes.liste[a.societe] || {}).nom } : null,
+      cout: explique(euros(a.coutRendu + def.chargesParUnite), u, [
+        ligne('Marchandise rendue au dépôt (moyenne de son stock) = prix payé à la source + transport payé', euros(a.coutRendu), u),
+        ligne(`Charges du dépôt par unité (loyer, frais, électricité, entretien, amortissement)`, euros(def.chargesParUnite), u, '+'),
+        ligne('Coût complet', euros(a.coutRendu + def.chargesParUnite), u, '='),
         src ? ligne(`Source choisie en ce moment : ${R.villeParId[src.ville].nom} (${euros(src.prix)} € + transport ≈ ${euros(src.fretU)} €)`, euros(src.total), u) : ligne('Pas de réapprovisionnement en cours.'),
         ligne(`Sources possibles : ${def.sources.map((x) => `${R.villeParId[x.ville].nom} (${x.km} km)`).join(', ')}`),
-      ], 'les-transporteurs-pnj', `Coût rendu — ${def.nom}`),
-      prixVente: explique(euros(a.prixVente), u, [
-        ligne('Coût rendu', euros(a.coutRendu), u),
-        ligne('Marge du négociant', pct(D.marge), '%', '×'),
-        ligne('Correction selon le stock', arrondi(a.facteurStock || 1, 3), '', '×'),
-        ligne('Prix demandé', euros(a.prixVente), u, '='),
-      ], 'origine-des-prix', `Prix demandé — ${def.nom}`),
+      ], 'les-entreprises-de-negoce', `Coût — ${def.nom}`),
+      prixVente: this.app.vuesPnj.explicationPrix(a, def),
       stock: explique(Math.floor(ordres.stock(a, def.ville, def.produit)), sym, [
         ligne('Stock dans la ville', Math.floor(ordres.stock(a, def.ville, def.produit)), sym),
-        ligne('En route (camions de joueurs ou convois PNJ)', Math.floor(a.enRoute), sym),
+        ligne('En route (camions de joueurs ou convois des transporteurs)', Math.floor(a.enRoute), sym),
         ligne(`Stock visé : ${D.stockCibleHeures} h de ventes`),
-      ], 'les-transporteurs-pnj', `Stock — ${def.nom}`),
-      utilisation: explique(Math.round(a.venteMoyenne * 24), `${sym}/jour`, [ligne('Ventes moyennes (24 h glissantes)', Math.round(a.venteMoyenne * 24), `${sym}/jour`)], 'les-transporteurs-pnj', `Ventes — ${def.nom}`),
+      ], 'les-entreprises-de-negoce', `Stock — ${def.nom}`),
+      utilisation: explique(Math.round(a.venteMoyenne * 24), `${sym}/jour`, [ligne('Ventes moyennes (24 h glissantes)', Math.round(a.venteMoyenne * 24), `${sym}/jour`)], 'les-entreprises-de-negoce', `Ventes — ${def.nom}`),
       tresorerie: explique(euros(a.argent), '€', [ligne('Trésorerie visée', euros(def.tresorerieCible), '€')], 'argent-sources-puits', `Trésorerie — ${def.nom}`),
     };
   }
@@ -254,11 +252,11 @@ class Indicateurs {
     const a = this.etat.agents[def.id];
     const convois = (this.etat.convois || []).filter((c) => c.transporteur === def.id);
     return {
-      id: def.id, nom: def.nom, genre: 'transporteur', nomRecette: 'Transport routier (convois PNJ)', produit: 'carburant',
-      cout: explique(convois.length, 'convoi(s) en route', convois.slice(0, 8).map((c) => ligne(`${c.vehicules} × ${R.vehiculeParId[c.type].nom} vers ${R.villeParId[c.destination].nom}, arrivée ${this.heure(c.arriveeT).texte}`)), 'les-transporteurs-pnj', `Convois — ${def.nom}`),
-      prixVente: explique(null, '', [ligne(`Il prend les lots que les joueurs n'ont pas pris dans les ${R.parametres.fretPnj.delaiPublicationH} h.`)], 'les-transporteurs-pnj', def.nom),
-      stock: explique(Math.floor(ordres.stock(a, def.ville, 'carburant')), 'hL', [ligne('Carburant en stock (ses camions le brûlent vraiment)', Math.floor(ordres.stock(a, def.ville, 'carburant')), 'hL')], 'les-transporteurs-pnj', `Carburant — ${def.nom}`),
-      utilisation: explique(arrondi(a.consoMoyenne * 24, 0), 'hL/jour', [ligne('Consommation moyenne de carburant', arrondi(a.consoMoyenne * 24, 0), 'hL/jour')], 'les-transporteurs-pnj', def.nom),
+      id: def.id, nom: def.nom, genre: 'transporteur', nomRecette: 'Transport routier (convois)', produit: 'carburant',
+      cout: explique(convois.length, 'convoi(s) en route', convois.slice(0, 8).map((c) => ligne(`${c.vehicules} × ${R.vehiculeParId[c.type].nom} vers ${R.villeParId[c.destination].nom}, arrivée ${this.heure(c.arriveeT).texte}`)), 'les-transporteurs', `Convois — ${def.nom}`),
+      prixVente: explique(null, '', [ligne(`Il prend les lots que les joueurs n'ont pas pris dans les ${R.parametres.fretPnj.delaiPublicationH} h.`)], 'les-transporteurs', def.nom),
+      stock: explique(Math.floor(ordres.stock(a, def.ville, 'carburant')), 'hL', [ligne('Carburant en stock (ses camions le brûlent vraiment)', Math.floor(ordres.stock(a, def.ville, 'carburant')), 'hL')], 'les-transporteurs', `Carburant — ${def.nom}`),
+      utilisation: explique(arrondi(a.consoMoyenne * 24, 0), 'hL/jour', [ligne('Consommation moyenne de carburant', arrondi(a.consoMoyenne * 24, 0), 'hL/jour')], 'les-transporteurs', def.nom),
       tresorerie: explique(euros(a.argent), '€', [ligne('Trésorerie visée', euros(def.tresorerieCible), '€')], 'argent-sources-puits', `Trésorerie — ${def.nom}`),
     };
   }
@@ -676,10 +674,10 @@ class Indicateurs {
       masse: explique(euros(masse), '€', lignesTot, 'argent-sources-puits', 'Masse monétaire'),
       repartition: explique(euros(masse), '€', [
         ligne('Habitants', euros(parType.population), '€'),
-        ligne('PNJ du monde (établissements, négociants, ports, transporteurs, réseau)', euros(parType.pnj), '€'),
+        ligne('Établissements, comptoirs de négoce, ports, transporteurs et réseau électrique', euros(parType.pnj), '€'),
         ligne('Joueurs (fortunes personnelles)', euros(parType.joueur), '€'),
         ligne('Entreprises des joueurs (trésoreries, découverts compris)', euros(parType.entreprise), '€'),
-        ligne('Entreprises PNJ concurrentes', euros(parType.concurrent), '€'),
+        ligne('Entreprises concurrentes nées en cours de partie', euros(parType.concurrent), '€'),
       ], 'argent-sources-puits', 'Qui détient l\'argent ?'),
       aujourdhui: detail(f.duJour),
       hier: detail(f.hier),

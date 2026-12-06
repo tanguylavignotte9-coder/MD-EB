@@ -8,7 +8,7 @@ Menu *Classement*. Les joueurs sont classés selon cinq critères, mis à jour e
 - **Résultat (30 j)** : somme des résultats quotidiens de vos entreprises sur 30 jours.
 - **Transport (30 j)** : prestations de fret livrées.
 
-Les concurrents PNJ ne sont pas classés, mais leurs entreprises apparaissent dans la liste des entreprises du monde.
+Seuls les joueurs sont classés ; toutes les entreprises (celles des joueurs, les usines, maisons de négoce, transporteurs et concurrents) apparaissent dans la liste des entreprises, par chiffre d'affaires des 30 derniers jours, et dans l'[annuaire](#/annuaire).
 
 ## Les stocks au prix « prudent »
 

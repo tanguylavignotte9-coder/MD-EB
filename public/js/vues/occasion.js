@@ -19,8 +19,8 @@ export async function vueOccasion(conteneur) {
         td(b.nomEntreprise), td(`${b.genre === 'vehicule' ? '🚚' : '🏗'} ${b.nom}`), td(b.ville),
         td(val(b.prixPnj), 'n'),
         td(h('span', { class: 'actions' },
-          boutonAction('Vendre au PNJ', async () => {
-            if (!confirm(`Vendre « ${b.nom} » à un acheteur PNJ pour ${formater(b.prixPnj.v, '€')} ? C'est immédiat et définitif.`)) return;
+          boutonAction('Vendre à un repreneur', async () => {
+            if (!confirm(`Vendre « ${b.nom} » à un repreneur professionnel pour ${formater(b.prixPnj.v, '€')} ? C'est immédiat et définitif.`)) return;
             if (await agir('vendreBienPnj', { entreprise: b.entreprise, [cle]: b.id }, 'Bien vendu.')) await dessiner();
           }),
           prix,
@@ -34,14 +34,14 @@ export async function vueOccasion(conteneur) {
       h('div', { class: 'grille' },
         h('section', { class: 'bloc' },
           h('h2', {}, 'Mes biens revendables', h('small', {}, 'terrains, locaux et véhicules ACHETÉS (une location se rend, elle ne se vend pas)')),
-          tableau(['Entreprise', 'Bien', 'Ville', { texte: 'Prix PNJ', classe: 'n' }, ''], d.mesBiens.map(ligneBien), 'Aucun bien acheté.'),
-          h('p', { class: 'petit doux' }, `Un acheteur PNJ paie tout de suite, avec une décote (survolez le prix pour le détail). Une offre aux joueurs reste ouverte ${d.regles.dureeOffreJours} jours ; au plus ${d.regles.offresMax} offres par entreprise.`)),
+          tableau(['Entreprise', 'Bien', 'Ville', { texte: 'Prix de reprise', classe: 'n' }, ''], d.mesBiens.map(ligneBien), 'Aucun bien acheté.'),
+          h('p', { class: 'petit doux' }, `Un repreneur professionnel (garage, agence immobilière) paie tout de suite, avec une décote (survolez le prix pour le détail). Une offre aux joueurs reste ouverte ${d.regles.dureeOffreJours} jours ; au plus ${d.regles.offresMax} offres par entreprise.`)),
         h('section', { class: 'bloc' },
-          h('h2', {}, 'Offres des joueurs et des PNJ', h('small', {}, "véhicules usagés des transporteurs PNJ, sites PNJ fermés")),
+          h('h2', {}, 'Offres en cours', h('small', {}, "des joueurs et des entreprises : véhicules usagés des transporteurs, sites et dépôts fermés")),
           ents.length ? h('p', { class: 'petit' }, 'Acheter avec : ', choixEnt) : h('p', { class: 'petit doux' }, 'Il faut une entreprise active pour acheter.'),
           tableau(['Bien', 'Ville', 'Vendeur', { texte: 'Prix', classe: 'n' }, 'Expire', ''],
             d.offres.map((o) => h('tr', { class: o.mienne ? 'mien' : null },
-              td(`${o.genre === 'vehicule' ? '🚚' : '🏗'} ${o.nom}`), td(o.ville), td(o.pnj ? `${o.vendeur} (PNJ)` : o.vendeur), td(formater(o.prix, '€'), 'n'), td(o.expire, 'doux petit'),
+              td(`${o.genre === 'vehicule' ? '🚚' : '🏗'} ${o.nom}`), td(o.ville), td(o.vendeur), td(formater(o.prix, '€'), 'n'), td(o.expire, 'doux petit'),
               td(o.mienne
                 ? boutonAction('Retirer', async () => { if (await agir('annulerCession', { entreprise: o.entrepriseVendeur, offre: o.id }, 'Offre retirée.')) await dessiner(); })
                 : ents.length ? boutonAction('Acheter', async () => {
@@ -51,7 +51,7 @@ export async function vueOccasion(conteneur) {
             'Aucune offre en ce moment.')),
         h('section', { class: 'bloc' },
           h('h2', {}, 'Fermer une entreprise'),
-          h('p', {}, "Fermer, c'est tout liquider : ordres et règles annulés, stocks vendus au mieux, véhicules et terrains achetés revendus à un acheteur PNJ, locations rendues, découvert remboursé. Ce qui reste vous revient. ", h('a', { href: '#/wiki/la-faillite' }, 'Liquidation et faillite (wiki)')),
+          h('p', {}, "Fermer, c'est tout liquider : ordres et règles annulés, stocks vendus au mieux, véhicules et terrains achetés revendus à un repreneur professionnel, locations rendues, découvert remboursé. Ce qui reste vous revient. ", h('a', { href: '#/wiki/la-faillite' }, 'Liquidation et faillite (wiki)')),
           d.entreprises.length ? d.entreprises.map((e) => replie(`Fermer ${e.nom}`,
             h('p', {}, 'Trésorerie actuelle : ', val(e.tresorerie)),
             (() => {

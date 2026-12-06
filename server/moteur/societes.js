@@ -715,7 +715,25 @@ function fermetures(ctx) {
 }
 
 /** Revue quotidienne des sociétés (appelée à heureRevue). */
+/*
+ * Chiffre d'affaires de la veille de chaque entreprise du monde (ventes de ses sites, prestations de transport
+ * de sa flotte), gardé sur 30 jours : le classement des entreprises utilise la même mesure que pour les joueurs.
+ */
+function chiffresDuJour(ctx) {
+  const { etat } = ctx;
+  for (const soc of Object.values(etat.societes.liste)) {
+    let ca = 0;
+    for (const id of soc.sites) {
+      const a = etat.agents[id];
+      const h = a && a.compte && a.compte.hier;
+      if (h) ca += (h.ventes || 0) + (h.fret || 0);
+    }
+    soc.ca30 = [...(soc.ca30 || []), Math.round(ca)].slice(-30);
+  }
+}
+
 function revueQuotidienne(ctx) {
+  chiffresDuJour(ctx);
   majTension(ctx);
   majResultats(ctx);
   fermetures(ctx);

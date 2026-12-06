@@ -62,18 +62,26 @@ class Social {
       const tri = [...lignes].sort((a, b) => b[c.id] - a[c.id] || a.pseudo.localeCompare(b.pseudo, 'fr'));
       return {
         id: c.id, nom: c.nom,
-        aide: explique(null, '', [ligne(c.explication), ligne('Les entreprises PNJ ne sont pas classées.')], 'le-classement', c.nom),
+        aide: explique(null, '', [ligne(c.explication), ligne('Seuls les joueurs sont classés ici ; toutes les entreprises le sont par chiffre d\'affaires dans la liste d\'à côté.')], 'le-classement', c.nom),
         rangs: tri.map((x, i) => ({
           rang: i + 1, pseudo: x.pseudo, moi: x.compteId === compteId, entreprises: x.entreprises,
           valeur: c.unite === '%' ? Math.round(x[c.id] * 1000) / 10 : euros(x[c.id]), unite: c.unite,
         })),
       };
     });
-    // Les entreprises (joueurs et PNJ), par chiffre d'affaires : pour voir qui occupe quel marché.
-    const entreprises = this.etat.idsEntreprises.map((id) => this.etat.agents[id]).map((ent) => ({
-      id: ent.id, nom: ent.nom, pnj: Boolean(ent.concurrent), dirigeant: this.dirigeant(ent),
-      ca: euros((ent.historique || []).reduce((s, h) => s + h.ca, 0)),
-    })).sort((a, b) => b.ca - a.ca).slice(0, 30);
+    // Toutes les entreprises (celles des joueurs et les autres), par chiffre d'affaires des 30 derniers jours :
+    // pour voir qui occupe quel marché. Même mesure pour tous (ventes + prestations de transport).
+    const R = this.regles;
+    const entreprises = [
+      ...this.etat.idsEntreprises.map((id) => this.etat.agents[id]).map((ent) => ({
+        id: ent.id, nom: ent.nom, joueur: !ent.concurrent, dirigeant: this.dirigeant(ent), lien: `#/classement/profil/${ent.id}`,
+        ca: euros((ent.historique || []).reduce((s, h) => s + h.ca, 0)),
+      })),
+      ...Object.values(this.etat.societes.liste).filter((soc) => soc.statut === 'active').map((soc) => ({
+        id: soc.id, nom: soc.nom, joueur: false, dirigeant: `${soc.dirigeant} (${R.villeParId[soc.ville].nom})`, lien: `#/annuaire/${soc.id}`,
+        ca: euros((soc.ca30 || []).reduce((s, x) => s + x, 0)),
+      })),
+    ].sort((a, b) => b.ca - a.ca || a.nom.localeCompare(b.nom, 'fr')).slice(0, 50);
     return { categories, entreprises, palmares: this.app.stockage.palmares() };
   }
 
@@ -92,7 +100,7 @@ class Social {
   // -------------------------------------------------------- Profils publics
 
   dirigeant(ent) {
-    if (ent.concurrent) return `Investisseurs de ${this.regles.villeParId[ent.siege].nom} (PNJ)`;
+    if (ent.concurrent) return `Investisseurs de ${this.regles.villeParId[ent.siege].nom}`;
     const j = this.etat.agents[`j:${ent.compteId}`];
     return j ? j.pseudo : '?';
   }
@@ -108,7 +116,7 @@ class Social {
     const effectif = sites.reduce((n, s) => n + s.employes, 0) + ent.vehicules.length;
     const villes = [...new Set([...sites.map((s) => s.ville), ...ent.vehicules.map((v) => this.etat.vehicules[v].villeAttache)])];
     return {
-      id: ent.id, nom: ent.nom, pnj: Boolean(ent.concurrent), dirigeant: this.dirigeant(ent),
+      id: ent.id, nom: ent.nom, joueur: !ent.concurrent, dirigeant: this.dirigeant(ent),
       siege: R.villeParId[ent.siege].nom, secteurs,
       taille: explique(effectif, 'personnes', [
         ligne('Sites', sites.length), ligne('Véhicules', ent.vehicules.length),

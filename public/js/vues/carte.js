@@ -51,7 +51,7 @@ export async function vueCarte(conteneur, params) {
   // Mes sites et mes camions (positions estimées entre deux villes, heure d'arrivée).
   let moi = await api.get('/api/carte-entreprises').catch(() => ({ sites: [], vehicules: [], occupation: {} }));
   let calqueCamions = null;
-  // P5 : filtre « sociétés PNJ » (nombre de sièges de sociétés PNJ par ville) — joueurs et PNJ se distinguent sur la carte.
+  // P5 : calque « sièges des entreprises » (nombre d'entreprises en activité dont le siège est dans la ville).
   let montrerPnj = sessionStorage.getItem('mdeb-carte-pnj') === '1';
   const pnj = await api.get('/api/pnj').catch(() => []);
   const pnjParVille = {};
@@ -96,8 +96,8 @@ export async function vueCarte(conteneur, params) {
     if (montrerPnj) {
       for (const [ville, n] of Object.entries(pnjParVille)) {
         const [x, y] = positions[ville];
-        svg.append(s('g', { class: 'pastille-pnj', onclick: () => { location.hash = '#/pnj'; } },
-          s('circle', { cx: x + 14, cy: y - 14, r: 8, fill: '#d9822b' }, s('title', {}, `${n} société(s) PNJ basée(s) ici`)),
+        svg.append(s('g', { class: 'pastille-pnj', onclick: () => { location.hash = '#/annuaire'; } },
+          s('circle', { cx: x + 14, cy: y - 14, r: 8, fill: '#d9822b' }, s('title', {}, `${n} entreprise(s) dont le siège est ici`)),
           s('text', { x: x + 14, y: y - 11, 'text-anchor': 'middle', fill: '#fff', 'font-size': 9 }, String(n))));
       }
     }
@@ -109,7 +109,7 @@ export async function vueCarte(conteneur, params) {
     vider(zoneCarte,
       h('h2', {}, 'La France', h('small', {}, 'touchez une ville')),
       h('div', { class: 'selecteurs' }, h('label', { class: 'doux petit' }, 'Prix affichés : ', choix),
-        h('label', { class: 'doux petit' }, h('input', { type: 'checkbox', checked: montrerPnj, onchange: (e) => { montrerPnj = e.target.checked; sessionStorage.setItem('mdeb-carte-pnj', montrerPnj ? '1' : '0'); dessinerCarte(); } }), ' Sociétés PNJ (sièges)')),
+        h('label', { class: 'doux petit' }, h('input', { type: 'checkbox', checked: montrerPnj, onchange: (e) => { montrerPnj = e.target.checked; sessionStorage.setItem('mdeb-carte-pnj', montrerPnj ? '1' : '0'); dessinerCarte(); } }), ' Sièges des entreprises')),
       svg);
   };
 
@@ -172,7 +172,7 @@ export async function vueCarte(conteneur, params) {
       tableau(['Produit', { texte: 'Par jour', classe: 'n' }, { texte: 'En ce moment', classe: 'n' }, { texte: 'Satisfaction', classe: 'n' }],
         Object.entries(p.besoins).map(([id, b]) => h('tr', {},
           td(monde.ressources.find((r) => r.id === id).nom), td(val(b.besoinJour), 'n'), td(val(b.besoinMaintenant), 'n'), td(val(b.satisfaction), 'n')))),
-      h('h3', {}, 'Producteurs (PNJ)'),
+      h('h3', {}, 'Producteurs et comptoirs de la ville'),
       tableau(['Producteur', { texte: 'Coût', classe: 'n' }, { texte: 'Prix demandé', classe: 'n' }, { texte: 'Stock', classe: 'n' }, { texte: 'Activité', classe: 'n' }],
         v.producteurs.map((x) => h('tr', {}, td(x.nom), td(val(x.cout), 'n'), td(val(x.prixVente), 'n'), td(val(x.stock), 'n'), td(val(x.utilisation), 'n')))),
       h('h3', {}, 'Distances routières'),

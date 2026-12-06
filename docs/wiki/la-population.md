@@ -38,7 +38,7 @@ L'**épargne de référence** vaut {{eur:argent.epargneReferenceParHabitant}} pa
 
 ## D'où vient leur argent, où va-t-il
 
-- **Salaires** et **dividendes** versés par les producteurs PNJ de la ville ;
+- **Salaires** et **dividendes** versés par les établissements et les comptoirs de la ville ;
 - **revenus extérieurs** : tout ce que le jeu ne simule pas (services, administrations...). C'est une **source** d'argent ;
 - **dépenses hors filières** : logement, loisirs... Les habitants dépensent progressivement l'épargne qui dépasse leur épargne de référence. C'est un **puits** d'argent.
 

@@ -4,7 +4,7 @@
 
 ## Côté vendeurs : le coût de revient
 
-Chaque producteur PNJ calcule son **coût de revient** pour une unité :
+Chaque producteur calcule son **coût de revient** pour une unité :
 
 | Poste | Exemple |
 |---|---|
@@ -36,14 +36,14 @@ Le prix demandé reste toujours entre 0,85 et 3 fois le coût de revient.
 - **La semaine** : les meubles se vendent surtout le samedi.
 - **Les cours mondiaux** : le pétrole, les céréales et le bois achetés hors simulation suivent un cours mondial qui varie lentement (et revient vers sa moyenne). Le tableau de bord les affiche.
 - **La chaîne** : quand le carburant monte, les céréales et le bois coûtent plus cher à produire, donc la farine, le pain, les planches et les meubles suivent.
-- **Les joueurs** : vos ordres comptent exactement comme ceux des PNJ.
+- **Les joueurs** : vos ordres comptent exactement comme ceux des autres entreprises.
 
 ## Pourquoi les prix diffèrent d'une ville à l'autre
 
 - **La géographie** : une ville sans terres à blé fait venir ses céréales de la région céréalière la plus proche et paie le transport. Une ville sans raffinerie fait venir son carburant par camion-citerne.
 - **Le pouvoir d'achat** : des habitants plus riches acceptent de payer plus.
 
-Ces écarts font vivre le commerce : acheter là où c'est moins cher et transporter la marchandise là où elle manque (voir [Le transport](wiki:le-transport), [La bourse de fret](wiki:la-bourse-de-fret) et [La spéculation](wiki:la-speculation)). Les négociants PNJ font de même.
+Ces écarts font vivre le commerce : acheter là où c'est moins cher et transporter la marchandise là où elle manque (voir [Le transport](wiki:le-transport), [La bourse de fret](wiki:la-bourse-de-fret) et [La spéculation](wiki:la-speculation)). Les [maisons de négoce](wiki:les-entreprises-de-negoce) font de même.
 
 ## Lire un prix
 

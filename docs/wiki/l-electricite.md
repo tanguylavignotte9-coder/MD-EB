@@ -4,15 +4,15 @@ Depuis la version 0.4, l'électricité est un **produit comme les autres** : ell
 
 ## Qui la produit ?
 
-- Les **centrales PNJ** : nucléaires (combustible : uranium), barrages, parcs solaires et centrales au charbon.
+- Les **centrales installées** : nucléaires (combustible : uranium), barrages, parcs solaires et centrales au charbon.
 - Les **centrales des joueurs** : un parc solaire ou une centrale hydraulique (voir les [sites](wiki:sites)).
 
 ## Le réseau
 
-Chaque fois qu'un site, un établissement PNJ ou les habitants tirent de l'électricité, le réseau appelle les centrales dans cet ordre :
+Chaque fois qu'un site, un établissement ou les habitants tirent de l'électricité, le réseau appelle les centrales dans cet ordre :
 
 1. d'abord celles des **joueurs** : elles vendent tout ce qu'elles produisent ;
-2. puis les centrales PNJ, **de la moins chère à la plus chère** (soleil et barrages, nucléaire, puis charbon aux heures de pointe).
+2. puis les autres centrales, **de la moins chère à la plus chère** (soleil et barrages, nucléaire, puis charbon aux heures de pointe).
 
 Il faut produire un peu plus que ce qui est livré : **{{pct:reseau.pertes}}** se perdent dans les lignes.
 
@@ -29,7 +29,7 @@ Le marché « Électricité » de chaque ville affiche ce prix et les quantités
 
 - chaque **site de production**, selon sa recette (par exemple, une aciérie électrique consomme beaucoup) ;
 - chaque **entrepôt** et **réserve** (froid, ventilation, éclairage), selon le volume occupé ;
-- les **établissements PNJ**, exactement comme les joueurs ;
+- les **établissements installés** et les comptoirs de négoce, exactement comme les joueurs ;
 - les **habitants** (éclairage, chauffage d'appoint) : c'est un produit essentiel, mais quand il est très cher ils coupent l'appoint.
 
 Le coût de l'électricité apparaît dans le coût de revient de chaque site (survolez-le).

@@ -1,6 +1,6 @@
 # L'usure et l'entretien
 
-Tout s'use : les **sites** (les vôtres comme ceux des PNJ) et les **véhicules**. Les mêmes règles s'appliquent à tout le monde.
+Tout s'use : les **sites** (les vôtres comme ceux des autres entreprises, dépôts de négoce compris) et les **véhicules**. Les mêmes règles s'appliquent à tout le monde.
 
 ## Les sites
 
@@ -11,10 +11,10 @@ Tout s'use : les **sites** (les vôtres comme ceux des PNJ) et les **véhicules*
 
 ## Les véhicules
 
-Voir [Le transport](wiki:le-transport) : l'usure fait grimper la consommation, la **révision** est obligatoire tous les {{flotte.vieKmRevisions}} fois l'intervalle du véhicule, le véhicule usé se revend moins cher. Les transporteurs PNJ suivent les mêmes règles : voir [Les flottes PNJ et le fret](wiki:les-flottes-pnj-et-le-fret).
+Voir [Le transport](wiki:le-transport) : l'usure fait grimper la consommation, la **révision** est obligatoire tous les {{flotte.vieKmRevisions}} fois l'intervalle du véhicule, le véhicule usé se revend moins cher. Les transporteurs des villes suivent les mêmes règles : voir [Les flottes et le fret](wiki:les-flottes-et-le-fret).
 
-## Les établissements PNJ
+## Les autres entreprises
 
-Ils **achètent leurs matériaux sur le marché** (un peu au-dessus du prix, jamais plus de {{pnj.plafondAchatMateriaux}} fois le prix de départ), paient la main-d'œuvre et, s'ils ne trouvent pas de matériaux ou d'argent, s'usent comme vous. Un site PNJ qui n'est plus entretenu ralentit puis s'arrête : un joueur qui fournit les matériaux de la ville fait donc de bonnes affaires.
+Ils **achètent leurs matériaux sur le marché** (un peu au-dessus du prix, jamais plus de {{pnj.plafondAchatMateriaux}} fois le prix de départ), paient la main-d'œuvre et, s'ils ne trouvent pas de matériaux ou d'argent, s'usent comme vous. Un site qui n'est plus entretenu ralentit puis s'arrête : un joueur qui fournit les matériaux de la ville fait donc de bonnes affaires.
 
-Voir aussi : [Les entreprises PNJ et leurs tempéraments](wiki:les-entreprises-pnj-et-leurs-temperaments), [Construire un site](wiki:construire-un-site), [Revendre ses biens](wiki:revendre-ses-biens).
+Voir aussi : [Les entreprises et leur réputation](wiki:les-entreprises-et-leur-reputation), [Construire un site](wiki:construire-un-site), [Revendre ses biens](wiki:revendre-ses-biens).

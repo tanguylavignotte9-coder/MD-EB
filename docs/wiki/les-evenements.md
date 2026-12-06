@@ -12,10 +12,10 @@ Le [catalogue des événements](wiki:evenements) donne la fiche complète de cha
 
 ## Ce qui est garanti
 
-- Les événements sont tirés au sort de façon **déterministe** (la même graine donne le même monde) : pas de triche possible, pas de « coup de pouce » à un joueur.
+- Les événements sont tirés au sort de façon **déterministe** (le même monde donne les mêmes événements) : pas de triche possible, pas de « coup de pouce » à un joueur.
 - Un monde neuf (ou remis à zéro) reste **calme pendant {{evenements.joursCalmeDebut}} jours** : le temps que chacun s'installe.
 - Au plus **{{evenements.maxSimultanes}} événements** en cours ou annoncés en même temps, et jamais deux fois le même dans la même ville.
-- Les effets s'appliquent à **tout le monde de la même façon** : joueurs, concurrents PNJ et producteurs PNJ.
+- Les effets s'appliquent à **tout le monde de la même façon** : joueurs, entreprises concurrentes et établissements installés.
 - L'administrateur peut déclencher, programmer ou annuler un événement (pour animer une soirée, par exemple) ; ses rumeurs à lui disent toujours vrai.
 
 ## Et les prix ?

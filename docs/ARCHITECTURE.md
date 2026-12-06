@@ -128,7 +128,7 @@ Les ordres des joueurs, eux, sont exécutés **immédiatement**, à tout moment 
 | `explication.js` | Format standard des **valeurs expliquées** (voir plus bas) |
 | `indicateurs.js` | Vues du monde envoyées au navigateur : horloge, marchés, villes, filières, prix expliqués |
 | `vues-entreprises.js` | Écrans Entreprises, Logistique, Finances et carte des joueurs |
-| `vues-pnj.js` | Profils publics des sociétés PNJ, carte du réseau électrique |
+| `vues-pnj.js` | Annuaire des entreprises (celles du monde et des joueurs), profils publics (réputation, sites, comptoirs de négoce et leur dépôt, prix expliqués), carte du réseau électrique |
 | `social.js` | Classements, profils publics, palmarès, messagerie |
 | `administration.js` | Écran d'administration : santé, réglages en direct, événements, comptes, sauvegardes, restauration, remise à zéro, annonce |
 | `wiki.js`, `markdown.js` | Wiki : pages rédigées (avec `{{paramètre}}` et `{{structure.…}}`) et pages générées depuis `regles/` ; recherche ; Markdown → HTML échappé |

@@ -29,7 +29,8 @@ Les mots du projet, dans l'ordre alphabétique. Entre parenthèses : où le trou
 | **Lot** | Quantité de marchandise d'un négociant à transporter d'une ville à une autre, publiée sur la bourse de fret. |
 | **Masse monétaire** | Tout l'argent du monde ; elle ne change que par des **sources** (création) et des **puits** (destruction) enregistrés (`moteur/argent.js`). |
 | **Migration** | Transformation automatique d'une partie d'une ancienne version d'état vers la nouvelle, au démarrage (`moteur/simulation.js`). |
-| **Négociant (distributeur)** | PNJ qui achète un produit dans une ville productrice et le revend dans une ville qui en manque (`moteur/distribution.js`). |
+| **Comptoir (de négoce)** | Code : `distributeur`, `dist:…`. Activité d'une entreprise de négoce pour un produit dans une ville : un dépôt réel (réserve ou entrepôt), des achats dans une autre ville, des lots sur la bourse de fret, une revente au coût complet + marge (`moteur/distribution.js`). Avant le patch « immersion et négoce » : « négociant ». |
+| **Entreprise de négoce** | Société du monde (`soc.negoce` = sa famille de produits) qui tient des comptoirs dans sa ville ; elle vit, ferme, s'agrandit et ouvre un comptoir sur une opportunité durable (`moteur/negoce.js`). |
 | **Paramètre** | Une valeur de `regles/parametres.json` ; certains sont des **réglages** modifiables en direct par l'admin. Voir [REGLES.md](REGLES.md). |
 | **Pas** | Unité de temps du moteur : 5 minutes de jeu ; le monde avance pas par pas (`Simulation.executerPas`). |
 | **PNJ** | Personnage non joueur : tout ce que le jeu fait vivre lui-même (habitants, établissements, négociants, concurrents...). |
@@ -42,6 +43,26 @@ Les mots du projet, dans l'ordre alphabétique. Entre parenthèses : où le trou
 | **Rustine** | Réglage ou mécanisme qui compense un effet au lieu de modéliser sa cause ; inventaire dans [JOURNAL-EQUILIBRAGE.md](JOURNAL-EQUILIBRAGE.md). |
 | **Site** | Ce qu'une entreprise aménage sur un emplacement : boulangerie, entrepôt, centrale... (`regles/sites.json`). |
 | **Socle** | Les établissements PNJ qu'une ville possède d'office, selon ses atouts (`regles/villes.json`, `server/derivation.js`). |
-| **Société (PNJ)** | Entreprise PNJ qui possède des établissements : nom, dirigeant fictif, tempérament, journal (`moteur/societes.js`). |
+| **Réputation** | Ce qui est affiché du **tempérament** d'une entreprise (`regles/temperaments.json` : `nom` = titre, `description`, `motif` pour les infobulles). |
+| **Société (PNJ)** | Entreprise du monde qui possède des établissements, des comptoirs ou une flotte : nom, dirigeant·e, réputation, journal (`moteur/societes.js`). À l'écran : « une entreprise ». |
 | **Tempérament** | Caractère d'une société PNJ (prudent, agressif, bâtisseur...) qui règle ses décisions (`regles/temperaments.json`). |
 | **Usure** | Vieillissement d'un site ou d'un véhicule ; elle baisse le rendement et appelle l'entretien (`moteur/usure.js`). |
+
+## Nom dans le code → mot affiché
+
+À l'écran (interface, infobulles, journal, notifications, erreurs, wiki), aucun mot de jeu vidéo : le test `test/vocabulaire-ecran.test.js` refuse **PNJ, non-joueur, tempérament, socle, robot, agent, graine** dans les textes visibles. Les noms internes restent dans le code.
+
+| Nom dans le code | Mot affiché |
+|---|---|
+| société PNJ, `etat.societes` | une entreprise (« dirigée par … ») ; filtres « toutes les entreprises / entreprises de joueurs » |
+| établissement PNJ, producteur PNJ | un établissement, un producteur, une usine ; « établissements installés » quand il faut les distinguer des sites des joueurs |
+| négociant, `distributeur`, `dist:` | un comptoir de négoce ; son propriétaire : une entreprise (maison) de négoce |
+| transporteur PNJ, convoi PNJ | le transporteur de la ville, le convoi d'un transporteur |
+| concurrent PNJ (`ent.concurrent`) | une entreprise concurrente, dirigée par « les investisseurs de <ville> » |
+| acheteur PNJ (revente d'un bien) | un repreneur professionnel (garage, agence immobilière) ; « prix de reprise » |
+| tempérament (`temperament`, `tp`) | réputation (« gestion prudente », « politique commerciale agressive »…) |
+| socle | les établissements de la ville, la base (de production) |
+| agent | un acteur, une entreprise, les habitants |
+| robot | (banc seulement) ; dans le wiki : « joueurs simulés » |
+| graine | (administration et banc) ; ailleurs : « même monde, mêmes événements » |
+| écran `#/pnj` | l'**Annuaire** (`#/annuaire`, l'ancienne adresse marche toujours) |

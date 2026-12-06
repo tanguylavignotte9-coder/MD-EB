@@ -7,7 +7,7 @@ La France de MD$EB n'est pas une île : elle importe du pétrole, du charbon, de
 - **Ports** : {{exterieur.delaiPortH}} h de délai (un bateau) — Le Havre, Nantes, Bordeaux, Marseille, Dunkerque, Brest.
 - **Postes frontière** : {{exterieur.delaiFrontiereH}} h de délai (un camion étranger) — Lille, Strasbourg, Metz, Nice.
 
-Chaque porte a son négociant PNJ, qui ne fait que deux choses.
+Chaque porte a son importateur-exportateur, qui ne fait que deux choses.
 
 ## Importer
 

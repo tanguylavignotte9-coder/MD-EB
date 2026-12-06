@@ -92,7 +92,7 @@ function decrireEffets(regles, ev) {
     else if (e.type === 'demande') morceaux.push(`demande de ${regles.ressourceParId[e.produit].nom.toLowerCase()} ${pc}`);
     else if (e.type === 'transport') morceaux.push(`tarifs du fret et des acheminements ${pc}`);
     else if (e.type === 'ligne') morceaux.push(e.facteur === 0 ? 'ligne hors service' : `capacité de la ligne ${pc}`);
-    else if (e.type === 'concurrent') morceaux.push('une entreprise PNJ s\'installe');
+    else if (e.type === 'concurrent') morceaux.push('une entreprise concurrente s\'installe');
   }
   return morceaux.length ? `Effets : ${morceaux.join(', ')}.` : '';
 }

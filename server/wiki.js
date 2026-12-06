@@ -54,7 +54,7 @@ function pagesVilles(r) {
       `- **Niveau de revenu** : ${v.revenuRelatif} × la moyenne`,
       `- **Atouts géographiques** : ${v.tags.map((t) => NOMS_TAGS[t] || t).join(', ') || 'aucun'}`,
       `- **Ouverture sur l'étranger** : ${X.villesPorts.includes(v.id) ? `port (délai d'un bateau : ${X.delaiPortH} h)` : X.villesFrontieres.includes(v.id) ? `poste frontière (délai : ${X.delaiFrontiereH} h)` : 'aucune (tout arrive par la route)'}`,
-      `- **Emplacements pour les joueurs** : ${Object.entries(r.immobilier.emplacements).filter(([id]) => !id.startsWith('_')).map(([id, e]) => `${nombreEmplacements(r, v, id)} ${e.nom.toLowerCase()}(s)`).join(', ')} (les établissements PNJ ont leurs propres zones industrielles)`,
+      `- **Emplacements pour les joueurs** : ${Object.entries(r.immobilier.emplacements).filter(([id]) => !id.startsWith('_')).map(([id, e]) => `${nombreEmplacements(r, v, id)} ${e.nom.toLowerCase()}(s)`).join(', ')} (les entreprises installées avant vous ont leurs propres zones industrielles)`,
       `- **Coordonnées** : ${v.lat.toFixed(2)}° N, ${v.lon.toFixed(2)}° ${v.lon >= 0 ? 'E' : 'O'}`,
       '', `[Voir la ville sur la carte](#/carte/${v.id})`, '',
       '## Ce que consomment les habitants (par jour)', '', '| Produit | Besoin par habitant | Besoin de la ville |', '|---|---|---|'];
@@ -62,7 +62,7 @@ function pagesVilles(r) {
       const p = r.ressourceParId[id];
       md.push(`| [${p.nom}](wiki:ressources/${id}) | ${p.consommation.besoinParHabitantJour} ${p.symbole} | ${nb(v.population * p.consommation.besoinParHabitantJour, 1)} ${p.symbole} |`);
     }
-    md.push('', '## Établissements PNJ', '', 'Des établissements physiques (stocks, salariés, électricité, combustible), installés sur des zones industrielles qui ne prennent pas les emplacements des joueurs. Leur capacité est dimensionnée sur la demande qu\'ils servent (la ville et les villes qui achètent chez eux).', '',
+    md.push('', '## Établissements de la ville', '', 'Des établissements physiques (stocks, salariés, électricité, combustible), installés sur des zones industrielles qui ne prennent pas les emplacements des joueurs. Leur capacité est dimensionnée sur la demande qu\'ils servent (la ville et les villes qui achètent chez eux).', '',
       '| Établissement | Recette | Production moyenne / jour | Prix de départ |', '|---|---|---|---|');
     for (const def of r.producteursParVille[v.id]) {
       const p = r.ressourceParId[def.produit];
@@ -70,7 +70,7 @@ function pagesVilles(r) {
     }
     const dists = r.distributeursParVille[v.id] || [];
     if (dists.length) {
-      md.push('', '## Ce qui vient d\'ailleurs (négociants PNJ)', '', 'Un négociant achète dans une autre ville et fait transporter la marchandise : par un joueur s\'il prend le lot sur la bourse de fret, sinon par un convoi du transporteur PNJ (voir [Les transporteurs PNJ](wiki:les-transporteurs-pnj)).', '',
+      md.push('', '## Ce qui vient d\'ailleurs (comptoirs de négoce)', '', 'Un comptoir de négoce achète dans une autre ville et fait transporter la marchandise : par un joueur s\'il prend le lot sur la bourse de fret, sinon par un convoi du transporteur de la ville de départ (voir [Les entreprises de négoce](wiki:les-entreprises-de-negoce) et [Les transporteurs](wiki:les-transporteurs)). Au départ du monde :', '',
         '| Produit | Demande / jour | Sources possibles |', '|---|---|---|');
       for (const d of dists) md.push(`| [${r.ressourceParId[d.produit].nom}](wiki:ressources/${d.produit}) | ${nb(d.demandeJour, 1)} ${r.ressourceParId[d.produit].symbole} | ${d.sources.map((s) => `[${r.villeParId[s.ville].nom}](wiki:villes/${s.ville}) (${s.km} km)`).join(', ')} |`);
     }
@@ -113,7 +113,7 @@ function pagesRessources(r) {
     md.push('', '## Comment on l\'obtient', '');
     for (const rec of producteurs) {
       const villes = r.villes.filter((v) => r.producteursParVille[v.id].some((d) => d.recette === rec.id)).map((v) => `[${v.nom}](wiki:villes/${v.id})`);
-      md.push(`- [${rec.nom}](wiki:recettes/${rec.id}) — établissements PNJ : ${villes.join(', ') || 'aucun (réservé aux joueurs)'}`);
+      md.push(`- [${rec.nom}](wiki:recettes/${rec.id}) — établissements : ${villes.join(', ') || 'aucun (réservé aux joueurs)'}`);
     }
     const ext = p.exterieur;
     if (ext && ext.import && ext.import.length) md.push(`- Importation par ${villesCommerce(r, ext.import).map((v) => `[${r.villeParId[v].nom}](wiki:villes/${v})`).join(', ')} (prix mondial ${eur(ext.prixMondial)}${ext.accise ? ` + accise ${eur(ext.accise)}` : ''} par ${p.symbole})`);
@@ -147,7 +147,7 @@ function pagesRessources(r) {
 
 function pagesRecettes(r) {
   const pages = [];
-  const index = ['# Les recettes', '', 'Chaque recette transforme des intrants en un produit. Les établissements PNJ et les sites des joueurs suivent exactement les mêmes recettes.', '', '| Recette | Produit | Électricité | Site du joueur |', '|---|---|---|---|'];
+  const index = ['# Les recettes', '', 'Chaque recette transforme des intrants en un produit. Les établissements installés et les sites des joueurs suivent exactement les mêmes recettes.', '', '| Recette | Produit | Électricité | Site du joueur |', '|---|---|---|---|'];
   for (const rec of r.recettes) {
     const sortie = r.ressourceParId[rec.sortie];
     const sitesJoueurs = r.sites.filter((x) => x.recette === rec.id);
@@ -156,12 +156,12 @@ function pagesRecettes(r) {
     const entrees = Object.entries(rec.entrees);
     if (entrees.length) md.push(`- **Intrants par unité produite** : ${entrees.map(([e, q]) => `${q} ${r.ressourceParId[e].symbole} de [${r.ressourceParId[e].nom}](wiki:ressources/${e})`).join(', ')}`);
     if (rec.electriciteKWh) md.push(`- **Électricité** : ${rec.electriciteKWh} kWh par ${sortie.symbole}, tirés du réseau (voir [L'électricité](wiki:l-electricite))`);
-    if (rec.salaireParUnite) md.push(`- **Salaires des établissements PNJ** : ${eur(rec.salaireParUnite)} par ${sortie.symbole} (versés aux habitants de la ville)`);
+    if (rec.salaireParUnite) md.push(`- **Salaires des établissements installés** : ${eur(rec.salaireParUnite)} par ${sortie.symbole} (versés aux habitants de la ville)`);
     if (rec.type === 'import') md.push(`- **Achat à l'étranger** : ${eur(rec.coutExterne)} par ${sortie.symbole}${rec.indiceCours ? ` × cours mondial « ${rec.indiceCours} »` : ''} (argent qui sort de l'économie)`);
     if (rec.taxeParUnite) md.push(`- **${rec.nomTaxe || 'Taxe'}** : ${eur(rec.taxeParUnite)} par ${sortie.symbole} (argent détruit)`);
     if (rec.centrale) md.push(`- **Centrale électrique** : appelée par le réseau selon son coût (ordre de mérite)${rec.profilCapacite ? ` ; puissance selon le profil « ${rec.profilCapacite} »` : ''}`);
     const villes = r.villes.filter((v) => r.producteursParVille[v.id].some((d) => d.recette === rec.id));
-    md.push('', '## Établissements PNJ', '');
+    md.push('', '## Établissements', '');
     if (villes.length) {
       md.push('| Ville | Production moyenne / jour | Prix de départ |', '|---|---|---|');
       for (const v of villes) {
@@ -236,7 +236,7 @@ function pagesSites(r) {
         `- **Salaires à plein effectif** : ${eur((s.employesMax * P.salaireJourEmploye) / s.capaciteJour)} par ${out.symbole}`);
       for (const [e, q] of Object.entries(rec.entrees)) md.push(`- **Intrant** : ${q} ${r.ressourceParId[e].symbole} de [${r.ressourceParId[e].nom.toLowerCase()}](wiki:ressources/${e}) par ${out.symbole}, soit ${nb(q * s.capaciteJour, 1)} ${r.ressourceParId[e].symbole} par jour à pleine capacité`);
       if (rec.type === 'import') md.push(`- **Achat à l'étranger** : ${eur(rec.coutExterne)} par ${out.symbole}${rec.indiceCours ? ` × cours mondial` : ''}`);
-      if (s.centrale) md.push('- **Centrale** : toute sa production est vendue au réseau, au prix de gros de l\'heure ; elle passe avant les centrales PNJ dans l\'ordre d\'appel. La nuit, un parc solaire ne produit rien.');
+      if (s.centrale) md.push('- **Centrale** : toute sa production est vendue au réseau, au prix de gros de l\'heure ; elle passe avant les autres centrales dans l\'ordre d\'appel. La nuit, un parc solaire ne produit rien.');
       if (rec.taxeParUnite) md.push(`- **${rec.nomTaxe || 'Taxe'}** : ${eur(rec.taxeParUnite)} par ${out.symbole}`);
       md.push('', 'Les intrants doivent se trouver physiquement dans le site : achetez-les sur le marché de la ville en choisissant ce site comme lieu de livraison, ou faites-les venir par camion. Voir [Produire](wiki:produire).');
     }
@@ -286,17 +286,17 @@ function pageParametres(r) {
     `- Épargne de référence : ${eur(P.argent.epargneReferenceParHabitant)} par habitant (× niveau de revenu)`,
     `- Dépense de l'épargne excédentaire : ${nb(P.argent.tauxDepenseHorsFilieresParJour * 100)} % par jour (en continu)`,
     `- Pouvoir d'achat : entre ${P.argent.pouvoirAchatMin} et ${P.argent.pouvoirAchatMax}`, '',
-    '## Les producteurs PNJ', '',
+    '## Les établissements', '',
     `- Marge visée : ${nb(P.producteurs.margeCible * 100)} %`,
     `- Capacité : ${P.producteurs.facteurCapacite} × la demande moyenne de la ville`,
     `- Stock visé : ${P.producteurs.stockCibleHeures} h de demande moyenne ; intrants : ${P.producteurs.intrantsCibleHeures} h`,
     `- Sensibilité du prix au stock : ±${nb(P.producteurs.sensibilitePrixStock * 100)} %`,
     `- Prix toujours entre ${P.producteurs.plancherPrix} et ${P.producteurs.plafondPrix} fois le coût de revient`,
     `- Trésorerie visée : ${P.producteurs.tresorerieJours} jours de coûts à pleine capacité`, '',
-    '## L\'usure, les entreprises PNJ et le réseau (P5)', '',
+    '## L\'usure, les entreprises et le réseau (P5)', '',
     `- Usure d'un site : ${nb(P.usure.parJourRepos * 100, 2)} % par jour au repos + ${nb(P.usure.parJourActivite * 100, 2)} % × le taux d'utilisation ; gêne dès ${nb(P.usure.seuilGene * 100)} %, rendement ${nb(P.usure.rendementMin * 100)} % à 100 % ; entretien auto dès ${nb(P.usure.seuilEntretienAuto * 100)} % (par tranche de ${nb(P.usure.partEntretien * 100)} %)`,
-    `- Emplacements réservés aux joueurs : ${P.pnj.reserveJoueursParTaille} libres de chaque taille dans chaque ville (les PNJ ne les prennent pas)`,
-    `- Les PNJ investissent après une pénurie durable (satisfaction sous ${nb(P.pnj.tensionSatisfaction * 100)} % ou prix × ${P.pnj.tensionPrix}), au plus un projet par produit tous les ${P.pnj.joursEntreProjets} jours`,
+    `- Emplacements réservés aux joueurs : ${P.pnj.reserveJoueursParTaille} libres de chaque taille dans chaque ville (aucune autre entreprise ne les prend)`,
+    `- Les entreprises investissent après une pénurie durable (satisfaction sous ${nb(P.pnj.tensionSatisfaction * 100)} % ou prix × ${P.pnj.tensionPrix}), au plus un projet par produit tous les ${P.pnj.joursEntreProjets} jours`,
     `- Marge plafonnée sur les produits essentiels : ${nb(P.producteurs.margeMaxEssentiels * 100)} %`,
     `- Réseau haute tension : ${r.lignes.length} lignes, péage versé au gestionnaire, pertes proportionnelles à la distance (voir le détail ci-dessous, section « reseau »)`, '',
     '## Les joueurs', '',
@@ -320,15 +320,18 @@ function pageParametres(r) {
     // section, avec leur commentaire. Aucune limite du jeu ne peut donc rester invisible.
     '## Toutes les valeurs (référence)', '',
     'Les montants sont en centimes, les parts en fraction (0,3 = 30 %), les durées dans l\'unité indiquée par le nom (H = heures, Jours = jours).'];
+  // Titres lisibles des sections dont le nom de code n'est pas un mot du jeu (le nom de code reste
+  // affiché en police de code : c'est lui qu'on écrit dans les réglages et les blocs du banc).
+  const TITRES = { pnj: 'Entreprises installées', fretPnj: 'Lots des comptoirs de négoce', transporteursPnj: 'Transporteurs des villes', distribution: 'Comptoirs de négoce', negoce: 'Entreprises de négoce' };
   for (const [section, valeurs] of Object.entries(P)) {
     if (!valeurs || typeof valeurs !== 'object') continue;
-    md.push('', `### ${section}`, '');
+    md.push('', `### ${TITRES[section] ? `${TITRES[section]} (\`${section}\`)` : `\`${section}\``}`, '');
     if (valeurs._commentaire) md.push(valeurs._commentaire, '');
     md.push('| Paramètre | Valeur |', '|---|---|');
     for (const [cle, v] of Object.entries(valeurs)) {
       if (cle.startsWith('_')) continue;
       const texte = Array.isArray(v) ? v.join(' ; ') : typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v);
-      md.push(`| ${cle} | ${texte.replace(/\|/g, '/')} |`);
+      md.push(`| \`${cle}\` | ${texte.replace(/\|/g, '/')} |`);
     }
   }
   return { id: 'parametres', titre: 'Les paramètres de l\'économie', categorie: 'Index', md: md.join('\n') };
@@ -356,14 +359,14 @@ function pagesEvenements(r) {
       `- **Probabilité** : ${nb(e.probaJour * 100, 1)} % par jour (× ${nb(P.frequence, 2)}, la fréquence réglée par l'administrateur au démarrage du serveur), jamais pendant les ${P.joursCalmeDebut} premiers jours d'un monde neuf, au plus ${P.maxSimultanes} événements à la fois`,
       '', '## Les effets chiffrés', ''];
     for (const x of e.effets) {
-      if (x.type === 'production') md.push(`- **Production** de [${r.ressourceParId[x.produit].nom.toLowerCase()}](wiki:ressources/${x.produit}) ${pc(x.facteur)} : les producteurs (PNJ et joueurs) de la zone produisent moins (ou plus) par heure.`);
-      else if (x.type === 'cout') md.push(`- **Coût de revient** (recette [${r.recetteParId[x.recette].nom.toLowerCase()}](wiki:recettes/${x.recette})) ${pc(x.facteur)} pour les établissements PNJ (salaires) : leurs prix suivent.`);
+      if (x.type === 'production') md.push(`- **Production** de [${r.ressourceParId[x.produit].nom.toLowerCase()}](wiki:ressources/${x.produit}) ${pc(x.facteur)} : les producteurs (entreprises installées et joueurs) de la zone produisent moins (ou plus) par heure.`);
+      else if (x.type === 'cout') md.push(`- **Coût de revient** (recette [${r.recetteParId[x.recette].nom.toLowerCase()}](wiki:recettes/${x.recette})) ${pc(x.facteur)} pour les établissements installés (salaires) : leurs prix suivent.`);
       else if (x.type === 'cours') md.push(`- **Cours mondial** « ${x.cours} » ${pc(x.facteur)} : importations et exportations de ces produits plus chères (ou moins chères).`);
       else if (x.type === 'demande') md.push(`- **Demande des habitants** en [${r.ressourceParId[x.produit].nom.toLowerCase()}](wiki:ressources/${x.produit}) ${pc(x.facteur)}.`);
-      else if (x.type === 'transport') md.push(`- **Tarifs du transport** ${pc(x.facteur)} : lots des négociants mieux payés, et les négociants hésitent à acheter loin.`);
+      else if (x.type === 'transport') md.push(`- **Tarifs du transport** ${pc(x.facteur)} : lots des comptoirs de négoce mieux payés, et les comptoirs hésitent à acheter loin.`);
       else if (x.type === 'capacite') md.push(`- **Puissance** (recette [${r.recetteParId[x.recette].nom.toLowerCase()}](wiki:recettes/${x.recette})) ${pc(x.facteur)} : les centrales ou établissements concernés produisent moins (ou plus).`);
       else if (x.type === 'douane') md.push(`- **Port ou frontière ${x.facteur === 0 ? 'bloqué' : pc(x.facteur)}** : rien n'entre ni ne sort par cette ville tant que dure l'événement (voir [Les ports et l'étranger](wiki:les-ports-et-l-etranger)).`);
-      else if (x.type === 'concurrent') md.push('- **Un concurrent PNJ s\'installe** dans la ville, si un emplacement et un marché lui conviennent (voir [Les concurrents](wiki:les-concurrents)).');
+      else if (x.type === 'concurrent') md.push('- **Une entreprise concurrente s\'installe** dans la ville, si un emplacement et un marché lui conviennent (voir [Les concurrents](wiki:les-concurrents)).');
     }
     md.push('', 'Les effets s\'appliquent dès le début de l\'événement et cessent à sa fin ; les prix, eux, réagissent avec un peu de retard (les stocks amortissent le choc). Toute infobulle de prix touchée par un événement le mentionne.');
     if (e.rumeur) {
@@ -389,8 +392,8 @@ function pageSaisons(r) {
   const sep = `|---|${MOIS.map(() => '---').join('|')}|`;
   const md = ['# Les saisons', '',
     'Le monde suit le calendrier réel (heure de Paris). Certaines choses changent avec les mois, toujours de la même façon d\'une année à l\'autre : c\'est prévisible, donc exploitable. Les valeurs sont interpolées jour par jour (pas de saut brutal au 1er du mois). « · » = pas d\'effet.', '',
-    '## Coût de production des producteurs PNJ', '',
-    'Il multiplie le coût de revient des établissements PNJ (salaires) ; leurs prix suivent. Les céréales coûtent moins cher juste après la moisson (juillet-août) et de plus en plus cher jusqu\'au printemps, quand les silos se vident ; le bois est plus difficile à exploiter l\'hiver.', '',
+    '## Coût de production des établissements', '',
+    'Il multiplie le coût de revient des établissements installés (salaires) ; leurs prix suivent. Les céréales coûtent moins cher juste après la moisson (juillet-août) et de plus en plus cher jusqu\'au printemps, quand les silos se vident ; le bois est plus difficile à exploiter l\'hiver.', '',
     entete, sep, ...Object.entries(S.cout).map(([rec, f]) => ligneMois(`[${r.recetteParId[rec].nom}](wiki:recettes/${rec})`, f)), '',
     '## Demande des habitants', '',
     'Elle multiplie la consommation : plus de carburant et d\'électricité l\'hiver (chauffage), plus de carburant pendant les vacances d\'été, soldes de meubles en janvier, viande des barbecues en été, vin et fromage des fêtes en décembre, chantiers qui ralentissent l\'hiver.', '',
@@ -412,7 +415,7 @@ const CATEGORIES_GUIDE = {
   'la-faillite': 'Le monde vivant', 'revendre-ses-biens': 'Le monde vivant', 'le-classement': 'Le monde vivant',
   'la-messagerie': 'Le monde vivant', nouveautes: 'Le monde vivant', 'administrer-le-monde': 'Administration',
   'les-filieres': 'Le monde physique', 'l-electricite': 'Le monde physique', 'construire-un-site': 'Le monde physique',
-  'les-ports-et-l-etranger': 'Le monde physique', 'les-transporteurs-pnj': 'Le monde physique',
+  'les-ports-et-l-etranger': 'Le monde physique', 'les-transporteurs': 'Le monde physique',
 };
 
 /*
@@ -458,6 +461,16 @@ function remplacerParametres(md, regles, fichier) {
   });
 }
 
+/*
+ * Pages renommées (patch « immersion et négoce ») : l'ancien nom mène toujours à la page, pour que les
+ * liens gardés (favoris, messages entre joueurs, anciennes notes) continuent de marcher.
+ */
+const REDIRECTIONS = {
+  'les-entreprises-pnj-et-leurs-temperaments': 'les-entreprises-et-leur-reputation',
+  'les-transporteurs-pnj': 'les-transporteurs',
+  'les-flottes-pnj-et-le-fret': 'les-flottes-et-le-fret',
+};
+
 class Wiki {
   constructor(regles, dossier = DOSSIER_WIKI) {
     this.pages = new Map();
@@ -480,8 +493,8 @@ class Wiki {
 
   index() {
     const ordreGuide = ['nouveautes', 'bienvenue', 'ma-premiere-semaine', 'lire-une-infobulle', 'le-temps', 'marches-et-carnet', 'origine-des-prix', 'la-population', 'argent-sources-puits', 'patrimoine-et-compte',
-      'les-filieres', 'l-electricite', 'construire-un-site', 'les-ports-et-l-etranger', 'les-transporteurs-pnj',
-      'les-evenements', 'les-saisons', 'les-concurrents', 'les-entreprises-pnj-et-leurs-temperaments', 'l-usure-et-l-entretien', 'le-reseau-electrique-et-la-congestion', 'les-flottes-pnj-et-le-fret', 'la-speculation', 'revendre-ses-biens', 'la-faillite', 'le-classement', 'la-messagerie',
+      'les-filieres', 'l-electricite', 'construire-un-site', 'les-ports-et-l-etranger', 'les-transporteurs',
+      'les-evenements', 'les-saisons', 'les-concurrents', 'les-entreprises-et-leur-reputation', 'les-entreprises-de-negoce', 'l-usure-et-l-entretien', 'le-reseau-electrique-et-la-congestion', 'les-flottes-et-le-fret', 'la-speculation', 'revendre-ses-biens', 'la-faillite', 'le-classement', 'la-messagerie',
       'fonder-une-entreprise', 'l-immobilier', 'produire', 'les-employes', 'le-transport', 'la-bourse-de-fret', 'la-comptabilite', 'automatiser'];
     const liste = [...this.pages.values()].map((p) => ({ id: p.id, titre: p.titre, categorie: p.categorie }));
     const rang = (p) => (ordreGuide.includes(p.id) ? ordreGuide.indexOf(p.id) : 100);
@@ -489,7 +502,7 @@ class Wiki {
   }
 
   page(id) {
-    const p = this.pages.get(id);
+    const p = this.pages.get(REDIRECTIONS[id] || id);
     return p ? { id: p.id, titre: p.titre, categorie: p.categorie, html: p.html } : null;
   }
 
@@ -515,4 +528,4 @@ class Wiki {
   }
 }
 
-module.exports = { Wiki, nombresDuMonde };
+module.exports = { Wiki, nombresDuMonde, REDIRECTIONS };

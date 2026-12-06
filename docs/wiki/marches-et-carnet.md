@@ -12,7 +12,7 @@ Le carnet d'ordres est la liste de tous ceux qui veulent acheter ou vendre, et �
 - **En bas, en vert : les ordres d'achat** (« j'achète 200 kg à 2,70 € au maximum »). Le plus haut est la **meilleure demande d'achat**.
 - Entre les deux, l'**écart** (le « spread ») : tant qu'il existe, personne n'échange.
 
-Touchez une quantité pour voir **qui** est derrière : un producteur PNJ, les habitants, ou des joueurs.
+Touchez une quantité pour voir **qui** est derrière : un producteur, un comptoir de négoce, les habitants, ou des joueurs.
 
 ## Passer un ordre
 
@@ -42,9 +42,9 @@ Annuler l'ordre libère tout. Si l'achat se fait moins cher que prévu, la diff�
 
 Chaque échange est taxé ({{pct:argent.taxeTransaction}} actuellement), **une fois côté acheteur et une fois côté vendeur**. Cet argent est détruit (c'est un « puits », voir [L'argent : sources et puits](wiki:argent-sources-puits)).
 
-## Les acteurs non-joueurs
+## Les autres acteurs
 
-- Les **producteurs PNJ** vendent leur production et achètent leurs intrants (un moulin achète des céréales, une boulangerie de la farine...).
+- Les **producteurs** (usines, fermes, centrales) vendent leur production et achètent leurs intrants (un moulin achète des céréales, une boulangerie de la farine...).
 - Les **habitants** achètent pain, carburant et meubles.
 
 Ils retirent et replacent leurs ordres à chaque pas de {{temps.pasMinutes}} minutes. Entre deux pas, leurs ordres restent dans le carnet : **vous pouvez vendre directement aux habitants** si votre prix est meilleur que celui des producteurs !

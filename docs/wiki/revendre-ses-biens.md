@@ -2,12 +2,12 @@
 
 Les **terrains, locaux et véhicules achetés** se revendent (une location, elle, se rend). Écran **Occasion** (bouton « ♻ Revendre / fermer » d'une entreprise).
 
-## À un acheteur PNJ : tout de suite, avec une décote
+## À un repreneur professionnel : tout de suite, avec une décote
 
 - **Véhicule** : sa valeur nette comptable (prix d'achat − amortissements) moins **{{pct:revente.decoteVehiculePnj}}** (la marge du garage). Il doit être garé, vide, sans navette ni ordre ouvert.
 - **Terrain ou local** : le prix actuel de l'emplacement moins **{{pct:revente.decoteTerrainPnj}}**, plus **{{pct:revente.partBatimentPnj}}** de la valeur nette du bâtiment (le repreneur le transformera). Le site doit être vide.
 
-L'infobulle du prix PNJ détaille chaque ligne. Le prix est payé par les habitants de la ville (un véhicule, lui, est racheté de l'extérieur : c'est une source d'argent tracée).
+L'infobulle du prix de reprise détaille chaque ligne. Le prix est payé par les habitants de la ville (un véhicule, lui, est racheté de l'extérieur : c'est une source d'argent tracée).
 
 ## À un autre joueur : au prix que vous fixez
 

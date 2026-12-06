@@ -452,20 +452,20 @@ class VuesEntreprises {
     const c = o.coutPnj || {};
     const type = R.vehiculeParId[c.type];
     const lignes = [
-      ligne(`Plafond = prix du transporteur PNJ de ${this.nomVille(o.origine)} (${type ? type.nom.toLowerCase() : 'camion'} rempli à ${pct(c.part || 0)} %, aller et retour à vide) :`, null, '', '', 'les-transporteurs-pnj'),
+      ligne(`Plafond = prix du transporteur de ${this.nomVille(o.origine)} (${type ? type.nom.toLowerCase() : 'camion'} rempli à ${pct(c.part || 0)} %, aller et retour à vide) :`, null, '', '', 'les-transporteurs'),
       ligne('Chargement (forfait)', euros(c.fixe || 0), '€'),
       ligne('Carburant', euros(c.carburant || 0), '€', '+'),
       ligne(`Chauffeur (jours de route ÷ ${pct(FP.tauxUtilisation)} % d'utilisation)`, euros(c.chauffeur || 0), '€', '+'),
       ligne('Camion : amortissement et révision', euros(c.vehicule || 0), '€', '+'),
       ligne('Entretien', euros(c.entretien || 0), '€', '+'),
-      ligne('Marge du transporteur PNJ', `${pct(FP.margeTransporteurPnj)} %`, '', '×'),
+      ligne('Marge du transporteur', `${pct(FP.margeTransporteurPnj)} %`, '', '×'),
     ];
     if (o.facteurMonde) lignes.push(ligne('Effet des événements (grève...)', arrondi(o.facteurMonde, 2), '', '×'));
     lignes.push(
       ligne('Plafond', euros(o.plafond), '€', '='),
       ligne(`Enchère : le négociant propose d'abord ${pct(FP.partDepartEnchere)} % du plafond, puis le prix monte jusqu'au plafond à ${this.heure(o.limitePnjT).texte.slice(-5)}. Prix actuel :`, euros(o.remuneration), '€'),
       ligne(`Payée à la livraison par ${exp}. En retard : ${pct(R.parametres.fret.partRetard)} % seulement.`),
-      ligne(`Réservé aux joueurs jusqu'à ${this.heure(o.limitePnjT).texte.slice(-5)} ; ensuite, le transporteur PNJ l'emmène en convoi, payé au plafond.`, null, '', '', 'les-transporteurs-pnj'),
+      ligne(`Réservé aux joueurs jusqu'à ${this.heure(o.limitePnjT).texte.slice(-5)} ; ensuite, le transporteur de la ville l'emmène en convoi, payé au plafond.`, null, '', '', 'les-transporteurs'),
       ligne('Lot trop gros pour votre camion ? Vous prenez ce qui tient, le reste reste proposé.'),
     );
     return lignes;
@@ -477,7 +477,7 @@ class VuesEntreprises {
     const d = fret.dureeReference(R, o.km);
     const agentExp = this.etat.agents[o.expediteur];
     const exp = o.expediteur.startsWith('pop:') ? `Habitants de ${this.nomVille(o.expediteur.slice(4))}`
-      : o.pnj ? `${(R.pnjParId[o.expediteur] || { nom: o.expediteur }).nom} (PNJ)` : (agentExp ? agentExp.nom : o.expediteur);
+      : o.pnj ? (R.pnjParId[o.expediteur] || { nom: o.expediteur }).nom : (agentExp ? agentExp.nom : o.expediteur);
     const mien = !o.pnj && !o.expediteur.startsWith('pop:') && Boolean(agentExp) && agentExp.compteId === compteId;
     const cond = o.produit ? R.ressourceParId[o.produit].conditionnement : 'general';
     return {
@@ -490,7 +490,7 @@ class VuesEntreprises {
         ligne('Ajustement selon le négociant', arrondi(o.alea || 1, 2), '', '×'),
         ligne('Rémunération', euros(o.remuneration), '€', '='),
         ligne(`Payée à la livraison par ${exp}. En retard : ${pct(R.parametres.fret.partRetard)} % seulement.`),
-        ligne(`Réservé aux joueurs jusqu'à ${this.heure(o.limitePnjT).texte.slice(-5)} ; ensuite, le transporteur PNJ de ${this.nomVille(o.origine)} l'emmène en convoi.`, null, '', '', 'les-transporteurs-pnj'),
+        ligne(`Réservé aux joueurs jusqu'à ${this.heure(o.limitePnjT).texte.slice(-5)} ; ensuite, le transporteur de ${this.nomVille(o.origine)} l'emmène en convoi.`, null, '', '', 'les-transporteurs'),
         ligne(`Lot trop gros pour votre camion ? Vous prenez ce qui tient, le reste reste proposé.`),
       ] : o.expediteur.startsWith('pop:') ? [
         ligne('Forfait', euros(ta.fixe), '€'),
@@ -684,7 +684,7 @@ class VuesEntreprises {
             ligne('Prix d\'achat', euros(v.valeurAchat), '€'),
             ligne('Amortissements', euros(v.amorti), '€', '−'),
             ligne('Valeur nette comptable', euros(o.vnc), '€', '='),
-            ligne(`Décote du garage (acheteur PNJ)`, pct(P.decoteVehiculePnj), '%', '−'),
+            ligne(`Décote du garage (repreneur professionnel)`, pct(P.decoteVehiculePnj), '%', '−'),
             ligne('Prix proposé', euros(o.prix), '€', '='),
             ligne('Plus ou moins-value (prix − valeur nette) : entre au compte de résultat.', euros(o.prix - o.vnc), '€'),
             ligne('Le véhicule doit être garé, vide, sans navette ni ordre ouvert.'),
@@ -701,7 +701,7 @@ class VuesEntreprises {
           nom: `${R.immobilier.emplacements[e.taille].nom} n°${e.numero}${s ? ` (${s.nom})` : ''}`, ville: this.nomVille(e.ville),
           prixPnj: explique(euros(o.prix), '€', [
             ligne('Prix actuel de l\'emplacement', euros(o.terrain), '€'),
-            ligne('Décote de l\'acheteur PNJ', pct(o.decote), '%', '×'),
+            ligne('Décote du repreneur professionnel', pct(o.decote), '%', '×'),
             s ? ligne(`Bâtiment : valeur nette ${euros(o.batiment).toLocaleString('fr-FR')} € × ${pct(o.partBatiment)} % (le repreneur le transformera)`, euros(o.batiment * o.partBatiment), '€', '+') : null,
             ligne('Prix proposé (payé par les habitants de la ville)', euros(o.prix), '€', '='),
             ligne('Valeur nette au bilan', euros(o.vnc), '€'),

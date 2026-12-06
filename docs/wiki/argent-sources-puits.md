@@ -12,7 +12,7 @@ Le tableau de bord affiche cette égalité ; si un écart apparaissait, un avert
 
 | Source | Explication |
 |---|---|
-| Dotation initiale | l'argent présent à la création du monde (épargne des habitants, trésorerie des entreprises PNJ) |
+| Dotation initiale | l'argent présent à la création du monde (épargne des habitants, trésorerie des entreprises installées) |
 | Capital de départ des joueurs | versé à chaque nouvel inscrit |
 | Revenus extérieurs des habitants | les revenus des secteurs que le jeu ne simule pas |
 
@@ -29,13 +29,13 @@ Le tableau de bord affiche cette égalité ; si un écart apparaissait, un avert
 
 - **Salaires** : les producteurs paient les habitants de leur ville pour chaque unité produite.
 - **Achats des habitants** : les habitants paient les producteurs.
-- **Dividendes** : une entreprise PNJ qui a plus que sa trésorerie visée ({{producteurs.tresorerieJours}} jours de coûts pour un producteur) reverse le surplus aux habitants.
-- **Recapitalisations** : une entreprise PNJ presque à sec est renflouée par les habitants.
+- **Dividendes** : un établissement ou un comptoir qui a plus que sa trésorerie visée ({{producteurs.tresorerieJours}} jours de coûts pour un producteur) reverse le surplus aux habitants.
+- **Recapitalisations** : un établissement ou un comptoir presque à sec est renflouée par les habitants.
 
 ## Pourquoi l'économie ne s'emballe pas
 
 - Les habitants ne gardent pas indéfiniment l'argent en trop : au-delà de leur épargne de référence, ils le dépensent hors filières. Leur épargne reste donc proche de cette référence.
-- Les entreprises PNJ ne thésaurisent pas : elles reversent leurs surplus.
+- Les entreprises installées ne thésaurisent pas : elles reversent leurs surplus.
 - Les prix des producteurs restent liés à leurs coûts.
 
 Une simulation de 30 jours sans joueur est lancée par les tests automatiques : elle vérifie que les prix restent bornés et que la masse monétaire reste stable.
