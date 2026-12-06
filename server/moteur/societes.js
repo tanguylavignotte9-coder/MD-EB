@@ -32,9 +32,9 @@ const ordres = require('./ordres');
 const matiere = require('./matiere');
 const sites = require('./pnj-sites');
 const { creerProducteur, coutUnitaire, TEMPERAMENT_NEUTRE } = require('./producteurs');
-const { definirEtablissement, villesCommerce, fretUnitaire } = require('../derivation');
-const distribution = require('./distribution');
+const { definirEtablissement } = require('../derivation');
 const cessions = require('./cessions');
+const negoce = require('./negoce');
 const { siteImplantable } = require('../regles');
 const { J } = require('../constantes');
 
@@ -43,7 +43,8 @@ function retirerSiteVendu(ctx, a) {
   const { etat, regles } = ctx;
   const def = regles.pnjParId[a.id];
   const soc = etat.societes.liste[a.societe];
-  zoneLiberer(etat, a.ville, regles.siteParId[def.siteType].emplacement);
+  if (def.genre === 'distributeur') negoce.depotVendu(etat, regles, def);
+  else zoneLiberer(etat, a.ville, regles.siteParId[def.siteType].emplacement);
   if (a.argent > 0) argent.transferer(etat, a, etat.agents[`pop:${a.ville}`], a.argent, 'liquidations_pnj');
   soc.sites = soc.sites.filter((x) => x !== a.id);
   delete etat.agents[a.id];
@@ -87,13 +88,13 @@ function genererIdentite(regles, etat, recette, villeId, temperament, anneeMonde
   return { nom, dirigeant, annee, histoire };
 }
 
-function nouvelleSociete(regles, etat, { recette, ville, temperament, anneeMonde, creeT, transport = false }) {
+function nouvelleSociete(regles, etat, { recette, ville, temperament, anneeMonde, creeT, transport = false, negoce: famille = null }) {
   const S = etat.societes;
   S.seq += 1;
   const id = `soc:${S.seq}`;
   const ident = genererIdentite(regles, etat, transport ? 'transport' : recette, ville, temperament, anneeMonde);
   const soc = {
-    id, ...ident, ville, temperament: temperament.id, metier: recette, transport, statut: 'active', creeT,
+    id, ...ident, ville, temperament: temperament.id, metier: famille ? 'negoce' : recette, transport, ...(famille ? { negoce: famille } : {}), statut: 'active', creeT,
     sites: [], journal: [], rivaux: {}, evite: {}, allies: [],
     stats: { sitesOuverts: 0, extensions: 0, fermetures: 0, reprises: 0 },
   };
@@ -137,6 +138,9 @@ function creerSocietes(regles, etat) {
     const soc = nouvelleSociete(regles, etat, { recette: 'transport', ville: def.ville, temperament: tirerTemperament(regles, etat), anneeMonde: annee, creeT: etat.creeLe, transport: true });
     rattacher(etat, soc, etat.agents[def.id]);
   }
+  // Patch « immersion et négoce » : les comptoirs de négoce, regroupés par ville et famille de produits.
+  negoce.creerSocietesNegoce(regles, etat, annee);
+  etat.negoce = { seq: 0, opportunites: {} };
   creerZones(regles, etat);
 }
 
@@ -170,6 +174,10 @@ function creerZones(regles, etat) {
   for (const def of regles.etablissements) {
     const a = etat.agents[def.id];
     if (a && a.statut !== 'abandonne') etat.zones[def.ville][regles.siteParId[def.siteType].emplacement].pris += 1;
+  }
+  for (const def of regles.distributeurs) {
+    const a = etat.agents[def.id];
+    if (a && a.statut !== 'abandonne') etat.zones[def.ville][negoce.tailleDepot(regles, def)].pris += negoce.emplacementsDepot(def);
   }
 }
 
@@ -221,9 +229,9 @@ function oublierDef(regles, id) {
   const def = regles.pnjParId[id];
   if (!def) return;
   delete regles.pnjParId[id];
-  regles.etablissements.splice(regles.etablissements.indexOf(def), 1);
-  const l = regles.producteursParVille[def.ville];
-  l.splice(l.indexOf(def), 1);
+  const [liste, parVille] = def.genre === 'distributeur' ? [regles.distributeurs, regles.distributeursParVille[def.ville]] : [regles.etablissements, regles.producteursParVille[def.ville]];
+  if (liste.includes(def)) liste.splice(liste.indexOf(def), 1);
+  if (parVille.includes(def)) parVille.splice(parVille.indexOf(def), 1);
 }
 
 /** Règles de CE monde : copie des listes que les sociétés modifient (elles ne doivent jamais fuir vers un autre monde). */
@@ -235,51 +243,10 @@ function reglesDuMonde(regles, etat) {
   r.distributeurs = [...regles.distributeurs];
   r.distributeursParVille = Object.fromEntries(Object.entries(regles.distributeursParVille).map(([k, v]) => [k, [...v]]));
   for (const def of Object.values(etat.defsDyn || {})) enregistrerDef(r, def);
+  // Établissements et comptoirs du monde de départ démolis en cours de partie : leur agent n'existe plus.
+  // (Avant le patch « immersion et négoce », une partie rechargée les faisait agir sans agent : plantage.)
+  for (const def of [...r.etablissements, ...r.distributeurs]) if (!etat.agents[def.id]) oublierDef(r, def.id);
   return r;
-}
-
-// ---------------------------------------------------------------- Sécurité d'approvisionnement
-
-/*
- * Quand une ville n'a plus aucun site actif pour un produit (fermeture, faillite), le produit ne
- * disparaît pas des rayons : des NÉGOCIANTS de repli s'y installent. Ce ne sont pas des créations
- * magiques : le négociant est financé par l'épargne des habitants, achète la marchandise aux
- * producteurs des autres villes (ou à un port, si le produit s'importe), paie le transport (bourse
- * de fret, camions) et revend au prix rendu + sa marge, comme tous les négociants (distribution.js).
- * Tant que le produit est produit quelque part, ou importable, la ville reste approvisionnée.
- */
-function assurerApprovisionnement(ctx, ville, produit) {
-  const { etat, regles } = ctx;
-  const p = regles.ressourceParId[produit];
-  if (p.conditionnement === 'reseau') return null;
-  if (regles.etablissements.some((d) => d.ville === ville && d.produit === produit && etat.agents[d.id] && etat.agents[d.id].statut === 'actif')) return null;
-  const id = `dist:${ville}:${produit}`;
-  if (etat.agents[id]) return null;
-  const D = regles.parametres.distribution;
-  const proches = (liste) => [...new Set(liste)].filter((s) => s !== ville).sort((a, b) => regles.distances[ville][a] - regles.distances[ville][b]);
-  const producteurs = regles.etablissements.filter((d) => d.produit === produit && etat.agents[d.id] && etat.agents[d.id].statut === 'actif').map((d) => d.ville);
-  const choix = proches(producteurs).slice(0, D.sourcesMax);
-  const port = proches(villesCommerce(regles, p.exterieur && p.exterieur.import)).find((s) => !choix.includes(s));
-  if (port) choix.push(port);
-  if (!choix.length) return null;
-  const demande = regles.demandeJour[ville][produit] || 0;
-  if (!(demande > 0)) return null;
-  const def = {
-    id, genre: 'distributeur', ville, produit, nom: `Négociant en ${p.nom.toLowerCase()} de ${regles.villeParId[ville].nom}`,
-    demandeJour: demande, sources: choix.map((s) => ({ ville: s, km: regles.distances[ville][s], fretUnitaire: fretUnitaire(regles, produit, regles.distances[ville][s]) })),
-    cibleStock: Math.max(D.stockCibleMin, (demande / 24) * D.stockCibleHeures), tresorerieCible: Math.round(demande * regles.prixDepart[ville][produit] * D.tresorerieJoursVentes),
-  };
-  const agent = distribution.creerDistributeur(regles, def);
-  agent.stocks[ville][produit] = 0; // il commence avec un rayon vide : il devra acheter et transporter
-  const pop = etat.agents[`pop:${ville}`];
-  const capital = Math.min(def.tresorerieCible, Math.floor(ordres.argentDisponible(pop) * regles.parametres.pnj.partEpargneMax * regles.parametres.pnj.capitalNegociantFacteur));
-  if (capital > 0) argent.transferer(etat, pop, agent, capital, 'capital_societes');
-  etat.agents[id] = agent;
-  etat.defsDyn[id] = def;
-  enregistrerDef(regles, def);
-  etat.societes.reperes = (etat.societes.reperes || 0) + 1;
-  ctx.actu({ type: 'societe', titre: `${regles.villeParId[ville].nom} : un négociant prend le relais pour ${p.nom.toLowerCase()}`, texte: `Plus aucun site ne produit de ${p.nom.toLowerCase()} sur place : ${def.nom} s'installe et fait venir la marchandise.`, ville, lien: `#/marches/${ville}/${produit}` });
-  return agent;
 }
 
 // ---------------------------------------------------------------- Journal
@@ -292,6 +259,9 @@ function noter(ctx, soc, texte, actu = null) {
 }
 
 // ---------------------------------------------------------------- Revue quotidienne
+
+// Une société de production (ni transport, ni négoce) : seules celles-là bâtissent des établissements.
+const deProduction = (soc) => !soc.transport && !soc.negoce;
 
 function temperamentDe(regles, soc) {
   return regles.temperamentParId[soc.temperament] || TEMPERAMENT_NEUTRE;
@@ -379,7 +349,7 @@ function fermerSite(ctx, a, def, motif) {
   a.statut = 'liquidation';
   a.fermeT = t;
   oublierActivite(a);
-  assurerApprovisionnement(ctx, a.ville, a.produit);
+  negoce.signalerFermeture(ctx, a.ville, a.produit);
   a.motifFermeture = motif;
   soc.stats.fermetures += 1;
   noter(ctx, soc, `${def.nom} (${regles.villeParId[a.ville].nom}) ferme : ${motif}.`, { titre: `${soc.nom} ferme ${def.nom}`, texte: `Motif : ${motif}. Le site sera proposé d'occasion.`, ville: a.ville });
@@ -512,7 +482,7 @@ function projetsEnCours(etat, regles) {
 
 function societeEligible(ctx, soc, produit) {
   const { etat, regles } = ctx;
-  if (soc.statut !== 'active' || soc.transport) return false;
+  if (soc.statut !== 'active' || !deProduction(soc)) return false;
   const tp = temperamentDe(regles, soc);
   const t = etat.tension[produit];
   if (!t || t.j < Math.ceil(regles.parametres.pnj.tensionJoursMin * tp.delaiProjet)) return false;
@@ -617,7 +587,7 @@ function investir(ctx) {
   const { etat, regles, t } = ctx;
   const P = regles.parametres.pnj;
   const produits = Object.keys(etat.tension).filter((p) => etat.tension[p].j > 0).sort((a, b) => etat.tension[b].j - etat.tension[a].j || a.localeCompare(b));
-  const socs = Object.values(etat.societes.liste).filter((s) => s.statut === 'active' && !s.transport).sort((a, b) => a.id.localeCompare(b.id));
+  const socs = Object.values(etat.societes.liste).filter((s) => s.statut === 'active' && deProduction(s)).sort((a, b) => a.id.localeCompare(b.id));
   if (!socs.length) return;
   for (const p of produits) {
     if (projetsEnCours(etat, regles) >= P.projetsMaxSimultanes) return;
@@ -669,7 +639,7 @@ function reagirAuxVoisins(ctx) {
   const P = regles.parametres.pnj;
   const presents = rivauxPresents(etat, regles);
   for (const soc of Object.values(etat.societes.liste)) {
-    if (soc.statut !== 'active' || soc.transport) continue;
+    if (soc.statut !== 'active' || !deProduction(soc)) continue;
     // Oubli des vieux rivaux.
     for (const [cle, r] of Object.entries(soc.rivaux)) if (t - r.t > P.oubliRivalJours * J || !presents[cle]) delete soc.rivaux[cle];
     const tp = temperamentDe(regles, soc);
@@ -689,7 +659,7 @@ function reagirAuxVoisins(ctx) {
         soc.evite[a.ville] = t + P.oubliRivalJours * J;
         noter(ctx, soc, `Un concurrent s'installe à ${villeNom} sur ${produitNom} : ${soc.nom} cherche un autre marché pour ses prochains projets.`);
       } else if (R.type === 'alliance') {
-        const alliee = Object.values(etat.societes.liste).find((s) => s.id !== soc.id && s.statut === 'active' && !s.transport && !soc.allies.includes(s.id) && s.sites.some((x) => etat.agents[x] && regles.distances[a.ville][etat.agents[x].ville] <= P.rayonAllianceKm));
+        const alliee = Object.values(etat.societes.liste).find((s) => s.id !== soc.id && s.statut === 'active' && deProduction(s) && !soc.allies.includes(s.id) && s.sites.some((x) => etat.agents[x] && regles.distances[a.ville][etat.agents[x].ville] <= P.rayonAllianceKm));
         if (alliee) {
           soc.allies.push(alliee.id);
           alliee.allies.push(soc.id);
@@ -716,7 +686,7 @@ function cycleDesSitesFermes(ctx) {
     else if (a.statut === 'abandonne') {
       // Une société intéressée (tension sur ce produit) peut racheter le site.
       if (valeurPlaceReprise(ctx, a, def)) {
-        const candidats = Object.values(etat.societes.liste).filter((s) => s.statut === 'active' && !s.transport && s.id !== a.societe && (!temperamentDe(regles, s).specialiste || s.sites.some((x) => etat.agents[x] && etat.agents[x].produit === a.produit))).sort((x, y) => x.id.localeCompare(y.id));
+        const candidats = Object.values(etat.societes.liste).filter((s) => s.statut === 'active' && deProduction(s) && s.id !== a.societe && (!temperamentDe(regles, s).specialiste || s.sites.some((x) => etat.agents[x] && etat.agents[x].produit === a.produit))).sort((x, y) => x.id.localeCompare(y.id));
         for (const s of candidats) {
           const tp = temperamentDe(regles, s);
           if (tp.rayonKm && regles.distances[s.ville][a.ville] > tp.rayonKm) continue;
@@ -752,10 +722,13 @@ function revueQuotidienne(ctx) {
   cycleDesSitesFermes(ctx);
   reagirAuxVoisins(ctx);
   investir(ctx);
+  negoce.revue(ctx);
 }
 
 module.exports = {
   creerSocietes, reglesDuMonde, revueQuotidienne, retirerSiteVendu,
+  // partagés avec negoce.js
+  nouvelleSociete, tirerTemperament, rattacher, noter, zonePrendre, zoneLiberer, zoneDisponible, enregistrerDef, oublierDef, anneeDuMonde, temperamentDe,
   // exposés pour les tests
   societeEligible, investir, fermerSite, reprendreSite, zoneDisponible, margeAttendue, valeurPlaceReprise,
 };

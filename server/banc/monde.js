@@ -15,7 +15,7 @@
  *                                      qu'avec tous les types)
  *       saisons désactivées           → tous les facteurs de regles/saisons.json valent 1
  *       concurrents PNJ désactivés    → concurrents.max = 0 (aucune création)
- *       négociants de secours retirés → distribution.partSecours = 0
+ *       aucune nouvelle entreprise de négoce → negoce.ouverturesMaxParJour = 0
  *       congestion désactivée         → capacité des lignes à haute tension illimitée
  *   - événement isolé : déclenché au jour voulu par la même fonction que l'écran d'administration.
  * Le dossier regles/ n'est jamais écrit.
@@ -74,7 +74,7 @@ function preparerRegles(scenario, graine, dossier = DOSSIER_REGLES) {
   if (ev.mode === 'aucun') chemins['evenements.frequence'] = 0;
   else chemins['evenements.frequence'] = frequenceFichier * (ev.frequence ?? 1);
   if (!scenario.monde.concurrents) chemins['concurrents.max'] = 0;
-  if (!scenario.monde.secours) chemins['distribution.partSecours'] = 0;
+  if (!scenario.monde.negoce) chemins['negoce.ouverturesMaxParJour'] = 0;
   const regles = chargerRegles({ dossier, parametres: versObjet(chemins) });
   if (ev.mode === 'coches') {
     const coches = new Set(ev.types);

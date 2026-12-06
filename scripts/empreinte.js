@@ -10,7 +10,7 @@
  *
  * Les deux configurations :
  *   A. « standard »  : les 20 robots standard, événements tirés au sort (fréquence × 3, sans la période
- *                      calme du début), concurrents PNJ, négociants de secours, congestion du réseau,
+ *                      calme du début), concurrents PNJ, nouvelles entreprises de négoce, congestion du réseau,
  *                      fret PNJ ; 3 graines ;
  *   B. « grille »    : la grille de robots (les 4 métiers, à Paris et à Marseille, toutes les filières),
  *                      plus une panne de ligne injectée au jour 3 (même fonction que l'écran admin) ; 1 graine.
@@ -39,14 +39,14 @@ const CONFIGS = {
     nom: 'empreinte-standard', jours: 10, dateDepart: '2026-02-02', grainesListe: [1, 2, 3],
     evenements: { mode: 'hasard', types: [], frequence: 3, isoles: false },
     robots: { mode: 'standard' },
-    monde: { concurrents: true, secours: true, congestion: true },
+    monde: { concurrents: true, negoce: true, congestion: true },
     reglagesEssai: { 'evenements.joursCalmeDebut': 0 },
   },
   grille: {
     nom: 'empreinte-grille', jours: 10, dateDepart: '2026-07-06', grainesListe: [4],
     evenements: { mode: 'aucun', types: ['panne-ligne'], frequence: 1, isoles: true, isolesJour: 3, isolesVille: 'lyon' },
     robots: { mode: 'grille', metiers: ['producteur', 'transporteur', 'speculateur-moyenne', 'speculateur-evenements'], villes: ['paris', 'marseille'], parCase: 1, filieres: [], vehicules: ['semi-remorque', 'camion-citerne'] },
-    monde: { concurrents: true, secours: true, congestion: true },
+    monde: { concurrents: true, negoce: true, congestion: true },
     reglagesEssai: { 'evenements.joursCalmeDebut': 0 },
   },
 };

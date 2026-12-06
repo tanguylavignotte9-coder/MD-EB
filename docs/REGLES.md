@@ -11,7 +11,7 @@ Chaque fichier commence par un champ `_commentaire` qui explique ses champs ; ch
 | `parametres.json` | Tous les nombres du jeu, par section (voir plus bas) | tout le moteur et le serveur |
 | `reglages.json` | Les paramètres que l'administrateur peut changer **en direct**, avec leurs bornes et leur explication | écran Admin (`server/administration.js`) |
 | `villes.json` | Villes : position, population, revenu, atouts (`tags` : ressources, énergies, port, frontière), **socle** d'établissements PNJ | `server/derivation.js`, carte, wiki |
-| `distances.json` | Distances routières entre chaque paire de villes (km) | transport, négociants, réseau électrique |
+| `distances.json` | Distances routières entre chaque paire de villes (km) | transport, négoce, réseau électrique |
 | `ressources.json` | Produits : unité, poids, volume, conditionnement, consommation des habitants, commerce extérieur, péremption | marchés, habitants, transport |
 | `recettes.json` | Recettes de production : intrants, électricité, salaires par unité, accise | établissements PNJ et sites des joueurs |
 | `sites.json` | Types de sites des joueurs : emplacement, recette, employés, capacité, stockage, construction (coût, matériaux, durée), amortissement | `moteur/immobilier.js`, `moteur/production.js` |
@@ -37,12 +37,13 @@ Chaque fichier commence par un champ `_commentaire` qui explique ses champs ; ch
 | `joueurs` | Conditions de départ |
 | `entreprises` | Capital minimum, découvert, nombre d'entreprises, règles automatiques, anti-accaparement, salaires, manutention |
 | `transport` | Temps de conduite, pauses, repos |
-| `fret`, `fretPnj`, `transporteursPnj` | Bourse de fret, lots des négociants, transporteurs PNJ |
+| `fret`, `fretPnj`, `transporteursPnj` | Bourse de fret, lots des comptoirs de négoce, transporteurs |
 | `usure` | Usure et entretien des sites |
 | `immobilier` | Formule du prix des emplacements |
 | `pnj` | Vie des sociétés PNJ : emplacements réservés, investissements, fermetures, reprises, réactions |
 | `flotte` | Flottes des transporteurs PNJ : âge, renouvellement, occasion |
-| `distribution` | Négociants PNJ |
+| `distribution` | Comptoirs de négoce : stock visé, prix, trésorerie |
+| `negoce` | Entreprises de négoce : dépôt, regroupement en entreprises, ouvertures sur une opportunité durable, reprises de dépôts fermés, chantiers abandonnés |
 | `exterieur` | Ports et postes frontière, commerce avec l'étranger |
 | `reseau` | Réseau électrique : centrales, lignes, pertes, péage, prix |
 | `groupesDemande` | Tranches de demande des habitants par groupe de produits |
@@ -63,7 +64,7 @@ La liste complète, avec la valeur de chaque paramètre et son explication, est 
 
 1. **Chaque paramètre attendu doit être présent, avec le bon type** (nombre, texte, liste...). La liste attendue est le schéma `server/schema-parametres.json`. Un paramètre manquant ou mal typé **arrête le démarrage** avec un message qui le nomme. Il n'existe aucune valeur de repli cachée dans le code.
 2. Les références entre fichiers sont vérifiées (une recette cite des produits qui existent, une ville a une distance vers chacune des autres, etc.).
-3. Le monde PNJ est **dérivé** des règles (`server/derivation.js`) : établissements, négociants, ports, transporteurs, prix de départ.
+3. Le monde PNJ est **dérivé** des règles (`server/derivation.js`) : établissements, comptoirs de négoce, ports, transporteurs, prix de départ.
 
 ## Modifier une règle
 

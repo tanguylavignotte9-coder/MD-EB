@@ -26,9 +26,9 @@ const exemple = () => ({
   evenements: { mode: 'hasard', types: [], frequence: 1, isoles: false, isolesJour: 21, isolesVille: null },
   saisons: true,
   robots: { mode: 'grille', metiers: ['producteur', 'transporteur', 'speculateur-evenements'], villes: ['paris', 'lyon'], parCase: 1, filieres: [], vehicules: ['semi-remorque'] },
-  mecanismes: { concurrents: true, secours: true, congestion: true },
-  scenarios: { sansEvenement: true, sansConcurrents: false, sansSecours: false, sansCongestion: false },
-  reglagesEssai: { 'distribution.partSecours': 0.1 },
+  mecanismes: { concurrents: true, negoce: true, congestion: true },
+  scenarios: { sansEvenement: true, sansConcurrents: false, sansNegoce: false, sansCongestion: false },
+  reglagesEssai: { 'negoce.margeOuverture': 0.1 },
   balayage: null,
   options: { mesurerBase: false },
   comparerAvec: 'complet test 1',
@@ -43,8 +43,8 @@ test('Bloc — un bloc valide remplit la configuration comme le formulaire', () 
     nom: 'tour 1 - demarrage reseau pnj', note: 'Hypothèse : démarrage sain.', jours: 365, dateDepart: '2026-01-01', grainesListe: [1, 2, 3, 4, 5], grainesNombre: 5,
     evenements: { mode: 'hasard', types: [], frequence: 1, isoles: false, isolesJour: 21, isolesVille: null }, saisons: true,
     robots: { mode: 'grille', metiers: ['producteur', 'transporteur', 'speculateur-evenements'], villes: ['paris', 'lyon'], parCase: 1, filieres: [], vehicules: ['semi-remorque'] },
-    monde: { concurrents: true, secours: true, congestion: true }, scenarios: { sansEvenement: true, sansConcurrents: false, sansSecours: false, sansCongestion: false },
-    reglagesEssai: { 'distribution.partSecours': 0.1 }, balayage: null, options: { mesurerBase: false }, coeurs: 3,
+    monde: { concurrents: true, negoce: true, congestion: true }, scenarios: { sansEvenement: true, sansConcurrents: false, sansNegoce: false, sansCongestion: false },
+    reglagesEssai: { 'negoce.margeOuverture': 0.1 }, balayage: null, options: { mesurerBase: false }, coeurs: 3,
   });
   assert.deepEqual(cfg.valider(r.config).config, cfg.valider(main).config);
   assert.equal(r.config.coeurs, 3, 'sans « coeurs » dans le bloc, le réglage du PC est gardé');
@@ -89,7 +89,7 @@ test('Bloc — copier puis coller ne perd rien (aller-retour), et le résumé di
   assert.equal(r2.comparerAvec, r.comparerAvec);
   assert.deepEqual(JSON.parse(texte), { ...exemple(), comparerAvec: 'complet test 1' });
   // Une configuration sans préréglage, nombre de graines, balayage et événements isolés : idem.
-  const autre = cfg.fusionner(cfg.DEFAUT, { nom: 'balayage secours', grainesNombre: 2, balayage: { chemin: 'distribution.partSecours', valeurs: [0, 0.2] }, evenements: { mode: 'coches', types: ['penurie-carburant'], isoles: true, isolesJour: 20, isolesVille: 'paris' } });
+  const autre = cfg.fusionner(cfg.DEFAUT, { nom: 'balayage negoce', grainesNombre: 2, balayage: { chemin: 'negoce.margeOuverture', valeurs: [0, 0.2] }, evenements: { mode: 'coches', types: ['penurie-carburant'], isoles: true, isolesJour: 20, isolesVille: 'paris' } });
   delete autre.coeurs;
   const r3 = bloc.depuisBloc(bloc.texteBloc(bloc.versBloc(autre, { comparerAvec: null })), { coeurs: 0 });
   assert.equal(r3.ok, true, r3.erreurs.join(' ; '));
@@ -111,4 +111,13 @@ test('Bloc — la ligne de commande accepte le même format (--config bloc.json 
   fs.writeFileSync(f, JSON.stringify({ ...exemple(), grains: 3 }));
   assert.throws(() => execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'banc.js'), '--config', f, '--valider'], { encoding: 'utf8', timeout: 30000, stdio: 'pipe' }), /Clé inconnue « grains »/);
   fs.rmSync(dossier, { recursive: true, force: true });
+});
+
+test('bloc d\'avant les entreprises de négoce : « secours » et « sansSecours » sont lus comme « negoce » et « sansNegoce »', () => {
+  const r = bloc.depuisBloc({ 'mdeb-banc': 1, nom: 'ancien', mecanismes: { secours: false }, scenarios: { sansSecours: true } });
+  assert.ok(r.ok, JSON.stringify(r.erreurs));
+  const v = cfg.valider(r.config);
+  assert.strictEqual(v.config.monde.negoce, false);
+  assert.ok(!('secours' in v.config.monde));
+  assert.ok(r.avertissements.some((a) => /négociants de secours/.test(a)));
 });

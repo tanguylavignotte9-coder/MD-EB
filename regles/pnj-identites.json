@@ -13,7 +13,7 @@
     "mine-fer": ["Mines", "Minerais"], "siderurgie": ["Aciéries", "Forges"], "electromenager": ["Électroménager", "Ateliers"],
     "raffinage": ["Raffineries", "Pétroles"], "plasturgie": ["Plastiques", "Plasturgie"], "centrale-nucleaire": ["Énergie Nucléaire", "Atome"],
     "centrale-thermique": ["Énergie Thermique", "Charbon et Énergie"], "centrale-hydraulique": ["Hydro", "Énergie des Eaux"], "centrale-solaire": ["Solaire", "Énergie Soleil"],
-    "negoce": ["Négoce", "Comptoir", "Distribution"], "douane": ["Maritime", "Transit"], "transport": ["Transports", "Routiers", "Convois"]
+    "negoce": ["Négoce", "Comptoir", "Distribution"], "negoce-alimentaire": ["Négoce agricole", "Comptoir des grains", "Grains et Denrées", "Distribution alimentaire"], "negoce-materiaux": ["Matériaux", "Négoce de matériaux", "Comptoir des matériaux", "Bois et Matériaux"], "negoce-energie": ["Combustibles", "Distribution pétrolière", "Énergies", "Comptoir des carburants"], "negoce-industrie": ["Négoce industriel", "Fournitures", "Comptoir industriel", "Distribution"], "douane": ["Maritime", "Transit"], "transport": ["Transports", "Routiers", "Convois"]
   },
   "formes": ["SA", "SAS", "et Fils", "et Cie", "Frères", "Associés"],
   "metiers": ["ancien ouvrier", "ancienne comptable", "fils d'agriculteur", "ancienne ingénieure", "ex-négociant", "héritière d'une entreprise familiale", "ancien commercial", "ingénieur", "ancienne cheffe d'équipe", "ex-banquier"],

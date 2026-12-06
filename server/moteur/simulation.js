@@ -47,10 +47,11 @@ const liquidation = require('./liquidation');
 const cessions = require('./cessions');
 const societes = require('./societes');
 const { ecrireChemin } = require('../regles');
-const { chargesFixesJour } = require('../derivation');
+const { chargesFixesJour, definirComptoir } = require('../derivation');
+const negoce = require('./negoce');
 const { EPS_FIN } = require('../constantes');
 
-const VERSION_ETAT = 6;
+const VERSION_ETAT = 7;
 
 // Structures ajoutées en P2 (création d'un monde, ou migration d'un monde de P1).
 function ajouterStructuresP2(regles, etat) {
@@ -319,6 +320,53 @@ function migrerV5(regles, etat) {
 }
 
 /*
+ * Migration de la version 6 vers la version 7 (patch « immersion et négoce ») : les négociants deviennent
+ * les COMPTOIRS d'entreprises de négoce. Rien n'est créé ni détruit :
+ *   - chaque négociant existant garde son identifiant, son argent, ses stocks, ses lots de fret en route
+ *     et ses ordres ; il reçoit un dépôt neuf (usure 0) et ses charges (loyer, frais, amortissement...),
+ *     payées à partir du pas suivant ;
+ *   - les anciens négociants « de secours » (absents du monde de départ depuis ce patch) et ceux créés en
+ *     cours de partie deviennent des comptoirs « créés en partie » (etat.defsDyn), dimensionnés sur leurs
+ *     ventes réelles : ils vivront ou fermeront selon leurs résultats, comme les autres ;
+ *   - ils sont regroupés, par ville et famille de produits, en entreprises de négoce (identité et
+ *     réputation tirées au sort avec la graine du monde) ;
+ *   - les zones des villes reçoivent les emplacements de leurs dépôts (l'ancien terrain réservé au négoce
+ *     est rendu) ; les emplacements des joueurs ne changent pas.
+ */
+function migrerV6(regles, etat) {
+  const derives = new Set(regles.distributeurs.map((d) => d.id));
+  etat.defsDyn = etat.defsDyn || {};
+  const aMigrer = Object.values(etat.agents).filter((a) => a.type === 'pnj' && a.genre === 'distributeur' && !a.societe).sort((a, b) => a.id.localeCompare(b.id));
+  const D = regles.parametres.distribution;
+  for (const a of aMigrer) {
+    if (!derives.has(a.id)) {
+      const ancien = etat.defsDyn[a.id] || {};
+      const demandeJour = Math.max(D.stockCibleMin, ancien.demandeJour || a.venteMoyenne * 24 || 0);
+      const sources = ancien.sources && ancien.sources.length ? ancien.sources : negoce.sourcesPour({ etat, regles }, a.ville, a.produit);
+      etat.defsDyn[a.id] = definirComptoir(regles, { id: a.id, ville: a.ville, produit: a.produit, demandeJour, sources });
+    }
+    for (const [k, v] of Object.entries({ statut: 'actif', usure: 0, echelle: 1, temp: null })) if (a[k] === undefined) a[k] = v;
+    a.restes = a.restes || {};
+  }
+  const r = societes.reglesDuMonde(regles, etat);
+  negoce.creerSocietesNegoce(r, etat, societes.anneeDuMonde(r, etat.creeLe));
+  // Zones : les dépôts des comptoirs migrés ; l'ancien terrain « négoce » de chaque ville est rendu s'il est libre.
+  const villes = new Set();
+  for (const a of aMigrer) {
+    const def = r.pnjParId[a.id];
+    const z = etat.zones[a.ville][negoce.tailleDepot(r, def)];
+    const n = negoce.emplacementsDepot(def);
+    z.total += n;
+    z.pris += n;
+    villes.add(a.ville);
+  }
+  for (const v of villes) if (etat.zones[v].terrain.total - 1 >= etat.zones[v].terrain.pris) etat.zones[v].terrain.total -= 1;
+  etat.negoce = etat.negoce || { seq: 0, opportunites: {} };
+  etat.migrationNegoce = { comptoirs: aMigrer.length, creesEnPartie: aMigrer.filter((a) => !derives.has(a.id)).length };
+  etat.version = 7;
+}
+
+/*
  * Réglages de l'administrateur (regles/reglages.json) : les valeurs modifiées en jeu sont gardées
  * dans etat.reglages et appliquées par-dessus regles/parametres.json. On repart toujours des
  * valeurs du fichier, pour qu'un réglage annulé revienne bien à sa valeur d'origine.
@@ -345,6 +393,7 @@ class Simulation {
     if (this.etat.version === 3) migrerV3(regles, this.etat);
     if (this.etat.version === 4) migrerV4(regles, this.etat);
     if (this.etat.version === 5) migrerV5(regles, this.etat);
+    if (this.etat.version === 6) migrerV6(regles, this.etat);
     // P5 : les sociétés PNJ ajoutent et retirent des établissements en cours de partie : ce monde a sa propre copie des listes.
     this.regles = societes.reglesDuMonde(regles, this.etat);
     if (this.etat.version !== VERSION_ETAT) throw new Error(`Version de sauvegarde inconnue (${this.etat.version})`);

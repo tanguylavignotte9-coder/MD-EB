@@ -359,11 +359,25 @@ function verifierPnj(r) {
     if (!t.reaction || !['baisse', 'ailleurs', 'alliance', 'stock'].includes(t.reaction.type)) erreur(`réaction inconnue pour le tempérament ${t.id}`);
     if (t.reaction.type === 'baisse' && !(t.reaction.baisse > 0 && t.reaction.dureeJours > 0 && t.reaction.plancher > 0)) erreur(`réaction « baisse » incomplète pour ${t.id}`);
     if (!['stock', 'prix', 'rien'].includes(t.rumeur)) erreur(`réaction aux rumeurs inconnue pour ${t.id}`);
+    if (typeof t.motif !== 'string' || !t.motif) erreur(`le tempérament ${t.id} doit avoir un « motif » (sa réputation en quelques mots)`);
     r.temperamentParId[t.id] = t;
   }
   if (!r.temperaments.length) erreur('aucun tempérament');
   const I = r.identites;
   for (const c of ['prenoms', 'noms', 'formes', 'metiers', 'debuts']) if (!Array.isArray(I[c]) || !I[c].length) erreur(`pnj-identites.json : « ${c} » manquant`);
+  // Négoce : dépôts possibles (types de sites de stockage) et familles de produits (chaque produit transportable dans une seule).
+  const N = r.parametres.negoce;
+  for (const id of N.depots) if (!r.siteParId[id] || !(r.siteParId[id].stockageM3 > 0)) erreur(`negoce.depots : « ${id} » n'est pas un site de stockage`);
+  r.familleNegoce = {};
+  for (const [fam, liste] of Object.entries(N.familles)) {
+    if (!(I.prefixes && Array.isArray(I.prefixes[`negoce-${fam}`]))) erreur(`pnj-identites.json : préfixes « negoce-${fam} » manquants`);
+    for (const p of liste) {
+      if (!r.ressourceParId[p]) erreur(`negoce.familles.${fam} : produit inconnu « ${p} »`);
+      if (r.familleNegoce[p]) erreur(`negoce.familles : « ${p} » est dans deux familles`);
+      r.familleNegoce[p] = fam;
+    }
+  }
+  for (const p of r.ressources) if (p.conditionnement !== 'reseau' && !r.familleNegoce[p.id]) erreur(`negoce.familles : « ${p.id} » n'a pas de famille`);
   // Le site (type de bâtiment) qui sert de modèle à chaque recette : coûts, matériaux, taille d'emplacement.
   r.siteDeRecette = {};
   for (const s of r.sites) if (s.recette && !r.siteDeRecette[s.recette]) r.siteDeRecette[s.recette] = s;

@@ -38,7 +38,7 @@ function categorie(a) {
   if (a.type === 'population') return 'habitants';
   if (a.type === 'entreprise') return a.concurrent ? 'concurrents PNJ' : 'joueurs';
   if (a.type === 'pnj') {
-    if (a.genre === 'distributeur') return `négociant de ${a.ville}`;
+    if (a.genre === 'distributeur') return `comptoir de négoce de ${a.ville}`;
     if (a.genre === 'douane') return 'douane (étranger)';
     if (a.genre === 'transporteur') return 'transporteurs PNJ (carburant)';
     return 'établissements PNJ';
@@ -216,12 +216,14 @@ function executerSimulation(job, options = {}) {
 
   function sourcesLocales(ville, produit, profondeur) {
     const res = { stockLocal: stockLocal(ville, produit) };
-    const def = (R.distributeursParVille[ville] || []).find((d) => d.produit === produit);
-    if (def && etat.agents[def.id]) {
+    // (plusieurs comptoirs possibles pour un produit : celui en activité d'abord)
+    const comptoirs = (R.distributeursParVille[ville] || []).filter((d) => d.produit === produit && etat.agents[d.id]);
+    const def = comptoirs.find((d) => etat.agents[d.id].statut === 'actif') || comptoirs[0];
+    if (def) {
       const a = etat.agents[def.id];
       const lots = etat.fret.offres.filter((o) => o.expediteur === def.id && (o.statut === 'ouverte' || o.statut === 'en_route'));
       res.negociant = {
-        id: def.id, stock: Math.round(ordres.stock(a, ville, produit) * 10) / 10, enRoute: Math.round((a.enRoute || 0) * 10) / 10,
+        id: def.id, statut: etat.agents[def.id].statut || 'actif', stock: Math.round(ordres.stock(a, ville, produit) * 10) / 10, enRoute: Math.round((a.enRoute || 0) * 10) / 10,
         sources: (def.sources || []).map((s) => (typeof s === 'string' ? s : s.ville || s.id)), sourceChoisie: a.sourceChoisie || null, tresorerie: Math.round(a.argent / 100),
         lots: lots.slice(0, 8).map((o) => ({ origine: o.origine, quantite: o.quantite, statut: o.statut, echeanceDansH: Math.round((o.echeanceT - etat.dernierPas) / H) })),
         lotsTotal: lots.length,
@@ -382,6 +384,8 @@ function executerSimulation(job, options = {}) {
         actives: socs.filter((x) => x.statut === 'active').length, faillites: socs.filter((x) => x.statut === 'faillite').length, total: socs.length,
         ouverts: socs.reduce((a, x) => a + x.stats.sitesOuverts, 0), extensions: socs.reduce((a, x) => a + x.stats.extensions, 0),
         fermetures: socs.reduce((a, x) => a + x.stats.fermetures, 0), reprises: socs.reduce((a, x) => a + x.stats.reprises, 0), renflouements: socs.reduce((a, x) => a + (x.stats.renflouements || 0), 0),
+        // comptoirs de négoce par état (actif, chantier, liquidation, abandonne) et leur trésorerie (centimes)
+        comptoirs: R.distributeurs.reduce((m, dd) => { const x = etat.agents[dd.id]; if (x) { const st = x.statut || 'actif'; m[st] = (m[st] || 0) + 1; m.tresorerie += x.argent; } return m; }, { tresorerie: 0 }),
       },
       convois: etat.statsConvois && etat.statsConvois.hier ? etat.statsConvois.hier.lots : 0,
     };

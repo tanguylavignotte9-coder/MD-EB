@@ -65,6 +65,24 @@ function fretUnitaire(r, produit, km) {
 
 
 /*
+ * Coût d'une unité transportée par CONVOI, camion complet, de `de` à `vers` : le coût de revient du
+ * transporteur de la ville de départ (fret.coutRevientLot : carburant, chauffeur, camion, entretien,
+ * aller et retour), c'est-à-dire ce que paie un comptoir de négoce quand personne ne prend son lot plus
+ * tôt (plafond de l'enchère). Carburant au prix `prixCarburant`, ou à celui du marché si `etat` est donné.
+ * Centimes par unité. (Avant le patch « immersion et négoce », le prix de départ comptait le barème de
+ * la bourse de fret, en moyenne 16 % plus bas : les comptoirs vendaient à perte.)
+ */
+function fretConvoiUnitaire(r, produit, de, vers, prixCarburant, etat = null) {
+  if (de === vers) return 0;
+  const type = vehiculePnj(r, produit);
+  if (!type) return 0;
+  const p = r.ressourceParId[produit];
+  const u = Math.max(1, Math.floor(unitesParVehicule(r, type, produit)));
+  const cr = require('./moteur/fret').coutRevientLot(r, etat, de, vers, produit, u * p.poidsT, u * p.volumeM3, etat ? null : prixCarburant);
+  return cr.total / u;
+}
+
+/*
  * Coût de revient d'une unité aux prix de départ (salaires + intrants + électricité + taxe), centimes.
  * Sert à dimensionner la trésorerie d'un établissement PNJ, au départ du monde comme pour un
  * établissement créé en cours de partie (P5).
@@ -118,6 +136,87 @@ function chargesFixesJour(r, site, villeId, k, prix) {
     frais: k * site.construction.cout * r.parametres.pnj.fraisFixesParJour,
     loyer: k * emp.loyerJour * facteursEmplacement(r, r.villeParId[villeId]).total,
     amortissement: k * valeur / (site.amortissementAns * 365),
+  };
+}
+
+/*
+ * NÉGOCE (patch « immersion et négoce ») : chaque comptoir d'une entreprise de négoce (un produit
+ * acheté ailleurs et revendu dans sa ville) a un vrai DÉPÔT : le plus petit type de site de
+ * negoce.depots (une réserve en ville, sinon un entrepôt × k) qui contient son stock visé (stock de
+ * ventes + ce qui se vendra pendant l'acheminement + un camion qui arrive), × negoce.margeCapacite.
+ * Il paie les mêmes charges qu'un site de joueur : loyer, frais fixes, entretien de l'usure,
+ * amortissement de la construction et électricité du stockage (au m³ occupé).
+ */
+
+/** Heures entre une commande et l'arrivée de la marchandise : regroupement en lot, bourse de fret, route. */
+function delaiAcheminementH(r) {
+  const D = r.parametres.distribution;
+  return D.attenteMaxH + r.parametres.fretPnj.delaiPublicationH + D.acheminementMargeH;
+}
+
+/** Stock visé d'un comptoir qui vend `venteJour` unités par jour (au moins quelques unités). */
+function stockCibleComptoir(r, venteJour) {
+  const D = r.parametres.distribution;
+  return Math.max(D.stockCibleMin, (venteJour / 24) * D.stockCibleHeures);
+}
+
+/** Le dépôt d'un comptoir : type de site, nombre k de sites de joueur équivalents, volume utile (m³). */
+function depotComptoir(r, produit, venteJour) {
+  const N = r.parametres.negoce;
+  const p = r.ressourceParId[produit];
+  const type = vehiculePnj(r, produit);
+  const camion = type ? unitesParVehicule(r, type, produit) : 0;
+  const unites = stockCibleComptoir(r, venteJour) + (venteJour / 24) * delaiAcheminementH(r) + camion;
+  const volume = unites * p.volumeM3 * N.margeCapacite;
+  const types = N.depots.map((id) => r.siteParId[id]);
+  const site = types.find((s) => s.stockageM3 >= volume) || types[types.length - 1];
+  return { site, k: Math.max(1, volume / site.stockageM3), volumeM3: volume };
+}
+
+/** Charges d'un comptoir par jour (centimes), avec leur total par unité vendue. */
+function chargesComptoir(r, ville, produit, venteJour, prix, depotImpose = null) {
+  const d = depotImpose ? { site: depotImpose.site, k: depotImpose.k, volumeM3: depotImpose.k * depotImpose.site.stockageM3 } : depotComptoir(r, produit, venteJour);
+  const ch = chargesFixesJour(r, d.site, ville, d.k, prix);
+  // Électricité du stockage : volume occupé en moyenne (le stock visé) × kWh par m³ et par jour.
+  const occupe = stockCibleComptoir(r, venteJour) * r.ressourceParId[produit].volumeM3;
+  ch.electricite = occupe * (d.site.electriciteKWhM3Jour || 0) / 1000 * prix[ville].electricite;
+  const total = ch.entretien + ch.frais + ch.loyer + ch.amortissement + ch.electricite;
+  return { ...d, ...ch, total, parUnite: venteJour > 0 ? total / venteJour : 0 };
+}
+
+// « de farine », « d'acier » : complément de nom d'un produit.
+function deProduit(nom) {
+  const n = nom.toLowerCase();
+  return /^[aeiouyhéèêâîôû]/.test(n) ? `d'${n}` : `de ${n}`;
+}
+
+/*
+ * Définition d'un comptoir de négoce : c = { ville, produit, demandeJour (ventes visées par jour),
+ * sources [{ ville, km, fretUnitaire }], id (facultatif), depot (facultatif : { site, k }, un dépôt
+ * existant qu'il reprend) }. Ses charges sont calculées aux prix de
+ * départ du monde (comme un établissement) ; elles entrent dans son coût, donc dans son prix.
+ */
+function definirComptoir(r, c) {
+  const D = r.parametres.distribution;
+  const ch = chargesComptoir(r, c.ville, c.produit, c.demandeJour, r.prixDepart, c.depot || null);
+  const parU = (x) => (c.demandeJour > 0 ? x / c.demandeJour : 0);
+  return {
+    id: c.id || `dist:${c.ville}:${c.produit}`, genre: 'distributeur', ville: c.ville, produit: c.produit,
+    nom: `${ch.site.nom} ${deProduit(r.ressourceParId[c.produit].nom)} de ${r.villeParId[c.ville].nom}`,
+    demandeJour: c.demandeJour, sources: c.sources,
+    cibleStock: stockCibleComptoir(r, c.demandeJour),
+    siteType: ch.site.id, k: ch.k, capaciteM3: ch.k * ch.site.stockageM3,
+    fraisFixesJour: Math.round(ch.frais),
+    loyerJour: Math.round(ch.loyer),
+    amortissementJour: Math.round(ch.amortissement),
+    // Charges par unité vendue, comptées dans son coût (donc dans son prix) : entretien et frais
+    // (provision), loyer, amortissement, électricité du stockage.
+    provisionParUnite: parU(ch.entretien + ch.frais),
+    loyerParUnite: parU(ch.loyer),
+    amortissementParUnite: parU(ch.amortissement),
+    electriciteParUnite: parU(ch.electricite),
+    chargesParUnite: ch.parUnite,
+    tresorerieCible: Math.round(c.demandeJour * r.prixDepart[c.ville][c.produit] * D.tresorerieJoursVentes + ch.total * D.tresorerieJoursVentes),
   };
 }
 
@@ -319,8 +418,17 @@ function deriverMonde(r) {
   // l'établissement demandera dès le premier pas (coût de revient complet + marge).
   let prix = {};
   let fixesParUnite = new Map(); // établissement → charges fixes par unité (vide à la première passe)
+  const fixesNegoce = new Map(); // « ville|produit » → charges du dépôt de négoce par unité (vide à la première passe)
   for (let passePrix = 0; passePrix < 2; passePrix += 1) {
   if (passePrix === 1) {
+    // Négoce : charges du dépôt par unité, pour chaque ville qui manque d'un produit (aux prix de la 1re passe).
+    for (const v of r.villes) {
+      for (const p of r.ressources) {
+        const manque = demande[v.id][p.id] - offre[v.id][p.id];
+        if (p.conditionnement === 'reseau' || !(manque > demande[v.id][p.id] * TOLERANCE_RELATIVE)) continue;
+        fixesNegoce.set(`${v.id}|${p.id}`, chargesComptoir(r, v.id, p.id, manque, prix).parUnite);
+      }
+    }
     for (const e of etablissements) {
       const rec = r.recetteParId[e.recette];
       const site = r.siteDeRecette[rec.id];
@@ -329,8 +437,11 @@ function deriverMonde(r) {
       fixesParUnite.set(e, (ch.entretien + ch.frais + ch.loyer + ch.amortissement) / e.jour);
     }
   }
+  const prixPrecedents = prix;
   prix = {};
   for (const v of r.villes) prix[v.id] = {};
+  // Transport d'une unité par le négoce : au barème à la 1re passe, au coût d'un convoi à la 2e (carburant aux prix de la 1re).
+  const fretNegoce = (produit, de, vers) => (passePrix === 0 ? fretUnitaire(r, produit, r.distances[de][vers]) : fretConvoiUnitaire(r, produit, de, vers, prixPrecedents[de].carburant));
   const produitsAmontAval = [...produitsAvalAmont].reverse();
   const coutRecette = (rec, ville) => {
     let c = rec.salaireParUnite + (rec.taxeParUnite || 0);
@@ -388,7 +499,7 @@ function deriverMonde(r) {
       for (const s of sourcesPossibles[p.id]) {
         const base = local[s] !== undefined ? local[s] : secu[s];
         if (base === undefined) continue;
-        const c = (base + fretUnitaire(r, p.id, r.distances[s][v.id])) * (1 + D.marge);
+        const c = (base + fretNegoce(p.id, s, v.id) + (fixesNegoce.has(`${v.id}|${p.id}`) ? fixesNegoce.get(`${v.id}|${p.id}`) : 0)) * (1 + D.marge);
         if (best === null || c < best) best = c;
       }
       if (best === null) best = secu[v.id] || (p.exterieur ? prixImport(p, X.margeSecurite) : 1);
@@ -423,39 +534,29 @@ function deriverMonde(r) {
   r.etablissements.sort((a, b) => r.rang[a.produit] - r.rang[b.produit] || a.id.localeCompare(b.id));
   for (const v of r.villes) r.producteursParVille[v.id].sort((a, b) => r.rang[a.produit] - r.rang[b.produit]);
 
-  // Négociants : déficit local d'un produit transportable.
+  // Comptoirs de négoce : déficit local d'un produit transportable (la ville consomme plus qu'elle
+  // ne produit). Depuis le patch « immersion et négoce », plus de part « de secours » : une ville qui
+  // se suffit n'a pas de comptoir au départ ; si elle vient à manquer, la hausse de ses prix attire
+  // une entreprise de négoce (negoce.js, opportunités).
   r.distributeurs = [];
   for (const v of r.villes) {
     for (const p of r.ressources) {
       if (p.conditionnement === 'reseau') continue;
       const manque = demande[v.id][p.id] - offre[v.id][p.id];
-      // Négociant de SECOURS (P5) : une ville qui produit à peine plus qu'elle ne consomme garde un négociant, qui couvre au moins
-      // partSecours de sa demande (une récolte saisonnière, une panne ou un site usé ne doivent pas la laisser sans pain).
-      const secours = demande[v.id][p.id] * D.partSecours;
-      const deficit = Math.max(manque, secours);
-      if (!(deficit > demande[v.id][p.id] * TOLERANCE_RELATIVE) || deficit <= 0) continue;
-      if (manque <= 0 && offre[v.id][p.id] >= demande[v.id][p.id] * (1 + D.partSecours)) continue;
+      if (!(manque > demande[v.id][p.id] * TOLERANCE_RELATIVE)) continue;
       // Sources : les villes productrices excédentaires les plus proches (au plus sourcesMax), plus
       // le port d'importation le plus proche (son stock de sécurité, en cas de pénurie).
       const proches = (liste) => liste.filter((s) => s !== v.id).sort((a, b) => r.distances[v.id][a] - r.distances[v.id][b]);
       const portes = villesCommerce(r, p.exterieur && p.exterieur.import);
       const excedent = sourcesPossibles[p.id].filter((s) => offre[s][p.id] > demande[s][p.id] * (1 + TOLERANCE_RELATIVE));
       const choix = proches(excedent).slice(0, D.sourcesMax);
-      // (un port qui a lui-même un négociant pour ce produit ne sert pas de secours : on se
+      // (un port qui a lui-même un comptoir pour ce produit ne sert pas de secours : on se
       // rachèterait la marchandise entre négociants)
       const port = proches(portes).find((s) => !choix.includes(s) && !(demande[s][p.id] - offre[s][p.id] > demande[s][p.id] * TOLERANCE_RELATIVE));
       if (port) choix.push(port);
-      const sources = choix.map((s) => ({ ville: s, km: r.distances[v.id][s], fretUnitaire: fretUnitaire(r, p.id, r.distances[v.id][s]) }));
-      if (!sources.length && manque <= 0) continue;
+      const sources = choix.map((s) => ({ ville: s, km: r.distances[v.id][s], fretUnitaire: fretConvoiUnitaire(r, p.id, s, v.id, prix[s].carburant) }));
       if (!sources.length) erreur(`${v.id} manque de « ${p.id} » mais aucune ville ne peut lui en vendre`);
-      const def = {
-        id: `dist:${v.id}:${p.id}`, genre: 'distributeur', ville: v.id, produit: p.id,
-        nom: `Négociant en ${p.nom.toLowerCase()} de ${v.nom}`,
-        demandeJour: deficit, sources,
-        // (au moins quelques unités : une petite demande doit quand même trouver de quoi acheter)
-        cibleStock: Math.max(D.stockCibleMin, (deficit / 24) * D.stockCibleHeures),
-        tresorerieCible: Math.round(deficit * prix[v.id][p.id] * D.tresorerieJoursVentes),
-      };
+      const def = definirComptoir(r, { ville: v.id, produit: p.id, demandeJour: manque, sources });
       r.distributeurs.push(def);
       r.distributeursParVille[v.id].push(def);
       r.pnjParId[def.id] = def;
@@ -652,18 +753,18 @@ function deriverLignes(r) {
 
 /*
  * P5 — Emplacements occupés par les PNJ dans chaque ville (par taille) : un par établissement
- * (taille de son type de site), plus un terrain pour le négoce, un pour la douane, un dépôt pour
+ * (taille de son type de site), les dépôts des comptoirs de négoce, un terrain pour la douane, un dépôt pour
  * le transporteur, et le siège du gestionnaire du réseau. Sert à ajouter les zones industrielles.
  */
 function deriverBesoinsEmplacements(r) {
   const b = {};
   for (const v of r.villes) b[v.id] = { local: 0, terrain: 0 };
   for (const e of r.etablissements) b[e.ville][r.siteDeRecette[e.recette].emplacement] += 1;
-  for (const v of r.villes) if (r.distributeursParVille[v.id].length) b[v.id].terrain += 1;
+  for (const d of r.distributeurs) b[d.ville][r.siteParId[d.siteType].emplacement] += Math.max(1, Math.round(d.k));
   for (const d of r.douanes) b[d.ville].terrain += 1;
   for (const t of r.transporteurs) b[t.ville].terrain += 1;
   b[r.identites.gestionnaireReseau.siege].local += 1;
   r.besoinsEmplacementsPnj = b;
 }
 
-module.exports = { deriverMonde, villesCommerce, vehiculePnj, unitesParVehicule, fretUnitaire, definirEtablissement, facteursEmplacement, chargesFixesJour };
+module.exports = { deriverMonde, villesCommerce, vehiculePnj, unitesParVehicule, fretUnitaire, fretConvoiUnitaire, definirEtablissement, definirComptoir, chargesComptoir, depotComptoir, delaiAcheminementH, stockCibleComptoir, deProduit, facteursEmplacement, chargesFixesJour };

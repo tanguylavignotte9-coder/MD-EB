@@ -48,28 +48,28 @@ test('banc : validation de la configuration (erreurs, avertissements, scénarios
   const txt = ko.erreurs.join('\n');
   for (const attendu of ['Durée', 'Date de départ', 'type inconnu', 'graine du monde', 'argent.taxeTransaction', 'nexiste.pas', 'serveur.port']) assert.ok(txt.includes(attendu), `erreur attendue : ${attendu}\n${txt}`);
 
-  const bal = cfg.valider({ ...PETIT, evenements: { mode: 'aucun' }, balayage: { chemin: 'distribution.partSecours', valeurs: [0.1, 0.3] }, scenarios: { sansCongestion: true } });
+  const bal = cfg.valider({ ...PETIT, evenements: { mode: 'aucun' }, balayage: { chemin: 'negoce.margeOuverture', valeurs: [0.1, 0.3] }, scenarios: { sansCongestion: true } });
   assert.ok(bal.ok, bal.erreurs.join(' '));
   assert.deepStrictEqual(bal.scenarios.map((s) => s.id), ['balayage-0.1', 'balayage-0.3', 'sans-congestion']);
   assert.ok(cfg.valider({ robots: { mode: 'grille', metiers: ['producteur'], villes: cfg.DEFAUT.robots.villes, parCase: 5 } }).erreurs.some((e) => e.includes('trop')));
 });
 
 test('banc : réglages d\'essai et mécanismes appliqués sans modifier regles/', () => {
-  const v = cfg.valider({ ...PETIT, evenements: { mode: 'coches', types: ['penurie-carburant'] }, reglagesEssai: { 'distribution.partSecours': 0.35 }, monde: { congestion: false } });
+  const v = cfg.valider({ ...PETIT, evenements: { mode: 'coches', types: ['penurie-carburant'] }, reglagesEssai: { 'negoce.margeOuverture': 0.35 }, monde: { congestion: false } });
   assert.ok(v.ok, v.erreurs.join(' '));
   const { regles, reglagesAppliques } = preparerRegles(v.scenarios[0], 1);
-  assert.strictEqual(regles.parametres.distribution.partSecours, 0.35);
-  assert.strictEqual(reglagesAppliques['distribution.partSecours'], 0.35);
+  assert.strictEqual(regles.parametres.negoce.margeOuverture, 0.35);
+  assert.strictEqual(reglagesAppliques['negoce.margeOuverture'], 0.35);
   for (const e of regles.evenements) assert.strictEqual(e.probaJour > 0, e.id === 'penurie-carburant', e.id);
   assert.ok(regles.lignes.every((l) => l.capaciteMW === 1e9));
   // Le fichier n'a pas bougé et les règles du jeu restent celles du fichier.
   assert.strictEqual(empreinteRegles().global, reglesAvant.global);
-  assert.notStrictEqual(chargerRegles().parametres.distribution.partSecours, 0.35);
-  // Mode « aucun » : fréquence 0 ; sans secours ni concurrents : 0.
-  const v2 = cfg.valider({ ...PETIT, evenements: { mode: 'aucun' }, monde: { secours: false, concurrents: false } });
+  assert.notStrictEqual(chargerRegles().parametres.negoce.margeOuverture, 0.35);
+  // Mode « aucun » : fréquence 0 ; sans nouvelles entreprises de négoce ni concurrents : 0.
+  const v2 = cfg.valider({ ...PETIT, evenements: { mode: 'aucun' }, monde: { negoce: false, concurrents: false } });
   const r2 = preparerRegles(v2.scenarios[0], 1).regles;
   assert.strictEqual(r2.parametres.evenements.frequence, 0);
-  assert.strictEqual(r2.parametres.distribution.partSecours, 0);
+  assert.strictEqual(r2.parametres.negoce.ouverturesMaxParJour, 0);
   assert.strictEqual(r2.parametres.concurrents.max, 0);
 });
 
@@ -167,7 +167,7 @@ test('banc : passage en série — événements respectés, objectifs, rapport',
 test('banc : calcul d\'un objectif (seuil franchi ou non)', () => {
   const R = chargerRegles();
   const runs = serie.donnees.simulationsDetail.filter((s) => s.scenario === 'principal');
-  const scen = { id: 'principal', mecanismes: { evenements: true, robots: false, saisons: true, concurrents: true, secours: true, congestion: true } };
+  const scen = { id: 'principal', mecanismes: { evenements: true, robots: false, saisons: true, concurrents: true, negoce: true, congestion: true } };
   const base = { id: 'essentiels.horsEvenement', nom: 'test', decision: 'pire', jourMin: 0, pire: true };
   assert.strictEqual(evaluer({ ...base, moyenneMin: 0 }, scen, runs, R).statut, 'atteint');
   const ko = evaluer({ ...base, moyenneMin: 1.01, jourMin: 1.01 }, scen, runs, R);
@@ -189,14 +189,14 @@ test('banc : comparaison de deux passages', () => {
   const a = serie.donnees;
   const b = JSON.parse(JSON.stringify(a));
   b.passage.id = 'ancien'; b.passage.nom = 'ancien';
-  b.passage.config.reglagesEssai = { 'distribution.partSecours': 0.1 };
+  b.passage.config.reglagesEssai = { 'negoce.margeOuverture': 0.1 };
   const o = b.objectifs.find((x) => x.statut === 'atteint');
   o.statut = 'non atteint';
   b.problemes.push({ objectif: 'x', scenario: 'principal', type: 'prix', titre: 'Problème disparu', lieux: { villes: [], produits: [] } });
   const c = comparer(a, b);
   assert.strictEqual(c.comparable, true);
   assert.deepStrictEqual(c.regles, []);
-  assert.strictEqual(c.essais[0].cle, 'reglagesEssai.distribution.partSecours');
+  assert.strictEqual(c.essais[0].cle, 'reglagesEssai.negoce.margeOuverture');
   assert.strictEqual(c.objectifs.find((x) => x.id === o.id && x.scenario === o.scenario).sens, 'amélioré');
   assert.ok(c.problemes.resolus.includes('Problème disparu'));
   b.passage.config.jours = 365;

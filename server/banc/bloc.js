@@ -19,15 +19,17 @@
  *     "evenements": { "mode": "hasard", "types": [], "frequence": 1, "isoles": false, "isolesJour": 21, "isolesVille": null },
  *     "saisons": true,
  *     "robots": { "mode": "grille", "metiers": [...], "villes": [...], "parCase": 1, "filieres": [], "vehicules": [...] },
- *     "mecanismes": { "concurrents": true, "secours": true, "congestion": true },
- *     "scenarios": { "sansEvenement": true, "sansConcurrents": false, "sansSecours": false, "sansCongestion": false },
+ *     "mecanismes": { "concurrents": true, "negoce": true, "congestion": true },
+ *     "scenarios": { "sansEvenement": true, "sansConcurrents": false, "sansNegoce": false, "sansCongestion": false },
  *     "reglagesEssai": { "chemin.du.parametre": valeur },
  *     "balayage": null | { "chemin": "...", "valeurs": [...] },
  *     "options": { "mesurerBase": false },
  *     "coeurs": 6,                              facultatif : absent = le réglage de ce PC est gardé
  *     "comparerAvec": "complet test 1"          NOM d'un passage, "precedent", ou null (aucune comparaison)
  *   }
- * Une clé inconnue est refusée (une faute de frappe ne doit pas passer inaperçue).
+ * Une clé inconnue est refusée (une faute de frappe ne doit pas passer inaperçue). Les anciennes clés
+ * « mecanismes.secours » et « scenarios.sansSecours » (d'avant les entreprises de négoce) sont encore lues,
+ * comme « negoce » et « sansNegoce ».
  */
 const cfg = require('./config');
 
@@ -39,8 +41,8 @@ const CLES = {
   '': [MARQUEUR, 'nom', 'note', 'prereglage', 'jours', 'dateDepart', 'graines', 'evenements', 'saisons', 'robots', 'mecanismes', 'scenarios', 'reglagesEssai', 'balayage', 'options', 'coeurs', 'comparerAvec'],
   evenements: ['mode', 'types', 'frequence', 'isoles', 'isolesJour', 'isolesVille'],
   robots: ['mode', 'metiers', 'villes', 'parCase', 'filieres', 'vehicules'],
-  mecanismes: ['concurrents', 'secours', 'congestion'],
-  scenarios: ['sansEvenement', 'sansConcurrents', 'sansSecours', 'sansCongestion'],
+  mecanismes: ['concurrents', 'negoce', 'congestion', 'secours'],
+  scenarios: ['sansEvenement', 'sansConcurrents', 'sansNegoce', 'sansCongestion', 'sansSecours'],
   balayage: ['chemin', 'valeurs'],
   options: ['mesurerBase'],
 };
@@ -49,8 +51,8 @@ const TYPES = {
   nom: 'texte', note: 'texte', prereglage: 'texte?', jours: 'nombre', dateDepart: 'texte', saisons: 'booleen', coeurs: 'nombre', comparerAvec: 'texte?',
   'evenements.mode': 'texte', 'evenements.types': 'liste', 'evenements.frequence': 'nombre', 'evenements.isoles': 'booleen', 'evenements.isolesJour': 'nombre', 'evenements.isolesVille': 'texte?',
   'robots.mode': 'texte', 'robots.metiers': 'liste', 'robots.villes': 'liste', 'robots.parCase': 'nombre', 'robots.filieres': 'liste', 'robots.vehicules': 'liste',
-  'mecanismes.concurrents': 'booleen', 'mecanismes.secours': 'booleen', 'mecanismes.congestion': 'booleen',
-  'scenarios.sansEvenement': 'booleen', 'scenarios.sansConcurrents': 'booleen', 'scenarios.sansSecours': 'booleen', 'scenarios.sansCongestion': 'booleen',
+  'mecanismes.concurrents': 'booleen', 'mecanismes.negoce': 'booleen', 'mecanismes.secours': 'booleen', 'mecanismes.congestion': 'booleen',
+  'scenarios.sansEvenement': 'booleen', 'scenarios.sansConcurrents': 'booleen', 'scenarios.sansNegoce': 'booleen', 'scenarios.sansSecours': 'booleen', 'scenarios.sansCongestion': 'booleen',
   'balayage.chemin': 'texte', 'balayage.valeurs': 'liste', 'options.mesurerBase': 'booleen',
 };
 const NOMS_TYPES = { texte: 'un texte entre guillemets', 'texte?': 'un texte entre guillemets ou null', nombre: 'un nombre', booleen: 'true ou false', liste: 'une liste entre crochets [ ]' };
@@ -147,6 +149,11 @@ function depuisBloc(texte, contexte = {}) {
   const ajout = {};
   for (const k of ['nom', 'note', 'prereglage', 'jours', 'dateDepart', 'evenements', 'saisons', 'robots', 'scenarios', 'balayage', 'options']) if (k in bloc) ajout[k] = bloc[k];
   if ('mecanismes' in bloc) ajout.monde = bloc.mecanismes;
+  // Anciennes clés (négociants de secours) → nouvelles (entreprises de négoce) : config.ancienFormat.
+  const messagesAnciens = [];
+  Object.assign(ajout, cfg.ancienFormat({ monde: ajout.monde, scenarios: ajout.scenarios }, messagesAnciens));
+  if (!ajout.monde) delete ajout.monde;
+  if (!ajout.scenarios) delete ajout.scenarios;
   let config = cfg.fusionner(c, ajout);
   if ('reglagesEssai' in bloc) config.reglagesEssai = copie(bloc.reglagesEssai);
   if ('balayage' in bloc) config.balayage = bloc.balayage === null ? null : copie(bloc.balayage);
@@ -161,7 +168,7 @@ function depuisBloc(texte, contexte = {}) {
   delete config.graines; delete config.coeursEffectifs;
   if (config.robots) delete config.robots.nombreEstime;
   const comp = resoudreComparaison(bloc.comparerAvec, contexte.passages);
-  return { ok: true, erreurs: [], avertissements: v.avertissements, config, comparerAvec: comp.comparerAvec, messages: comp.message ? [comp.message] : [] };
+  return { ok: true, erreurs: [], avertissements: [...messagesAnciens, ...v.avertissements], config, comparerAvec: comp.comparerAvec, messages: comp.message ? [comp.message] : [] };
 }
 
 /*
@@ -182,8 +189,8 @@ function versBloc(config, { comparerAvec = 'precedent', passages = [], inclureCo
     evenements: { mode: c.evenements.mode, types: [...(c.evenements.types || [])], frequence: c.evenements.frequence, isoles: Boolean(c.evenements.isoles), isolesJour: c.evenements.isolesJour, isolesVille: c.evenements.isolesVille || null },
     saisons: c.saisons,
     robots: { mode: c.robots.mode, metiers: [...(c.robots.metiers || [])], villes: [...(c.robots.villes || [])], parCase: c.robots.parCase, filieres: [...(c.robots.filieres || [])], vehicules: [...(c.robots.vehicules || [])] },
-    mecanismes: { concurrents: c.monde.concurrents, secours: c.monde.secours, congestion: c.monde.congestion },
-    scenarios: { sansEvenement: c.scenarios.sansEvenement, sansConcurrents: c.scenarios.sansConcurrents, sansSecours: c.scenarios.sansSecours, sansCongestion: c.scenarios.sansCongestion },
+    mecanismes: { concurrents: c.monde.concurrents, negoce: c.monde.negoce, congestion: c.monde.congestion },
+    scenarios: { sansEvenement: c.scenarios.sansEvenement, sansConcurrents: c.scenarios.sansConcurrents, sansNegoce: c.scenarios.sansNegoce, sansCongestion: c.scenarios.sansCongestion },
     reglagesEssai: copie(c.reglagesEssai || {}),
     balayage: c.balayage && c.balayage.chemin ? { chemin: c.balayage.chemin, valeurs: [...c.balayage.valeurs] } : null,
     options: { mesurerBase: Boolean(c.options && c.options.mesurerBase) },

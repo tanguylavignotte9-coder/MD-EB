@@ -65,9 +65,9 @@ Le moteur est **pur** : il ne lit ni l'heure, ni le disque, ni le réseau. Il re
 1. **Changement de jour** (heure de Paris) : archive des compteurs journaliers, accise reversée, nouveau jour des habitants, des PNJ, du réseau, des entreprises (charges, amortissements, comptabilité).
 2. **Événements** : débuts, fins, rumeurs. **Une fois par heure** : concurrents PNJ, liquidations, cessions, chronique du journal, revue quotidienne des sociétés PNJ (à `pnj.heureRevue`), revue du réseau électrique.
 3. **Cours mondiaux** (conjoncture).
-4. Les habitants et les PNJ **retirent leurs ordres** du pas précédent (les PNJ « horaires » — négociants, douanes, transporteurs — seulement à l'heure pile).
+4. Les habitants et les PNJ **retirent leurs ordres** du pas précédent (les PNJ « horaires » — comptoirs de négoce, douanes, transporteurs — seulement à l'heure pile).
 5. **Réseau électrique** : prix de l'heure, puissance des centrales ; puis les **établissements PNJ** agissent de l'amont vers l'aval (achats d'intrants, production, ventes).
-6. À l'heure pile : **douanes**, **négociants**, **transporteurs PNJ**, gestionnaire du réseau.
+6. À l'heure pile : **douanes**, **comptoirs de négoce** (et la vie de leur dépôt : usure, loyer, frais, électricité), **transporteurs PNJ**, gestionnaire du réseau.
 7. Les **habitants** de chaque ville achètent ce qui est en vente dans leur ville.
 8. Les **entreprises des joueurs** (véhicules, sites, salaires, règles automatiques), clôture du réseau, **convois PNJ**, **bourse de fret**.
 
@@ -86,7 +86,8 @@ Les ordres des joueurs, eux, sont exécutés **immédiatement**, à tout moment 
 | `producteurs.js` | Établissements PNJ : coût, prix selon le stock, production, achats d'intrants, trésorerie, dividendes |
 | `pnj-sites.js` | Vie d'un établissement PNJ : usure, entretien, loyer de ses emplacements, chantiers, agrandissements, fermeture |
 | `societes.js` | Sociétés PNJ : identité, tempérament, journal ; emplacements réservés ; revue quotidienne (tension, investissements, fermetures, reprises, réactions aux voisins) ; fournisseurs de secours |
-| `distribution.js` | Négociants PNJ : achat dans une ville productrice, lots sur la bourse de fret, revente |
+| `distribution.js` | Comptoirs des entreprises de négoce : un dépôt réel (réserve ou entrepôt, usure, loyer, frais, électricité, amortissement), prix jamais sous le coût complet, achats limités par la place, lots sur la bourse de fret, liquidation d'un comptoir qui ferme |
+| `negoce.js` | Entreprises de négoce : regroupement des comptoirs par ville et famille de produits, résultats quotidiens, fermetures, agrandissements, **opportunités** (un écart de prix durable entre deux villes fait ouvrir un comptoir, de préférence dans un dépôt fermé de la ville), chantiers abandonnés |
 | `douanes.js` | Ports et postes frontière : importations, exportations (seul passage avec l'étranger) |
 | `convois.js` | Transporteurs PNJ : flottes groupées, convois, carburant, chauffeurs, location, occasion |
 | `reseau.js` | Réseau électrique : centrales, lignes à haute tension (chemins, capacité, pertes, péage, congestion, pannes), prix de gros et de détail, gestionnaire |
@@ -116,7 +117,7 @@ Les ordres des joueurs, eux, sont exécutés **immédiatement**, à tout moment 
 | `application.js` | Assemble tout : règles, base, simulation, comptes, serveur. Charge la partie (ou la crée), rattrape le temps perdu, puis programme **un seul minuteur** jusqu'au prochain pas. Après chaque pas : écriture en base dans une transaction, message aux navigateurs |
 | `regles.js` | Charge `regles/`, fusionne les réglages de l'admin, **vérifie les paramètres** (schéma `schema-parametres.json` : aucun manquant, bons types) et les références entre fichiers, puis appelle la dérivation |
 | `schema-parametres.json` | Liste des paramètres attendus et de leur type (généré par `npm run schema`) |
-| `derivation.js` | Calcule le monde PNJ depuis les règles : établissements de chaque ville (socle), production (demande nationale répartie de l'aval vers l'amont), négociants et leurs sources, douanes, transporteurs, lignes électriques, prix de départ |
+| `derivation.js` | Calcule le monde PNJ depuis les règles : établissements de chaque ville (socle), production (demande nationale répartie de l'aval vers l'amont), comptoirs de négoce de départ (là où la production locale ne suffit pas, avec leur dépôt et leurs charges ; le fret y est estimé au coût réel d'un convoi), douanes, transporteurs, lignes électriques, prix de départ |
 | `stockage.js` | SQLite : l'état (document JSON) et l'historique en tables (bougies, échanges, flux, comptabilité) ; compactage quotidien, `VACUUM` hebdomadaire |
 | `sauvegardes.js` | Sauvegarde quotidienne et au démarrage, rotation |
 | `serveur-http.js` | API JSON et fichiers statiques (liste blanche de `public/`) ; contrôle du droit d'administrateur sur chaque `/api/admin/*` |

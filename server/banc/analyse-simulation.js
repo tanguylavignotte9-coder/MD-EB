@@ -377,14 +377,27 @@ function analyserSimulation(brut, objectifs) {
   const pf = releves[N - 1].pnj;
   const socs = Object.values(etat.societes.liste);
   const parTemperament = R.temperaments.map((tp) => {
-    const ss = socs.filter((x) => x.temperament === tp.id && !x.transport);
+    const ss = socs.filter((x) => x.temperament === tp.id && !x.transport && !x.negoce);
     const st = ss.reduce((a, x) => ({ o: a.o + x.stats.sitesOuverts, e: a.e + x.stats.extensions, f: a.f + x.stats.fermetures, r: a.r + x.stats.reprises }), { o: 0, e: 0, f: 0, r: 0 });
     return { id: tp.id, nom: tp.nom, societes: ss.length, actives: ss.filter((x) => x.statut === 'active').length, faillites: ss.filter((x) => x.statut === 'faillite').length, ouvertures: st.o, extensions: st.e, fermetures: st.f, reprises: st.r };
   });
+  // Vie des entreprises par métier : production (établissements), transport (flottes), négoce (comptoirs).
+  const metierDe = (x) => (x.transport ? 'transport' : x.negoce ? 'negoce' : 'production');
+  const parMetier = ['production', 'transport', 'negoce'].map((m) => {
+    const ss = socs.filter((x) => metierDe(x) === m);
+    const somme = (k) => ss.reduce((a, x) => a + (x.stats[k] || 0), 0);
+    return { id: m, societes: ss.length, actives: ss.filter((x) => x.statut === 'active').length, faillites: ss.filter((x) => x.statut === 'faillite').length, ouvertures: somme('sitesOuverts'), extensions: somme('extensions'), fermetures: somme('fermetures'), reprises: somme('reprises') };
+  });
+  const cpt = releves.map((r) => r.pnj.comptoirs || { tresorerie: 0 });
+  const negoce = {
+    actifsDebut: cpt[0].actif || 0, actifsFin: cpt[N - 1].actif || 0, actifsMin: Math.min(...cpt.map((c) => c.actif || 0)),
+    chantiersFin: cpt[N - 1].chantier || 0, fermesFin: (cpt[N - 1].liquidation || 0) + (cpt[N - 1].abandonne || 0),
+    tresorerieFin: cpt[N - 1].tresorerie, partMasseFin: releves[N - 1].masse ? cpt[N - 1].tresorerie / releves[N - 1].masse : 0,
+  };
   const journal = socs.flatMap((x) => x.journal.map((e) => ({ t: e.t, texte: e.texte }))).filter((e) => /faillite|ferm|reprend|reprise|ouvr|agrandi/i.test(e.texte)).sort((a, b) => a.t - b.t);
   const pnj = {
     creations: pf.ouverts - pnj0.ouverts, extensions: pf.extensions, fermetures: pf.fermetures, reprises: pf.reprises, renflouements: pf.renflouements || 0, faillites: pf.faillites - pnj0.faillites, actives: pf.actives, total: pf.total,
-    parTemperament, journal: journal.slice(-12).map((e) => ({ jour: lab.jourDe(e.t), texte: e.texte })),
+    parTemperament, parMetier, negoce, journal: journal.slice(-12).map((e) => ({ jour: lab.jourDe(e.t), texte: e.texte })),
     concurrents: etat.idsEntreprises.map((id) => etat.agents[id]).filter((e) => e && e.concurrent).length,
   };
 

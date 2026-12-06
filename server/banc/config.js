@@ -53,8 +53,8 @@ const DEFAUT = {
   evenements: { mode: 'hasard', types: [], frequence: 1, isoles: false, isolesJour: 21, isolesVille: null },
   saisons: true,
   robots: { mode: 'standard', metiers: ['producteur', 'transporteur', 'speculateur-moyenne'], villes: ['paris', 'lyon', 'marseille', 'rennes', 'lille'], parCase: 1, filieres: [], vehicules: ['semi-remorque', 'camion-citerne'] },
-  monde: { concurrents: true, secours: true, congestion: true },
-  scenarios: { sansEvenement: false, sansConcurrents: false, sansSecours: false, sansCongestion: false },
+  monde: { concurrents: true, negoce: true, congestion: true },
+  scenarios: { sansEvenement: false, sansConcurrents: false, sansNegoce: false, sansCongestion: false },
   reglagesEssai: {},
   balayage: null,
   coeurs: 0, // 0 = automatique (tous les cœurs sauf un)
@@ -176,6 +176,24 @@ const entier = (x) => Number.isInteger(x);
  * Complète et valide une configuration.
  * Retourne { ok, erreurs, avertissements, config, scenarios, simulations, estimation }.
  */
+/*
+ * Configurations d'avant le patch « immersion et négoce » (passages enregistrés, blocs collés) :
+ * le mécanisme « négociants de secours » n'existe plus ; il est lu comme « nouvelles entreprises de négoce ».
+ */
+function ancienFormat(brute, avert) {
+  const c = copie(brute);
+  if (c.monde && 'secours' in c.monde) {
+    if (!('negoce' in c.monde)) c.monde.negoce = c.monde.secours;
+    delete c.monde.secours;
+    avert.push('Ancienne configuration : « négociants de secours » est lu comme « nouvelles entreprises de négoce » (les négociants de secours n\'existent plus).');
+  }
+  if (c.scenarios && 'sansSecours' in c.scenarios) {
+    if (!('sansNegoce' in c.scenarios)) c.scenarios.sansNegoce = c.scenarios.sansSecours;
+    delete c.scenarios.sansSecours;
+  }
+  return c;
+}
+
 function valider(brute, contexte = {}) {
   const dossierRegles = contexte.dossierRegles || DOSSIER_REGLES;
   const { chargerRegles } = require('../regles');
@@ -185,7 +203,7 @@ function valider(brute, contexte = {}) {
   for (const g of regles.reglages) admin[g.chemin] = g;
   const erreurs = [];
   const avert = [];
-  const c = fusionner(DEFAUT, brute || {});
+  const c = fusionner(DEFAUT, ancienFormat(brute || {}, avert));
 
   if (typeof c.nom !== 'string' || !c.nom.trim()) c.nom = 'passage';
   c.nom = c.nom.trim().slice(0, 60);
@@ -276,7 +294,7 @@ function valider(brute, contexte = {}) {
   const sc = c.scenarios;
   if (sc.sansEvenement && ev.mode === 'aucun') avert.push('Scénario « sans événement » : le monde principal n\'a déjà aucun événement (scénario ignoré).');
   if (sc.sansConcurrents && !c.monde.concurrents) avert.push('Scénario « sans concurrents » : déjà désactivés dans le monde principal (ignoré).');
-  if (sc.sansSecours && !c.monde.secours) avert.push('Scénario « sans négociants de secours » : déjà désactivés (ignoré).');
+  if (sc.sansNegoce && !c.monde.negoce) avert.push('Scénario « sans nouvelles entreprises de négoce » : déjà désactivées (ignoré).');
   if (sc.sansCongestion && !c.monde.congestion) avert.push('Scénario « sans congestion » : déjà désactivée (ignoré).');
 
   const scenarios = erreurs.length ? [] : construireScenarios(c, regles);
@@ -321,7 +339,7 @@ function construireScenarios(c, regles) {
   const sc = c.scenarios;
   if (sc.sansEvenement && c.evenements.mode !== 'aucun') ajouter('sans-evenement', 'Référence sans événement', 'Même monde, aucun événement : ce qui y échoue est structurel.', { evenements: { mode: 'aucun' } });
   if (sc.sansConcurrents && c.monde.concurrents) ajouter('sans-concurrents', 'Sans concurrents PNJ', 'Même monde sans création d\'entreprises PNJ concurrentes.', { monde: { concurrents: false } });
-  if (sc.sansSecours && c.monde.secours) ajouter('sans-secours', 'Sans négociants de secours', 'Même monde sans les négociants de secours (distribution.partSecours = 0).', { monde: { secours: false } });
+  if (sc.sansNegoce && c.monde.negoce) ajouter('sans-negoce', 'Sans nouvelles entreprises de négoce', 'Même monde où aucun comptoir de négoce ne s\'ouvre ni n\'est repris en cours de partie (negoce.ouverturesMaxParJour = 0) : les comptoirs du départ vivent et ferment normalement.', { monde: { negoce: false } });
   if (sc.sansCongestion && c.monde.congestion) ajouter('sans-congestion', 'Sans congestion électrique', 'Même monde avec des lignes à haute tension de capacité illimitée.', { monde: { congestion: false } });
   if (c.evenements.isoles) {
     for (const type of c.evenements.types) {
@@ -359,4 +377,4 @@ function dureeLisible(s) {
   return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 }
 
-module.exports = { RACINE, DOSSIER_RAPPORTS, DOSSIER_CONFIGS, FICHIER_VITESSE, DEFAUT, METIERS_GRILLE, valider, prereglages, configsEnregistrees, listeReglages, lireObjectifs, nombreCoeurs, vitesseMesuree, estimer, dureeLisible, fusionner };
+module.exports = { RACINE, DOSSIER_RAPPORTS, DOSSIER_CONFIGS, FICHIER_VITESSE, DEFAUT, METIERS_GRILLE, valider, prereglages, configsEnregistrees, listeReglages, lireObjectifs, nombreCoeurs, vitesseMesuree, estimer, dureeLisible, fusionner, ancienFormat };

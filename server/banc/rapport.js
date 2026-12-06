@@ -54,7 +54,7 @@ function decrireSources(c, R, indent, L, produit) {
   L.push(`${indent}  - Stock local de ${nomProduit(R, produit)} : ${listeQ(c.stockLocal, R, 6)}.`);
   if (c.negociant) {
     const n = c.negociant;
-    L.push(`${indent}  - Négociant local : stock ${num(n.stock, 1)}, en route ${num(n.enRoute, 1)} (${n.lotsTotal} lot(s) : ${n.lots.map((l) => `${num(l.quantite, 1)} depuis ${nomVille(R, l.origine)} ${l.statut === 'ouverte' ? 'en attente d\'un transporteur' : 'en route'}, échéance ${l.echeanceDansH} h`).join(' ; ') || 'aucun'}) ; sources ${n.sources.map((s) => nomVille(R, s)).join(', ') || '—'}, choisie : ${n.sourceChoisie ? nomVille(R, n.sourceChoisie) : '—'} ; trésorerie ${eur(n.tresorerie)}.`);
+    L.push(`${indent}  - Comptoir de négoce local (${n.statut || 'actif'}) : stock ${num(n.stock, 1)}, en route ${num(n.enRoute, 1)} (${n.lotsTotal} lot(s) : ${n.lots.map((l) => `${num(l.quantite, 1)} depuis ${nomVille(R, l.origine)} ${l.statut === 'ouverte' ? 'en attente d\'un transporteur' : 'en route'}, échéance ${l.echeanceDansH} h`).join(' ; ') || 'aucun'}) ; sources ${n.sources.map((s) => nomVille(R, s)).join(', ') || '—'}, choisie : ${n.sourceChoisie ? nomVille(R, n.sourceChoisie) : '—'} ; trésorerie ${eur(n.tresorerie)}.`);
   }
   if (c.douane) L.push(`${indent}  - Douane (port ou frontière) : stock ${num(c.douane.stock, 1)} ; importations commandées : ${c.douane.commandes.length ? c.douane.commandes.map((x) => `${num(x.q)} dans ${x.arriveeDansH} h`).join(', ') : 'aucune'}.`);
   for (const pr of c.producteurs || []) {
@@ -168,7 +168,7 @@ function genererRapport(donnees, R, comparaisonMd) {
   md.push(`| Préréglage | ${c.prereglage || '—'} |`, `| Durée, départ | ${c.jours} jours à partir du ${c.dateDepart} |`, `| Graines | ${c.graines.join(', ')} |`);
   md.push(`| Scénarios | ${P.scenarios.map((s) => `${s.nom} (\`${s.id}\`)`).join(' ; ')} |`);
   md.push(`| Événements | ${c.evenements.mode}${c.evenements.mode === 'coches' ? ` : ${c.evenements.types.join(', ')}` : ''} ; fréquence ×${c.evenements.frequence}${c.evenements.isoles ? ` ; isolés au jour ${c.evenements.isolesJour} : ${c.evenements.types.join(', ')}` : ''} |`);
-  md.push(`| Saisons, mécanismes | saisons ${c.saisons ? 'oui' : 'non'} ; concurrents PNJ ${c.monde.concurrents ? 'oui' : 'non'} ; négociants de secours ${c.monde.secours ? 'oui' : 'non'} ; congestion ${c.monde.congestion ? 'oui' : 'non'} |`);
+  md.push(`| Saisons, mécanismes | saisons ${c.saisons ? 'oui' : 'non'} ; concurrents PNJ ${c.monde.concurrents ? 'oui' : 'non'} ; nouvelles entreprises de négoce ${c.monde.negoce ? 'oui' : 'non'} ; congestion ${c.monde.congestion ? 'oui' : 'non'} |`);
   md.push(`| Robots | ${c.robots.mode}${c.robots.mode === 'grille' ? ` : ${c.robots.metiers.join(', ')} × ${c.robots.villes.join(', ')} (${c.robots.parCase} par case)` : ''} |`);
   const essais = Object.entries(c.reglagesEssai || {});
   md.push(`| **Réglages d'essai** | ${essais.length ? essais.map(([k, v]) => `\`${k}\` = ${v} (fichier : ${donnees.valeursFichier[k]})`).join(' ; ') : 'aucun (regles/ tel quel)'} |`);
@@ -362,13 +362,31 @@ function sectionsDetaillees(donnees, R) {
 
   // Fret
   md.push('### Fret', '');
-  md.push(`Lots de négociants PNJ livrés par des joueurs (médiane des graines) : ${quantile(runs.map((r) => r.fret.lotsJoueurs), 0.5)} (${eurC(quantile(runs.map((r) => r.fret.remunerationJoueurs), 0.5))}) ; lots partis en convoi PNJ : ${num(quantile(runs.map((r) => r.fret.lotsConvois), 0.5))}.`, '');
+  md.push(`Lots des comptoirs de négoce livrés par des joueurs (médiane des graines) : ${quantile(runs.map((r) => r.fret.lotsJoueurs), 0.5)} (${eurC(quantile(runs.map((r) => r.fret.remunerationJoueurs), 0.5))}) ; lots partis en convoi PNJ : ${num(quantile(runs.map((r) => r.fret.lotsConvois), 0.5))}.`, '');
 
   // PNJ
   md.push('### Entreprises PNJ', '');
   md.push('| Mesure (sur la période) | Médiane | Min | Max |', '|---|---|---|---|');
   for (const k of ['creations', 'extensions', 'fermetures', 'reprises', 'renflouements', 'faillites', 'concurrents']) { const d = distribution(runs.map((r) => r.pnj[k])); md.push(`| ${k} | ${d.mediane} | ${d.min} | ${d.max} |`); }
-  md.push('', '| Tempérament | Sociétés | Faillites | Ouvertures | Agrandissements | Fermetures | Reprises |', '|---|---|---|---|---|---|---|');
+  if (runs[0].pnj.parMetier) {
+    md.push('', '| Métier (toutes graines) | Sociétés | Actives à la fin | Faillites | Ouvertures | Agrandissements | Fermetures | Reprises |', '|---|---|---|---|---|---|---|---|');
+    for (const m of runs[0].pnj.parMetier) {
+      const xs = runs.map((r) => r.pnj.parMetier.find((y) => y.id === m.id));
+      const s = (k) => xs.reduce((a, y) => a + y[k], 0);
+      md.push(`| ${{ production: 'Production', transport: 'Transport', negoce: 'Négoce' }[m.id]} | ${s('societes')} | ${s('actives')} | ${s('faillites')} | ${s('ouvertures')} | ${s('extensions')} | ${s('fermetures')} | ${s('reprises')} |`);
+    }
+    const n = (k) => distribution(runs.map((r) => r.pnj.negoce[k]));
+    const ligne = (titre, d, f = (x) => x) => md.push(`| ${titre} | ${f(d.mediane)} | ${f(d.min)} | ${f(d.max)} |`);
+    md.push('', '| Comptoirs de négoce | Médiane | Min | Max |', '|---|---|---|---|');
+    ligne('en activité au départ', n('actifsDebut'));
+    ligne('en activité à la fin', n('actifsFin'));
+    ligne('en activité, au plus bas', n('actifsMin'));
+    ligne('en chantier à la fin', n('chantiersFin'));
+    ligne('fermés (liquidation ou dépôt à vendre) à la fin', n('fermesFin'));
+    ligne('trésorerie à la fin', n('tresorerieFin'), eurC);
+    ligne('part de la masse monétaire à la fin', n('partMasseFin'), (x) => pc0(x, 1));
+  }
+  md.push('', '| Tempérament (production) | Sociétés | Faillites | Ouvertures | Agrandissements | Fermetures | Reprises |', '|---|---|---|---|---|---|---|');
   for (const t of runs[0].pnj.parTemperament) {
     const xs = runs.map((r) => r.pnj.parTemperament.find((y) => y.id === t.id));
     const s = (k) => xs.reduce((a, y) => a + y[k], 0);

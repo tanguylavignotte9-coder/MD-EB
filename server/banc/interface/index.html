@@ -104,12 +104,12 @@
       <div class="carte">
         <h2>Mécanismes du monde</h2>
         <label class="case"><input type="checkbox" data-cle="monde.concurrents" data-type="booleen"> Concurrents PNJ (créations, extensions, reprises)</label>
-        <label class="case"><input type="checkbox" data-cle="monde.secours" data-type="booleen"> Négociants de secours (part d'achat direct des distributeurs)</label>
+        <label class="case"><input type="checkbox" data-cle="monde.negoce" data-type="booleen"> Nouvelles entreprises de négoce (ouvertures et reprises de comptoirs)</label>
         <label class="case"><input type="checkbox" data-cle="monde.congestion" data-type="booleen"> Congestion électrique (capacité des lignes)</label>
         <h3>Scénarios de comparaison (ajoutés au monde principal)</h3>
         <label class="case"><input type="checkbox" data-cle="scenarios.sansEvenement" data-type="booleen"> Sans événement (monde de référence)</label>
         <label class="case"><input type="checkbox" data-cle="scenarios.sansConcurrents" data-type="booleen"> Sans concurrents PNJ</label>
-        <label class="case"><input type="checkbox" data-cle="scenarios.sansSecours" data-type="booleen"> Sans négociants de secours</label>
+        <label class="case"><input type="checkbox" data-cle="scenarios.sansNegoce" data-type="booleen"> Sans nouvelles entreprises de négoce</label>
         <label class="case"><input type="checkbox" data-cle="scenarios.sansCongestion" data-type="booleen"> Sans congestion électrique</label>
       </div>
     </div>
@@ -119,7 +119,7 @@
         <h2>Réglages d'essai</h2>
         <p class="doux">Remplacent une valeur de <code>regles/parametres.json</code> pour ce passage seulement (le fichier n'est jamais modifié). Ils figurent dans l'empreinte et l'en-tête du rapport.</p>
         <div id="essais-actifs"></div>
-        <label>Chercher un réglage <input type="search" id="recherche-reglage" placeholder="ex. accise, partSecours, capacite…"></label>
+        <label>Chercher un réglage <input type="search" id="recherche-reglage" placeholder="ex. accise, margeOuverture, capacite…"></label>
         <div id="liste-reglages" class="liste-reglages"></div>
       </div>
 

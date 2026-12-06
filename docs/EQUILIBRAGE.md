@@ -44,8 +44,8 @@ En ligne de commande, le même bloc s'utilise avec `node scripts/banc.js --confi
   "evenements": {"mode": "hasard", "types": [], "frequence": 1, "isoles": false, "isolesJour": 21, "isolesVille": null},
   "saisons": true,
   "robots": {"mode": "grille", "metiers": ["producteur", "transporteur"], "villes": ["paris", "lyon"], "parCase": 1, "filieres": [], "vehicules": ["semi-remorque"]},
-  "mecanismes": {"concurrents": true, "secours": true, "congestion": true},
-  "scenarios": {"sansEvenement": true, "sansConcurrents": false, "sansSecours": false, "sansCongestion": false},
+  "mecanismes": {"concurrents": true, "negoce": true, "congestion": true},
+  "scenarios": {"sansEvenement": true, "sansConcurrents": false, "sansNegoce": false, "sansCongestion": false},
   "reglagesEssai": {},
   "balayage": null,
   "options": {"mesurerBase": false},
@@ -74,8 +74,8 @@ Règles du format :
 | Événements | **aucun** / **au hasard** (comme en jeu) / **seulement ceux cochés** ; multiplicateur de fréquence ; **événements isolés** : chaque type coché injecté seul, au jour choisi (et dans la ville choisie pour un événement local), dans un monde sans autre événement — un scénario par type |
 | Saisons | oui / non (non = coefficients saisonniers à 1) |
 | Robots | **aucun** / **standard** (les 20 robots de la P5) / **grille** : métiers (producteur, transporteur, spéculateur sur la moyenne, spéculateur sur les événements) × villes × nombre par case, filières et véhicules au choix ; tous avec les mêmes moyens, seule la ville change |
-| Mécanismes | concurrents PNJ ; négociants de secours ; congestion électrique (chacun activable) |
-| Scénarios de comparaison | sans événement, sans concurrents, sans secours, sans congestion : ajoutés au monde principal, mêmes graines |
+| Mécanismes | concurrents ; nouvelles entreprises de négoce (ouvertures et reprises de comptoirs en cours de partie) ; congestion électrique (chacun activable). Les anciennes clés `secours` / `sansSecours` d'un bloc sont encore lues comme `negoce` / `sansNegoce`. |
+| Scénarios de comparaison | sans événement, sans concurrents, sans nouvelles entreprises de négoce, sans congestion : ajoutés au monde principal, mêmes graines |
 | Réglages d'essai | n'importe quelle valeur numérique ou vrai/faux de `regles/parametres.json` (hors sections techniques), avec sa valeur actuelle et son explication ; bornes de l'écran d'administration quand elles existent ; ils figurent dans l'empreinte et l'en-tête du rapport |
 | Balayage | un réglage × 2 à 10 valeurs : une variante du monde principal par valeur |
 | Cœurs | 0 = automatique (tous sauf un) |
@@ -96,9 +96,9 @@ Deux règles d'évaluation décidées au tour d'équilibrage n° 1 :
 1. **Bandeau rouge** en tête si l'argent ou la matière n'est pas exactement conservé : c'est un **bug**, à corriger avant toute conclusion.
 2. **Empreinte** : commit, empreinte du code et des règles, configuration complète, réglages d'essai, graines, durée. Deux passages de même empreinte donnent le même résultat, bit pour bit (en parallèle comme en série).
 3. **Objectifs** par scénario, avec la distribution sur les graines (médiane, p10, p90, pire), le nombre de graines en échec, et **hors événement / pendant / récupération séparés**.
-4. **Les 5 problèmes principaux**, chacun avec son **diagnostic** (chaîne d'approvisionnement capturée le jour où le problème apparaît : stocks, offres, négociants et lots en route, lignes électriques ; décomposition des gains d'un robot ; sources et puits d'argent) et les **problèmes liés** (même ville, même produit, mêmes jours).
+4. **Les 5 problèmes principaux**, chacun avec son **diagnostic** (chaîne d'approvisionnement capturée le jour où le problème apparaît : stocks, offres, comptoir de négoce (et son état) et lots en route, lignes électriques ; décomposition des gains d'un robot ; sources et puits d'argent) et les **problèmes liés** (même ville, même produit, mêmes jours).
 5. **Comparaison** automatique avec le passage précédent (ou celui choisi) : objectifs améliorés ou dégradés, fichiers de `regles/` modifiés, réglages et configuration différents ; elle dit quand les passages ne sont pas comparables.
-6. Les sections détaillées : métiers (grille ville × métier), filières, masse monétaire (sources, puits, saisonnalité), approvisionnement, prix, électricité, fret, PNJ, événements, scénarios et balayage, performance.
+6. Les sections détaillées : métiers (grille ville × métier), filières, masse monétaire (sources, puits, saisonnalité), approvisionnement, prix, électricité, fret, entreprises du monde (vie des entreprises **par métier : production, transport, négoce** ; comptoirs de négoce en activité au départ, à la fin et au plus bas, en chantier, fermés, et leur trésorerie en part de la masse monétaire), événements, scénarios et balayage, performance.
 
 Diagnostics ajoutés au tour d'équilibrage n° 1 :
 

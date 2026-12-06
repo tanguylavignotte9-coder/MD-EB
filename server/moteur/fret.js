@@ -63,15 +63,16 @@ function tarif(regles, tonnes, km) {
  * offre de la ville de départ. Plus le forfait de chargement (fret.fixe), et la marge du transporteur
  * (fretPnj.margeTransporteurPnj). C'est le prix auquel le négociant peut toujours faire partir son lot.
  */
-function coutRevientLot(regles, etat, origine, destination, produit, tonnes, m3) {
+function coutRevientLot(regles, etat, origine, destination, produit, tonnes, m3, prixCarburantImpose = null) {
   const { vehiculePnj } = require('../derivation');
   const { dureeTrajet } = require('./transport');
   const type = vehiculePnj(regles, produit);
   const km = regles.distances[origine][destination];
   const part = Math.min(1, Math.max(tonnes / type.chargeT, m3 / type.volumeM3));
   const jours = 2 * dureeTrajet(regles, type.id, km).heures / 24;
-  const m = etat.marches[`${origine}|carburant`];
-  const prixCarburant = (m && m.ventes.length ? m.ventes[0].prix : null) || (m && m.dernierPrix) || regles.prixDepart[origine].carburant;
+  // (sans état : le prix imposé, utilisé par la dérivation du monde, avant que les marchés existent)
+  const m = etat ? etat.marches[`${origine}|carburant`] : null;
+  const prixCarburant = prixCarburantImpose || (m && m.ventes.length ? m.ventes[0].prix : null) || (m && m.dernierPrix) || regles.prixDepart[origine].carburant;
   // Le chauffeur et le camion coûtent aussi les jours où le camion attend un chargement : ramenés aux
   // seuls jours de route, ils sont divisés par le taux d'utilisation du camion (fretPnj.tauxUtilisation).
   const u = regles.parametres.fretPnj.tauxUtilisation;
@@ -199,6 +200,13 @@ function liberer(etat, offre) {
 function annulerOffre(ctx, ent, offre) {
   if (!offre || offre.expediteur !== ent.id) throw new Error('Offre introuvable parmi les vôtres.');
   if (offre.statut !== 'ouverte') throw new Error('Cette offre a déjà été prise par un transporteur.');
+  liberer(ctx.etat, offre);
+  offre.statut = 'annulee';
+  offre.finT = ctx.t;
+}
+
+/** Un comptoir de négoce qui ferme retire un lot pas encore pris : marchandise et argent sont débloqués. */
+function retirerLotPnj(ctx, offre) {
   liberer(ctx.etat, offre);
   offre.statut = 'annulee';
   offre.finT = ctx.t;
@@ -341,4 +349,4 @@ function pasFret(ctx) {
   }
 }
 
-module.exports = { tarif, coutRevientLot, prixEnchere, monterPrix, dureeReference, publierLotPnj, publierOffre, annulerOffre, accepterOffre, livrerDansVille, livrerLotPnj, pasFret };
+module.exports = { tarif, coutRevientLot, prixEnchere, monterPrix, dureeReference, publierLotPnj, retirerLotPnj, publierOffre, annulerOffre, accepterOffre, livrerDansVille, livrerLotPnj, pasFret };

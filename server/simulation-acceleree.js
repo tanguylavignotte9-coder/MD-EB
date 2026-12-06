@@ -122,10 +122,21 @@ function verifier(regles, res) {
   ajouter('Tous les marchés approvisionnés ont des échanges', sansPrix.length === 0, sansPrix.length ? sansPrix.join(', ') : 'oui');
   ajouter("Prix bornés (entre 0,5 et 2 fois le prix de départ, chaque jour)", horsBornes.length === 0, horsBornes.length ? horsBornes.slice(0, 5).join(' ; ') : 'aucun dépassement');
 
-  // 4. Pas d'emballement en fin de période : variation des 10 derniers jours < 30 %.
-  if (releves.length > 11) {
-    const a = releves.at(-11);
-    const b = releves.at(-1);
+  // 4. Pas d'emballement en fin de période : variation < 30 % entre le prix moyen des 10 derniers jours et
+  // celui des 10 jours d'avant (patch négoce). Avant, on comparait deux relevés d'un seul jour : un marché où
+  // un acheteur vide le stock d'un coup tous les quelques jours (bouteilles de Lyon, bétail de Rennes) oscille
+  // de ±20 % d'un jour à l'autre sans s'emballer, et le verdict dépendait du jour où tombait le relevé.
+  if (releves.length > 20) {
+    const moyenne = (rs) => {
+      const prix = {};
+      for (const cle of Object.keys(rs[rs.length - 1].prix)) {
+        const xs = rs.map((r) => r.prix[cle]).filter(Boolean);
+        if (xs.length === rs.length) prix[cle] = Math.round(xs.reduce((x, y) => x + y, 0) / xs.length);
+      }
+      return { prix, evenements: rs.flatMap((r) => r.evenements || []) };
+    };
+    const a = moyenne(releves.slice(-20, -10));
+    const b = moyenne(releves.slice(-10));
     // Depuis P4 (monde vivant + 600 marchés) : un mouvement de plus de 30 % sur un marché qu'un
     // événement en cours touche directement (tempête, grève, envolée des métaux...) est expliqué,
     // donc listé à part au lieu de compter comme un emballement.
@@ -136,7 +147,7 @@ function verifier(regles, res) {
     for (const cle of Object.keys(b.prix)) {
       if (a.prix[cle] && b.prix[cle] && Math.abs(b.prix[cle] / a.prix[cle] - 1) > 0.3) (touches.has(cle) ? expliques : emballes).push(`${cle} : ${a.prix[cle]} → ${b.prix[cle]}`);
     }
-    ajouter("Pas d'emballement sur les 10 derniers jours (variation < 30 %, hors marchés touchés par un événement en cours)", emballes.length === 0,
+    ajouter("Pas d'emballement sur les 10 derniers jours (prix moyen : variation < 30 % par rapport aux 10 jours d'avant, hors marchés touchés par un événement)", emballes.length === 0,
       (emballes.length ? emballes.join(' ; ') : 'aucun') + (expliques.length ? ` (expliqués par un événement : ${expliques.join(' ; ')})` : ''));
   }
 

@@ -9,6 +9,7 @@ Ce document a deux parties : d'abord **les règles en vigueur** (l'état actuel,
 - [Règles en vigueur (v1.0)](#règles-en-vigueur-v10)
 - [Ce qui reste abstrait (v1.0)](#ce-qui-reste-abstrait-v10)
 - [Fichiers renommés en V1](#fichiers-renommés-en-v1)
+- [Patch « Immersion et entreprises de négoce »](#patch--immersion-et-entreprises-de-négoce-)
 - [Tour d'équilibrage n° 3](#tour-déquilibrage-n-3)
 - [Tour d'équilibrage n° 2](#tour-déquilibrage-n-2)
 - [Tour d'équilibrage n° 1](#tour-déquilibrage-n-1)
@@ -36,8 +37,8 @@ Résumé de ce qui est vrai aujourd'hui, par thème. Les valeurs sont dans `regl
 | **Anti-accaparement** | Achat plafonné par joueur (toutes ses entreprises ensemble) à une part de la demande journalière de la ville (`entreprises.antiAccaparement…`), sauf les matériaux d'un chantier (seulement ce qui manque) | P2, P4 |
 | **Production des joueurs** | Recette × employés ; salaires versés aux habitants ; électricité au prix rendu de l'heure ; usure et entretien des sites | P2, P4, P5 |
 | **Transport** | Capacité en t et m³, conditionnements (général, liquide, alimentaire, vrac) ; temps de conduite, pauses, repos (`transport.*`) ; carburant physique ; révisions ; navettes | P2, P4 |
-| **Fret** | Payé par l'expéditeur (habitants de destination, négociant ou joueur), jamais créé ; lots des négociants réservés aux joueurs quelques heures (`fretPnj.delaiPublicationH`), à un prix qui monte par enchère (`fretPnj.partDepartEnchere`) jusqu'au coût de revient du transporteur PNJ (`fretPnj.margeTransporteurPnj`, `fretPnj.tauxUtilisation`), puis convoi PNJ payé à ce plafond | P2, P4, tour 2 |
-| **PNJ** | Mêmes règles que les joueurs (coûts, carnet, anti-accaparement, comptabilité) ; établissements possédés par des sociétés à tempérament ; ils investissent, ferment, sont repris ; jamais de création d'argent ni de marchandise ; un établissement paie le loyer de ses k emplacements aux habitants et compte l'amortissement de sa construction dans son coût de revient | P3, P4, P5, tour 3 |
+| **Fret** | Payé par l'expéditeur (habitants de destination, négociant ou joueur), jamais créé ; lots des comptoirs de négoce réservés aux joueurs quelques heures (`fretPnj.delaiPublicationH`), à un prix qui monte par enchère (`fretPnj.partDepartEnchere`) jusqu'au coût de revient du transporteur PNJ (`fretPnj.margeTransporteurPnj`, `fretPnj.tauxUtilisation`), puis convoi PNJ payé à ce plafond | P2, P4, tour 2 |
+| **PNJ** | Mêmes règles que les joueurs (coûts, carnet, anti-accaparement, comptabilité) ; établissements et comptoirs de négoce possédés par des entreprises à réputation ; ils investissent, ferment, sont repris ; un comptoir de négoce a un vrai dépôt et ouvre là où une ville paie durablement plus cher que le coût rendu d'ailleurs ; jamais de création d'argent ni de marchandise ; un établissement paie le loyer de ses k emplacements aux habitants et compte l'amortissement de sa construction dans son coût de revient | P3, P4, P5, tour 3 |
 | **Emplacements** | Nombre limité par ville ; chaque ville garde des emplacements libres pour les joueurs (`pnj.reserveJoueursParTaille`) ; les PNJ ont leurs zones industrielles | P2, P5 |
 | **Monde vivant** | Saisons (facteurs mensuels interpolés) ; événements tirés à l'heure avec rumeurs plus ou moins fiables ; période calme au début (`evenements.joursCalmeDebut`) ; concurrents PNJ | P3 |
 | **Occasion** | Revente à un PNJ (décote) ou à un joueur (prix convenu) ; sites et véhicules PNJ usagés rachetables | P3, P5 |
@@ -74,6 +75,30 @@ L'historique ci-dessous cite les noms de fichiers de son époque. Correspondance
 | grille de robots dans `server/banc/monde.js` | `server/robots/grille.js` |
 | `scripts/simuler.js`, `simuler-p2.js` … `simuler-p5.js` (`npm run simuler*`) | supprimés : remplacés par le banc (`npm run banc`) et `npm run empreinte` |
 | `docs/RAPPORT-SIMULATION*.md`, `docs/RAPPORT-BANC-DEMO.md` | `docs/historique/` |
+
+# Patch « Immersion et entreprises de négoce »
+
+Pas d'équilibrage dans ce patch : les résultats du banc changent (voulu), mais l'argent et la marchandise restent exactement conservés et le monde reste approvisionné.
+
+## Entreprises de négoce
+
+| Décision | Raison |
+|---|---|
+| Les négociants deviennent les **comptoirs** d'**entreprises de négoce** : identité (nom, dirigeant·e, ville, histoire, réputation), comme les autres entreprises du monde ; regroupés à la création par ville et **famille de produits** (`negoce.familles` : alimentaire, matériaux, énergie, industrie), par groupes de `negoce.taillesGroupe` comptoirs | Mêmes règles pour tous : un comptoir est une vraie affaire, avec un propriétaire qui gagne ou perd de l'argent. |
+| Chaque comptoir a un **dépôt réel** (réserve ou entrepôt, `negoce.depots`, dimensionné sur son stock visé, les ventes pendant l'acheminement et un camion, × `negoce.margeCapacite`) sur de vrais emplacements des zones de sa ville ; il paie loyer, frais fixes, électricité, entretien et usure, et compte l'amortissement | Tout est physique. Les dépôts prennent la place de l'ancien « terrain réservé au négoce » de chaque ville. |
+| Le **prix** d'un comptoir ne descend jamais sous son **coût complet** (marchandise rendue + charges du dépôt), sauf en liquidation ; quand le dépôt est plein, il **commande moins** | Un négociant qui vend à perte pour vider un stock trop grand faussait les prix (constaté pendant le développement). |
+| Le **fret** d'un comptoir est estimé au coût réel d'un convoi complet (`fret.coutRevientLot`), dans la dérivation comme dans le calcul d'une opportunité | Le barème fixe sous-estimait le fret de 16 % en médiane (jusqu'à × 2,9 sur les produits volumineux) : des comptoirs perdaient de l'argent dès le départ. |
+| Vie : un comptoir qui perd de l'argent (marge lissée sous `pnj.fermetureMarge` pendant la patience de sa réputation) **ferme** : stock soldé, dépôt proposé d'occasion `pnj.offreSiteJours` jours puis démoli ; un dépôt plein et rentable **s'agrandit** ; une entreprise sans comptoir fait **faillite** | Comme les établissements. Chiffre d'affaires et coûts sont lissés **séparément** : un client qui achète en gros tous les trois jours ne fait pas d'un jour sans vente un jour « à −100 % ». |
+| **Opportunités** : quand une ville paie durablement (`negoce.joursOpportunite` jours × le délai de la réputation) un produit plus cher que ce qu'il coûte rendu d'ailleurs, dépôt compris, avec au moins `negoce.margeOuverture` de marge, une entreprise de négoce de la ville (même famille, moins de `negoce.comptoirsMaxParSociete` comptoirs) ouvre un comptoir, sinon une nouvelle entreprise est fondée ; au plus `negoce.ouverturesMaxParJour` par jour | Le monde reste approvisionné parce que c'est **rentable**, pas par une règle de secours. Le capital vient de l'épargne des habitants (au plus `pnj.partEpargneMax`). |
+| Le comptoir s'installe de préférence dans un **dépôt fermé** de la ville (racheté et réaménagé, sans chantier) ; sinon il bâtit le sien, si les matériaux sont en vente dans la ville ; un chantier sans matériaux au bout de `negoce.chantierAbandonJours` jours est abandonné | Un comptoir de béton qui attend du béton pour construire son dépôt bloquait la ville (constaté). |
+| Quand le dernier producteur d'un produit ferme dans une ville, l'opportunité est examinée dès le lendemain | Le négoce prend le relais d'une usine qui ferme, au prix réel du transport. |
+| **Négociants de secours supprimés** (`distribution.partSecours`) : plus de comptoir « de sécurité » là où la production locale suffit à peine | C'était une rustine (inventaire de `JOURNAL-EQUILIBRAGE.md`). Une ville qui manque attire un comptoir ; aucun filet de sécurité caché ne reste. |
+| Banc : le mécanisme « négociants de secours » devient « nouvelles entreprises de négoce » (`mecanismes.negoce`, scénario `sansNegoce`) ; la vie des entreprises est mesurée **par métier** (production, transport, négoce) | Les anciens blocs restent lisibles. |
+| Vérification « 30 jours sans joueur » : l'emballement compare le prix moyen des 10 derniers jours à celui des 10 jours d'avant (au lieu de deux relevés d'un jour) | Un marché vidé d'un coup tous les quelques jours (bouteilles de Lyon, bétail de Rennes) oscille de ±20 % sans s'emballer, à l'identique avant ce patch ; le verdict dépendait du jour du relevé. |
+
+## Migration v6 → v7
+
+Les négociants d'une partie existante (v1.0 = état v5, ou beta = état v6) deviennent des comptoirs : identifiant, argent, stocks, ordres et lots en route gardés ; un dépôt neuf (usure nulle) ; les négociants « de secours » et ceux créés en partie deviennent des comptoirs dimensionnés sur leurs ventes réelles (ils vivront ou fermeront selon leurs résultats). Ils sont regroupés en entreprises de négoce ; les zones reçoivent leurs dépôts et rendent l'ancien terrain du négoce s'il est libre. Ni argent ni marchandise créés ou détruits (`test/migration-negoce.test.js`, sur deux parties de référence).
 
 # Tour d'équilibrage n° 3
 
