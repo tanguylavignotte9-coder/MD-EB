@@ -280,13 +280,17 @@ function agirProducteur(ctx, agent, def) {
   // P5 : le tempérament module la marge visée, une baisse ciblée (réaction à un voisin) et la rumeur.
   let facteurTemperament = 1;
   agent.baisseEnCours = 0;
-  if (agent.baisse && agent.baisse.jusquaT > ctx.t) { facteurTemperament *= 1 - agent.baisse.taux; agent.baisseEnCours = agent.baisse.taux; }
-  else if (agent.baisse) agent.baisse = null;
+  // Tour 3 : la baisse ciblée est suspendue tant que le stock (lissé) est sous sa cible. On ne casse pas ses prix
+  // pour garder des clients qu'on ne peut pas servir : avant, le chai de Montpellier, en baisse contre un voisin,
+  // vidait son stock au pic de la semaine (rupture, prix ×2,5 une heure).
+  const baisseActive = agent.baisse && agent.baisse.jusquaT > ctx.t && ratio >= 1;
+  if (agent.baisse && agent.baisse.jusquaT <= ctx.t) agent.baisse = null;
+  if (baisseActive) { facteurTemperament *= 1 - agent.baisse.taux; agent.baisseEnCours = agent.baisse.taux; }
   if (rumeur && tp.rumeur === 'prix') facteurTemperament *= 1 + (tp.rumeurPrix || 0);
   if (agent.prixAmi) facteurTemperament *= agent.prixAmi;
   agent.facteurTemperament = facteurTemperament;
   const brut = cout.total * (1 + P.margeCible * tp.marge) * agent.facteurStock * facteurTemperament;
-  const plancher = cout.total * (agent.baisse ? Math.min(P.plancherPrix, agent.baisse.plancher || P.plancherPrix) : P.plancherPrix);
+  const plancher = cout.total * (baisseActive ? Math.min(P.plancherPrix, agent.baisse.plancher || P.plancherPrix) : P.plancherPrix);
   // P5 : sur un produit ESSENTIEL (pain, carburant...), la marge est plafonnée (producteurs.margeMaxEssentiels) : au-delà, les
   // habitants se rationnent plus vite qu'ils ne paient (la demande est très sensible au prix autour du prix de départ).
   const essentiel = regles.ressourceParId[agent.produit].consommation && regles.ressourceParId[agent.produit].consommation.groupe === 'essentiel';

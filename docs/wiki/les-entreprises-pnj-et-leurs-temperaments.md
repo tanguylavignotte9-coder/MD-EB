@@ -21,7 +21,7 @@ Définis dans `regles/temperaments.json` (modifiables sans toucher au code). Ils
 
 ## Mémoire et réactions
 
-- **Un voisin s'installe** (un joueur ou un autre PNJ du même métier) : selon son tempérament, la société **baisse ses prix** dans la ville pendant quelques jours (jamais sous son coût de revient), se **constitue des réserves**, **cherche un autre marché** ou **s'allie** à un fournisseur (prix d'ami : {{pct:pnj.prixAmi}} du prix sur leurs échanges).
+- **Un voisin s'installe** (un joueur ou un autre PNJ du même métier) : selon son tempérament, la société **baisse ses prix** dans la ville pendant quelques jours (jamais sous son coût de revient, et seulement tant que son stock est à sa cible : on ne casse pas ses prix pour des clients qu'on ne peut pas servir), se **constitue des réserves**, **cherche un autre marché** ou **s'allie** à un fournisseur (prix d'ami : {{pct:pnj.prixAmi}} du prix sur leurs échanges).
 - **Elle se souvient** : une ville où elle a perdu de l'argent est évitée un moment.
 - Les décisions marquantes (ouverture, agrandissement, fermeture, reprise, faillite) sont écrites dans le **journal** de la société et, pour les plus importantes, dans le [journal du monde](#/journal).
 

@@ -4,7 +4,7 @@
 // bourse de fret, cessation d'activité, migration de l'ancien état.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Simulation } = require('../server/moteur/simulation');
+const { Simulation, VERSION_ETAT } = require('../server/moteur/simulation');
 const argent = require('../server/moteur/argent');
 const compta = require('../server/moteur/compta');
 const lieux = require('../server/moteur/lieux');
@@ -338,7 +338,7 @@ test("migration d'une partie P1 : stocks « en compte » supprimés, capital com
   const sim2 = new Simulation(R, etat);
   const j = sim2.agentJoueur(1);
   // Migration en chaîne : P1 → P2 → P3 → P4 (P4 : la version attendue passe de 3 à 4).
-  assert.equal(sim2.etat.version, 5);
+  assert.equal(sim2.etat.version, VERSION_ETAT);
   assert.deepEqual(j.stocks, {});
   assert.equal(j.argent, R.parametres.argent.capitalDepartJoueur, 'complété jusqu\'au nouveau capital de départ');
   assert.ok(Object.keys(sim2.etat.emplacements).length > 50);

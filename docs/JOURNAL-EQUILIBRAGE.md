@@ -77,6 +77,14 @@ Passage : beta, commit `18ac888`, complet, grille de robots, graines 1 à 5, 365
 - **Effet attendu sur le passage annuel** (graines 1 à 5) : béton −4 → **+5 à +20 %** (Paris −25 → −10 à +5 %) ; papier-emballages −18 → **−5 à +15 %** (Marseille exclue, prix +9,6 %) ; sable-verre +139 → **+60 à +100 %** ; betterave-sucre +22 → +35 à +55 % ; céréales-pain +56 → +65 à +85 % ; acier-électroménager +37 → +45 à +60 % ; bois-meubles +103 → +105 à +125 % ; lait-fromage +136 → +140 à +160 % ; élevage-viande +101 → +100 à +120 %. Médiane des producteurs : en hausse de 10 à 20 points. **Risque** : dépasser la borne haute de la cible (80 %) ; si c'est le cas, la cause est la profondeur des gros marchés (cause 2), pas la marge PNJ.
 - **Décision** : reporté dans `regles/` (salaire de la sablière) et dans le moteur (loyer, amortissement). À mesurer au passage annuel.
 
+### 2026-12-06 — Tour 3 : baisse ciblée d'un PNJ suspendue quand son stock est sous sa cible
+
+- **Problème** (test « 30 jours sans joueur », révélé par le loyer PNJ) : vin à Montpellier à 6,60 € au jour 26 (départ 2,59 €), le temps d'une heure.
+- **Cause** : le chai de Montpellier (tempérament « agressif ») baissait ses prix de 8 % contre un concurrent PNJ alors que son stock était déjà sous sa cible ; au pic de vente de la semaine, les négociants des autres villes ont vidé son stock (0 au jour 26), et les habitants ont payé le vendeur suivant. Le concurrent arrive maintenant plus tôt (prix PNJ plus hauts, donc marge estimée plus haute) ; sans lui, le stock tombait déjà à 39 000 bouteilles au même pic.
+- **Changement (cohérence des décisions, pas de nouveau paramètre)** : la baisse ciblée (et son plancher abaissé) ne s'applique que si le stock lissé est au moins à sa cible (`producteurs.js`).
+- **Mesuré** : au jour 26, stock du chai 8 000 au lieu de 0, pas de rupture ; le test repasse.
+- **À creuser** : le stock visé suit les ventes lissées et n'anticipe pas le pic de la semaine (le chai frôle la rupture chaque semaine, avant comme après). Piste : une cible qui couvre le pic hebdomadaire de ventes plutôt que la moyenne.
+
 ### 2026-12-06 — Tour 3, B : le spéculateur ne gagne rien (+0,0 %)
 
 - **Décomposition** (pilotes de 45 jours, graines 1 et 2, avant et après les corrections ; gain = cours ÷ coût du stock − 1 à la décision de vendre, avant taxes de 0,3 % par échange et loyer) :

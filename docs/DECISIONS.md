@@ -89,8 +89,9 @@ Rapport de départ : « tour 2 - fret beton robots » (beta, commit `18ac888`, 5
 | Banc : retour des prix jugé par rapport au **niveau normal** du marché (7 derniers jours sans aucun événement, à défaut le prix de départ) ; retour interrompu par un autre événement non jugé ; le rapport compte les faux positifs de l'ancienne référence | Le « niveau d'avant » était gonflé quand un autre événement était en cours (béton de Grenoble « jamais revenu ») |
 | Banc : une case est non viable si personne n'achète le produit dans la ville ; un spéculateur sans réserve est « non installé » ; tableaux « Économie des producteurs par filière » et « Paris du spéculateur » | Distinguer l'impossible du mal joué ; décomposer les résultats |
 | Robot spéculateur : prix normal pris aux heures calmes ; position jugée une fois l'achat terminé ; ne rejoue plus un pari dont les 2 dernières sorties ont rapporté moins de 3 % en moyenne | Un robot joue comme un joueur prévoyant (pas une règle du jeu) |
+| La baisse ciblée d'un PNJ contre un voisin est suspendue tant que son stock lissé est sous sa cible | On ne casse pas ses prix pour des clients qu'on ne peut pas servir (rupture du vin à Montpellier) |
 | **Pas de changement** du plafond des essentiels, du lissage des prix PNJ ni du loyer de la réserve pour la spéculation | Le jeu laisse déjà gagner qui lit bien (béton du boom +112 %, raisin gelé +38 %) ; le carburant plafonné là où les PNJ ont du stock protège les habitants (rustine recensée, cause dans l'inventaire) |
-| Empreinte : `8ce67ffaa40f5af2` → `5db424fa00de3cf1` | Changement voulu : loyer et amortissement des PNJ, sablière, robots |
+| Empreinte : `8ce67ffaa40f5af2` → `415a953c715d84df` | Changement voulu : loyer et amortissement des PNJ, sablière, baisse ciblée, robots |
 
 # Tour d'équilibrage n° 2
 
