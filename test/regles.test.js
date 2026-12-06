@@ -137,3 +137,33 @@ test('V1 — un paramètre manquant ou mal typé est refusé au chargement des r
     fs.rmSync(dossier, { recursive: true, force: true });
   }
 });
+
+test('tour 3 — un établissement PNJ paie la main-d\'œuvre d\'un joueur à 85 % de sa productivité (même convention pour tous les sites)', () => {
+  // Salaire PNJ par unité ≈ salaire d'un joueur à plein effectif par unité ÷ 0,85. La sablière en était sortie
+  // (capacité passée de 65 à 95 en P5 sans revoir le salaire PNJ : rapport 0,58), et le sable devenait la filière
+  // la plus rentable (+139 %/an au tour 2) : le joueur produisait 1,46 fois moins cher que le PNJ.
+  const R = chargerRegles();
+  const salaireJour = R.parametres.entreprises.salaireJourEmploye;
+  for (const s of R.sites) {
+    if (!s.recette || s.pnjSeulement) continue;
+    const rec = R.recetteParId[s.recette];
+    const rapport = (s.employesMax * salaireJour / s.capaciteJour) / rec.salaireParUnite;
+    assert.ok(rapport >= 0.79 && rapport <= 0.9, `${s.id} : rapport joueur / PNJ ${rapport.toFixed(2)}`);
+  }
+});
+
+test('tour 3 — un établissement PNJ paie le loyer de k emplacements et amortit son site, et son prix de départ les couvre', () => {
+  const R = chargerRegles();
+  const def = R.etablissements.find((d) => d.id === 'pnj:paris:centrale-beton');
+  const site = R.siteParId[def.siteType];
+  const loyerType = R.immobilier.emplacements[site.emplacement].loyerJour;
+  // k sites de joueur = k emplacements, au loyer d'un emplacement type de Paris (plus cher que la référence).
+  assert.ok(def.loyerJour > def.k * loyerType);
+  assert.ok(def.loyerParUnite > 0 && def.amortissementParUnite > 0);
+  const rec = R.recetteParId[def.recette];
+  let cout = rec.salaireParUnite + (rec.taxeParUnite || 0) + rec.electriciteKWh / 1000 * R.prixDepart.paris.electricite;
+  for (const [i, q] of Object.entries(rec.entrees)) cout += q * R.prixDepart.paris[i];
+  const complet = cout + def.provisionParUnite + def.loyerParUnite + def.amortissementParUnite;
+  // Prix de départ = coût complet × (1 + marge), à un centime et aux arrondis des matériaux près.
+  assert.ok(Math.abs(R.prixDepart.paris.beton / (complet * (1 + R.parametres.producteurs.margeCible)) - 1) < 0.01);
+});

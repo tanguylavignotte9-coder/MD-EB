@@ -38,6 +38,14 @@ function disponibleDansVille(R, ville, produit) {
   return Boolean(d && d.imports && d.imports[produit] && d.imports[produit].masse > 0);
 }
 
+/** Quelqu'un achète-t-il ce produit dans la ville au départ (demande locale, négociant d'ailleurs, exportation) ? */
+function acheteurDansVille(R, ville, produit) {
+  if ((R.demandeJour[ville][produit] || 0) > 0) return true;
+  if (R.distributeurs.some((d) => d.produit === produit && d.sources.some((s) => s.ville === ville))) return true;
+  const d = R.douaneParVille[ville];
+  return Boolean(d && d.exports && d.exports[produit]);
+}
+
 /**
  * Meilleur moyen d'amener `parJour` unités de `produit` jusqu'à `ville` (site de type `site`) :
  * la ville source la plus proche, le véhicule le moins cher à l'unité. Retourne
@@ -85,6 +93,10 @@ function viabiliteSite(R, typeId, ville, partEffectif) {
   const parJour = type.capaciteJour * employes / type.employesMax;
   const centrale = R.ressourceParId[rec.sortie].conditionnement === 'reseau';
   if (centrale) return { viable: true, raison: null, intrantsDistants: [] }; // une centrale vend au réseau, sans intrant acheté
+  // Il faut un acheteur sur place (tour d'équilibrage n° 3) : habitants ou établissements de la ville, un
+  // négociant d'une autre ville qui vient s'y fournir, ou un port qui l'exporte. Sinon le site produit dans
+  // le vide (la cartonnerie de Marseille du tour 2 a stocké ses emballages jusqu'à la liquidation).
+  if (!acheteurDansVille(R, ville, rec.sortie)) return { viable: false, raison: `personne n'achète ${R.ressourceParId[rec.sortie].nom.toLowerCase()} à ${v.nom} (ni habitants, ni établissements, ni négociant d'une autre ville, ni exportation) : il faudrait tout vendre ailleurs`, intrantsDistants: [] };
   let couts = parJour * ((rec.electriciteKWh || 0) * (prix.electricite || 0) / 1000 + (rec.taxeParUnite || 0));
   couts += employes * R.parametres.entreprises.salaireJourEmploye + prixEmplacement(R, v, type.emplacement, 1).loyerJour;
   const distants = [];
@@ -103,4 +115,4 @@ function viabiliteSite(R, typeId, ville, partEffectif) {
   return { viable: true, raison: null, resultatJour, intrantsDistants: distants };
 }
 
-module.exports = { RAVITAILLEMENT, disponibleDansVille, meilleurRavitaillement, viabiliteSite };
+module.exports = { RAVITAILLEMENT, disponibleDansVille, acheteurDansVille, meilleurRavitaillement, viabiliteSite };

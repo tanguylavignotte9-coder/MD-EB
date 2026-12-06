@@ -20,6 +20,7 @@ const compta = require('./compta');
 const E = require('./entreprises');
 const matiere = require('./matiere');
 const { siteImplantable } = require('../regles');
+const { facteursEmplacement } = require('../derivation');
 const { borner } = require('../utilitaires');
 const { EPS_VIDE } = require('../constantes');
 
@@ -27,14 +28,12 @@ const { EPS_VIDE } = require('../constantes');
 /** Prix d'un emplacement, avec sa décomposition (pour l'infobulle et le wiki). */
 function prixEmplacement(regles, ville, taille, numero) {
   const def = regles.immobilier.emplacements[taille];
-  const I = regles.parametres.immobilier;
-  const fTaille = (ville.population / I.populationReference) ** I.exposantTaille;
-  const fVariation = I.variationMin + I.variationAmplitude * (((numero * 37) % 11) / 10);
-  const facteur = fTaille * ville.revenuRelatif * fVariation;
+  // (même calcul que le loyer des établissements PNJ, qui prennent la variation moyenne : derivation.js)
+  const f = facteursEmplacement(regles, ville, numero);
   return {
-    prixAchat: Math.round(def.prixAchat * facteur / 100) * 100,
-    loyerJour: Math.round(def.loyerJour * facteur),
-    facteurs: { taille: fTaille, revenu: ville.revenuRelatif, variation: fVariation },
+    prixAchat: Math.round(def.prixAchat * f.total / 100) * 100,
+    loyerJour: Math.round(def.loyerJour * f.total),
+    facteurs: { taille: f.taille, revenu: f.revenu, variation: f.variation },
   };
 }
 

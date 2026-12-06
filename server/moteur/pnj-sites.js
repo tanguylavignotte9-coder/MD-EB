@@ -12,6 +12,8 @@
  *    type de site ; pendant ce temps, rien n'est produit. Les travaux consomment réellement les
  *    matériaux (ils sortent du bilan matière) et la main-d'œuvre est payée aux habitants ;
  *  - il paie des FRAIS FIXES (assurances, taxes locales) aux habitants ;
+ *  - il paie le LOYER de ses emplacements aux habitants (k sites de joueur = k emplacements, au loyer
+ *    d'un emplacement type de sa ville ; tour d'équilibrage n° 3) ;
  *  - s'il est abandonné, il passe en « liquidation » (il vend son stock), puis est proposé
  *    d'occasion ou démoli (voir societes.js).
  *
@@ -91,12 +93,12 @@ function consommerMateriaux(ctx, agent, need) {
   }
 }
 
-function payerHabitants(ctx, agent, montant, poste) {
+function payerHabitants(ctx, agent, montant, poste, interne = 'salaires') {
   if (!(montant > 0)) return 0;
   const libre = Math.max(0, ordres.argentDisponible(agent));
   const m = Math.min(Math.floor(montant), libre);
   if (m > 0) {
-    argent.transferer(ctx.etat, agent, ctx.etat.agents[`pop:${agent.ville}`], m, 'salaires');
+    argent.transferer(ctx.etat, agent, ctx.etat.agents[`pop:${agent.ville}`], m, interne);
     if (!agent.compte) agent.compte = { jour: {}, hier: {} };
     agent.compte.jour[poste] = (agent.compte.jour[poste] || 0) + m;
   }
@@ -146,6 +148,25 @@ function fraisFixes(ctx, agent, def) {
   if (agent.statut === 'abandonne') return;
   const m = Math.floor(def.fraisFixesJour * echelle(agent) * ctx.dtH / 24);
   payerHabitants(ctx, agent, m, 'frais');
+}
+
+/*
+ * Loyer des emplacements (tour d'équilibrage n° 3), payé au prorata du pas aux habitants de la ville,
+ * comme le loyer d'un joueur : def.loyerJour pour le site de départ, × son échelle s'il s'est agrandi.
+ * Payé tant que le site occupe sa zone (y compris en liquidation) ; plus rien une fois abandonné.
+ * Les centimes d'arrondi sont reportés au pas suivant (agent.restes.loyer).
+ */
+function payerLoyer(ctx, agent, def) {
+  if (agent.statut === 'abandonne' || agent.statut === 'chantier' || !(def.loyerJour > 0)) return;
+  agent.restes = agent.restes || {};
+  const du = def.loyerJour * echelle(agent) * ctx.dtH / 24 + (agent.restes.loyer || 0);
+  const paye = payerHabitants(ctx, agent, du, 'loyer', 'loyers');
+  agent.restes.loyer = Math.min(du - paye, def.loyerJour * echelle(agent)); // (au plus un jour d'arriéré)
+}
+
+/** Nombre d'emplacements qu'occupe un établissement : k sites de joueur (arrondi), au moins 1. */
+function nombreEmplacements(def) {
+  return Math.max(1, Math.round(def.k || 1));
 }
 
 /*
@@ -208,4 +229,4 @@ function resteStock(agent) {
   return Object.values(agent.stocks[agent.ville] || {}).some((q) => q >= 1);
 }
 
-module.exports = { besoinsConstruction, vieillir, rendement, entretenir, fraisFixes, pasChantier, pasLiquidation, resteStock, prixReference, echelle, borner, J };
+module.exports = { besoinsConstruction, vieillir, rendement, entretenir, fraisFixes, payerLoyer, nombreEmplacements, pasChantier, pasLiquidation, resteStock, prixReference, echelle, borner, J };

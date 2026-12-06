@@ -105,13 +105,15 @@ function villeRobot(rb) {
  * entreprise. Sinon, la raison : l'action refusée par le jeu, ou l'absence d'emplacement.
  */
 function installation(rb, nonInstalles) {
-  const installe = rb.metier === 'producteur' ? Boolean(rb.site) : rb.metier === 'transporteur' ? Boolean(rb.ent && rb.ent.vehicules && rb.ent.vehicules.length) : Boolean(rb.ent);
+  // (Tour 3 : un spéculateur sans réserve ne peut rien stocker. Avant, il comptait « installé » à 0,0 % : faute de
+  // local libre après les producteurs de la grille, la moitié des spéculateurs du tour 2 n'ont jamais rien fait.)
+  const installe = rb.metier === 'producteur' || rb.metier === 'speculateur' ? Boolean(rb.site) : rb.metier === 'transporteur' ? Boolean(rb.ent && rb.ent.vehicules && rb.ent.vehicules.length) : Boolean(rb.ent);
   if (installe) return { installe: true, raison: null };
   const refus = Object.keys(rb.erreurs || {});
   const place = nonInstalles.find((x) => x.startsWith(`${rb.pseudo} `));
   const raison = refus.length ? `refusé par le jeu : ${refus.slice(0, 2).join(' ; ')}`
     : place ? place.slice(rb.pseudo.length + 1).replace(/^\(|\)$/g, '')
-      : !rb.ent ? 'entreprise non fondée' : rb.metier === 'transporteur' ? 'aucun véhicule obtenu' : 'aucun site obtenu';
+      : !rb.ent ? 'entreprise non fondée' : rb.metier === 'transporteur' ? 'aucun véhicule obtenu' : rb.metier === 'speculateur' ? 'aucune réserve : plus de local libre dans la ville' : 'aucun site obtenu';
   return { installe: false, raison };
 }
 

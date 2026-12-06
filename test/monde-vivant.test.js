@@ -3,7 +3,7 @@
 // (Faillite, fermeture, revente et valorisation : faillite-revente.test.js.)
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Simulation } = require('../server/moteur/simulation');
+const { Simulation, VERSION_ETAT } = require('../server/moteur/simulation');
 const argent = require('../server/moteur/argent');
 const effets = require('../server/moteur/effets');
 const evenements = require('../server/moteur/evenements');
@@ -121,9 +121,29 @@ test("migration d'une partie P2 (état v2) : rien n'est perdu, les structures P3
   etat.version = 2;
   const sim2 = new Simulation(R, etat);
   // (P4 : la migration continue jusqu'à la version 4 ; on attend donc 4 au lieu de 3.)
-  assert.equal(sim2.etat.version, 5);
+  assert.equal(sim2.etat.version, VERSION_ETAT);
   assert.ok(sim2.etat.evenements && Array.isArray(sim2.etat.actus) && sim2.etat.cessions);
   assert.equal(sim2.etat.agents[ent.id].argent, ent.argent);
   avancer(sim2, JOUR);
   verifierComptes(sim2);
+});
+
+test("migration v5 → v6 (tour d'équilibrage n° 3) : les établissements PNJ créés en partie reçoivent leur loyer et leur amortissement", () => {
+  const sim = new Simulation(R, null, { t0: MATIN });
+  // Un établissement PNJ « créé en cours de partie » (comme le fait une société qui investit) : copie d'un établissement d'origine.
+  const modele = sim.regles.etablissements.find((d) => d.genre !== 'centrale' && d.loyerJour > 0);
+  const id = `${modele.id}-dyn`;
+  const etat = JSON.parse(JSON.stringify(sim.etat));
+  const def = { ...JSON.parse(JSON.stringify(modele)), id };
+  for (const cle of ['loyerJour', 'loyerParUnite', 'amortissementJour', 'amortissementParUnite']) delete def[cle];
+  etat.defsDyn = { ...(etat.defsDyn || {}), [id]: def };
+  etat.version = 5;
+  const masse = argent.masseMonetaire(etat);
+  const sim2 = new Simulation(R, etat);
+  assert.equal(sim2.etat.version, VERSION_ETAT);
+  const d2 = sim2.etat.defsDyn[id];
+  assert.equal(d2.loyerJour, modele.loyerJour, 'même loyer que l\'établissement d\'origine identique');
+  assert.equal(d2.amortissementJour, modele.amortissementJour);
+  assert.ok(Math.abs(d2.loyerParUnite - modele.loyerParUnite) < 1e-9);
+  assert.equal(argent.masseMonetaire(sim2.etat), masse, 'la migration ne crée ni ne détruit d\'argent');
 });

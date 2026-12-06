@@ -35,3 +35,13 @@ test('robots : 4 jours sans création d\'argent, comptes justes, plafond par jou
   assert.ok(farine > 0, 'l\'accapareur a bien acheté');
   assert.ok(farine <= quota * jours + 1e-6, `stock ${farine} > ${jours} jours × plafond ${quota}`);
 });
+
+test("spéculateur sur événements : il ne rejoue plus un pari dont ses dernières sorties ont trop peu rapporté (tour 3)", () => {
+  const { SpeculateurEvenements } = require('../server/robots/metiers');
+  const vaut = (gains) => SpeculateurEvenements.prototype.vautLaPeine.call({ bilans: { 'vague-de-froid|carburant': gains } }, 'vague-de-froid', 'carburant');
+  assert.equal(vaut(undefined), true, 'jamais joué : il essaie');
+  assert.equal(vaut([0.01]), true, 'une seule expérience ne suffit pas à conclure');
+  assert.equal(vaut([0.013, 0.017]), false, 'deux paris à +1,5 % : taxes et loyer à peine payés, il arrête');
+  assert.equal(vaut([0.9, 0.01]), true, 'un gros gain et un petit : la moyenne vaut encore la peine');
+  assert.equal(vaut([0.9, 0.01, 0.02]), false, 'seules les dernières sorties comptent');
+});

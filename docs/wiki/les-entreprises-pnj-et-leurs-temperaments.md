@@ -27,7 +27,7 @@ Définis dans `regles/temperaments.json` (modifiables sans toucher au code). Ils
 
 ## Où s'installent-elles ?
 
-Comme vous : sur de **vrais emplacements**. Chaque ville garde toujours {{pnj.reserveJoueursParTaille}} emplacements libres de chaque taille **réservés aux joueurs** : un PNJ ne peut pas les prendre. Au début du monde, on ajoute des **zones industrielles** pour que les joueurs aient toute la place.
+Comme vous : sur de **vrais emplacements**. Chaque ville garde toujours {{pnj.reserveJoueursParTaille}} emplacements libres de chaque taille **réservés aux joueurs** : un PNJ ne peut pas les prendre. Au début du monde, on ajoute des **zones industrielles** pour que les joueurs aient toute la place. Ces zones ne sont pas gratuites : un établissement PNJ y paie le loyer de tous ses emplacements (autant que de sites de joueur de même capacité), au prix des emplacements de sa ville, versé aux habitants ; et il compte l'amortissement de sa construction dans son coût de revient. Mêmes coûts que vous.
 
 ## Investir, fermer, être repris
 

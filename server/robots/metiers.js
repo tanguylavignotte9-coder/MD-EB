@@ -89,6 +89,12 @@ const SPECULATEUR_EVENEMENTS = {
   relanceVenteH: 36, // si ça ne part pas : toutes les 36 h...
   venteForceeH: 72, // ... (après 72 h, ou à la fin de l'événement)...
   braderCours: 0.98, // ... on se cale à 0,98 × le cours
+  // Tour d'équilibrage n° 3 : il se souvient de ses paris. Un pari (type d'événement, produit) qui, en moyenne
+  // de ses apprendreApres dernières sorties, a rapporté moins de gainMoyenMin (taxes et loyer de la réserve à
+  // peine payés) n'est plus rejoué. Un joueur prévoyant fait pareil : il ne parie plus sur le carburant
+  // quand les producteurs PNJ, dont la marge sur un essentiel est plafonnée, le tiennent près de son coût.
+  apprendreApres: 2,
+  gainMoyenMin: 0.03,
 };
 const CAPITAL_PASSIF = 50000; // capital (€) de l'entreprise fondée par le robot passif
 const MALADROIT = { capitalRefondation: 20000, effectif: 15, prixAchat: 1.5, prixVente: 2.5, stockPlanches: 40 };
@@ -429,6 +435,15 @@ class SpeculateurEvenements extends Robot {
     this.deja = new Set(); // « événement|produit » déjà joués : on ne rejoue pas le même pari
     this.paris = 0;
     this.trace = []; // chaque pari : ouverture, sortie (pour le rapport)
+    this.bilans = {}; // « type d'événement|produit » → gains à la sortie des derniers paris
+  }
+
+  // Ce pari a-t-il assez rapporté les dernières fois ? (sans historique : on essaie)
+  vautLaPeine(type, p) {
+    const b = this.bilans[`${type}|${p}`];
+    if (!b || b.length < SPECULATEUR_EVENEMENTS.apprendreApres) return true;
+    const derniers = b.slice(-SPECULATEUR_EVENEMENTS.apprendreApres);
+    return derniers.reduce((x, y) => x + y, 0) / derniers.length >= SPECULATEUR_EVENEMENTS.gainMoyenMin;
   }
 
   retirerRegles(p) {
@@ -446,10 +461,17 @@ class SpeculateurEvenements extends Robot {
     const s = this.site;
     // Prix « normal » d'un produit : moyenne des relevés horaires de la dernière semaine.
     this.cours = this.cours || {};
+    // Ce que voit un joueur : les événements publics (rumeurs, en cours, terminés) de sa ville ou nationaux.
+    const visibles = evenements.publics(this.etat).filter((e) => e.villes.length === 0 || e.villes.includes(this.ville));
+    // Produits qu'un événement annoncé ou en cours pousse déjà : leur cours du moment n'est pas « normal ».
+    const agites = new Set(visibles.filter((e) => ['rumeur', 'programme', 'actif'].includes(e.statut)).flatMap((e) => produitsHaussiers(R, e.type)));
     const normal = (p) => {
       const h = this.cours[p] || (this.cours[p] = []);
       const c = cours(this.etat, this.ville, p);
-      if (c) h.push(c);
+      // Tour d'équilibrage n° 3 : le prix normal ne retient que les heures calmes. Avant, la moyenne de la semaine
+      // gardait le prix gonflé par l'événement précédent, et le robot rachetait au plus haut (carburant à 175 € à
+      // Paris, juste après une vague de froid, pour un prix normal de 150 €).
+      if (c && !agites.has(p)) h.push(c);
       if (h.length > SPECULATEUR_EVENEMENTS.historiqueH) h.shift();
       return h.length >= SPECULATEUR_EVENEMENTS.historiqueMinH ? h.reduce((x, y) => x + y, 0) / h.length : null;
     };
@@ -460,8 +482,6 @@ class SpeculateurEvenements extends Robot {
     for (const p of this.suivis) normal(p);
     const moyenne = (p) => { const h = this.cours[p]; return h && h.length >= SPECULATEUR_EVENEMENTS.historiqueMinH ? h.reduce((x, y) => x + y, 0) / h.length : null; };
 
-    // Ce que voit un joueur : les événements publics (rumeurs, en cours, terminés) de sa ville ou nationaux.
-    const visibles = evenements.publics(this.etat).filter((e) => e.villes.length === 0 || e.villes.includes(this.ville));
     for (const ev of visibles) {
       // On entre AVANT la hausse, sur la rumeur ou l'annonce : une fois l'événement commencé,
       // le prix a déjà bougé. Les rumeurs peu fiables (fiabilité sur la fiche du wiki) sont ignorées.
@@ -472,6 +492,7 @@ class SpeculateurEvenements extends Robot {
         const cle = `${ev.id}|${p}`;
         if (this.positions[p] || this.deja.has(cle)) continue;
         this.deja.add(cle);
+        if (!this.vautLaPeine(ev.type, p)) { this.trace.push({ h: heure, ignore: p, ev: ev.type, raison: 'paris précédents trop maigres' }); continue; }
         const prix = cours(this.etat, this.ville, p);
         const norm = moyenne(p);
         // Le prix a déjà monté (au-dessus de la moyenne de la semaine) : trop tard.
@@ -481,7 +502,7 @@ class SpeculateurEvenements extends Robot {
         const q = Math.floor(Math.min(budget / (prix * SPECULATEUR_EVENEMENTS.achatMaxNormal), lieux.quantiteQuiTient(R, s, p)));
         if (q < 1) continue;
         this.agir('ajouterRegle', { entreprise: this.ent.id, type: 'achat', produit: p, lieu: s.id, prix: euros(prix * SPECULATEUR_EVENEMENTS.achatMaxNormal), stockCible: q });
-        this.positions[p] = { evenement: ev.id, depuis: heure, prixEntree: prix, vente: false };
+        this.positions[p] = { evenement: ev.id, type: ev.type, depuis: heure, prixEntree: prix, vente: false, cible: q, achatFini: false };
         this.paris += 1;
         this.trace.push({ h: heure, ouvre: p, ev: ev.type, statut: ev.statut, prix, q });
       }
@@ -493,8 +514,16 @@ class SpeculateurEvenements extends Robot {
       const prix = cours(this.etat, this.ville, p) || pos.prixEntree;
       if (!pos.vente) {
         // Ordre d'achat pas servi à temps : on renonce.
-        if (stock < 1 && heure - pos.depuis >= SPECULATEUR_EVENEMENTS.abandonAchatH) { this.retirerRegles(p); delete this.positions[p]; continue; }
+        if (stock < 1 && heure - pos.depuis >= SPECULATEUR_EVENEMENTS.abandonAchatH) { this.retirerRegles(p); delete this.positions[p]; this.trace.push({ h: heure, abandon: p, raison: 'achat pas servi' }); continue; }
         if (stock < 1) continue;
+        // Tour 3 : on ne juge la position qu'une fois l'achat terminé (lot complet, ou délai d'achat écoulé : on
+        // garde ce qui a été servi). Avant, le premier lot servi moins cher que le dernier cours affichait « +8 % »,
+        // et la vente retirait l'ordre d'achat : le pari sur le boom immobilier de Paris s'est fermé après 1 m³ de béton.
+        if (!pos.achatFini) {
+          if (stock < pos.cible - 0.5 && heure - pos.depuis < SPECULATEUR_EVENEMENTS.abandonAchatH && !fini) continue;
+          pos.achatFini = true;
+          this.retirerRegles(p);
+        }
         const cout = lieux.coutMoyen(s, p);
         const gain = prix / cout - 1;
         // Sortie : +8 % atteints (on vend dans la crise, jamais sous +6 %), fin de l'événement, ou 8 jours.
@@ -502,6 +531,7 @@ class SpeculateurEvenements extends Robot {
           this.vendre(p, gain >= SPECULATEUR_EVENEMENTS.gainVise ? cout * SPECULATEUR_EVENEMENTS.margeGain : Math.max(cout * SPECULATEUR_EVENEMENTS.margeMin, prix * SPECULATEUR_EVENEMENTS.sousCours));
           pos.vente = true;
           pos.venteDepuis = heure;
+          (this.bilans[`${pos.type}|${p}`] = this.bilans[`${pos.type}|${p}`] || []).push(gain);
           this.trace.push({ h: heure, sort: p, prix, cout, stock, fini });
         }
       } else if (stock < 1) {

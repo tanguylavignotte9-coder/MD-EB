@@ -84,7 +84,7 @@ Les ordres des joueurs, eux, sont exécutés **immédiatement**, à tout moment 
 | `matiere.js` | Bilan matière (stock initial + production + importations − consommation − exportations − pertes = stock final) |
 | `population.js` | Habitants : besoins selon l'heure et le jour, pouvoir d'achat, ordres d'achat par tranches |
 | `producteurs.js` | Établissements PNJ : coût, prix selon le stock, production, achats d'intrants, trésorerie, dividendes |
-| `pnj-sites.js` | Vie d'un établissement PNJ : usure, entretien, chantiers, agrandissements, fermeture |
+| `pnj-sites.js` | Vie d'un établissement PNJ : usure, entretien, loyer de ses emplacements, chantiers, agrandissements, fermeture |
 | `societes.js` | Sociétés PNJ : identité, tempérament, journal ; emplacements réservés ; revue quotidienne (tension, investissements, fermetures, reprises, réactions aux voisins) ; fournisseurs de secours |
 | `distribution.js` | Négociants PNJ : achat dans une ville productrice, lots sur la bourse de fret, revente |
 | `douanes.js` | Ports et postes frontière : importations, exportations (seul passage avec l'étranger) |
@@ -174,7 +174,7 @@ Mode d'emploi : [EQUILIBRAGE.md](EQUILIBRAGE.md). Le banc fait tourner le **mêm
 | `execution.js` | Exécute une simulation jour par jour et relève les mesures (fournit aussi l'empreinte de l'état final) |
 | `worker.js` | Un « cœur » : une simulation dans un fil d'exécution séparé |
 | `orchestrateur.js` | Répartit les simulations sur les cœurs, suit l'avancement, rassemble les résultats |
-| `etiquetage.js` | Classe chaque mesure : hors événement, pendant, récupération |
+| `etiquetage.js` | Classe chaque mesure : hors événement, pendant, récupération ; niveau normal d'un marché (derniers jours sans aucun événement) |
 | `analyse-simulation.js` | Résume une simulation (valeurs des objectifs, diagnostics) |
 | `analyse.js` | Agrège toutes les simulations d'un passage et évalue les objectifs (`regles/objectifs-equilibrage.json`) |
 | `rapport.js` | Écrit `RAPPORT.md` et les annexes |
@@ -192,7 +192,7 @@ Des joueurs programmés qui passent par les **mêmes actions** que l'interface e
 | `metiers.js` | Les métiers : producteur, transporteur, spéculateur sur la moyenne, spéculateur sur les événements, passif, maladroit |
 | `standard.js` | Les 20 robots standard du banc (un producteur débutant par filière, transporteurs, spéculateurs, passif, maladroit) et l'entretien de leurs sites |
 | `grille.js` | La grille du banc : métiers × villes, à moyens égaux ; écarte les cases non viables |
-| `viabilite.js` | Viabilité d'un site dans une ville, à partir des règles (implantation, intrants vendus sur place ou amenés par la route, résultat d'une journée aux prix de départ) ; aussi le calcul d'un ravitaillement par la route pour le robot producteur |
+| `viabilite.js` | Viabilité d'un site dans une ville, à partir des règles (implantation, intrants vendus sur place ou amenés par la route, résultat d'une journée aux prix de départ, quelqu'un qui achète le produit dans la ville) ; aussi le calcul d'un ravitaillement par la route pour le robot producteur |
 | `essai.js` | Six robots aux comportements extrêmes, pour `test/robots.test.js` |
 
 ## Les tests (`test/`)

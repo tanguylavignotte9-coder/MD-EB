@@ -9,7 +9,9 @@
  * Ils sont dans des zones industrielles propres au monde : ils n'occupent aucun emplacement des
  * joueurs. Leur comportement reste simple et entièrement explicable :
  *
- *  1. Coût de revient = salaires + intrants (au coût moyen d'achat) + électricité + taxe.
+ *  1. Coût de revient = salaires + intrants (au coût moyen d'achat) + électricité + taxe + entretien et
+ *     frais fixes + loyer des emplacements + amortissement du site (tour d'équilibrage n° 3 : les mêmes
+ *     charges qu'un joueur pour le même site à la même échelle).
  *  2. Prix demandé = coût de revient + marge, corrigé selon le stock :
  *       stock sous la cible  → ça part vite → le prix monte (jusqu'à +sensibilité) ;
  *       stock au-dessus      → ça ne part pas → le prix baisse.
@@ -115,6 +117,9 @@ function coutUnitaire(regles, agent, def, etat = null, ef = null) {
   if (rec.taxeParUnite) postes.push({ nom: rec.nomTaxe || 'Taxe', montant: rec.taxeParUnite, taxe: true });
   // P5 : entretien du site (béton, acier, planches, main-d'œuvre) et frais fixes, en moyenne par unité.
   if (def.provisionParUnite > 0) postes.push({ nom: "Entretien du site et frais fixes (provision)", montant: def.provisionParUnite, provision: true });
+  // Tour 3 : comme un joueur, l'établissement paie ses emplacements et reconstitue le capital de son site.
+  if (def.loyerParUnite > 0) postes.push({ nom: `Loyer de ${sites.nombreEmplacements(def)} emplacement(s) (${(def.loyerJour / 100).toFixed(0)} €/jour, versé aux habitants)`, montant: def.loyerParUnite, loyer: true });
+  if (def.amortissementParUnite > 0) postes.push({ nom: `Amortissement du site (${(def.amortissementJour / 100).toFixed(0)} €/jour : valeur de construction sur sa durée de vie)`, montant: def.amortissementParUnite, amortissement: true });
   const total = postes.reduce((s, p) => s + p.montant, 0);
   return { postes, total };
 }
@@ -244,7 +249,7 @@ function agirProducteur(ctx, agent, def) {
   const ech = sites.echelle(agent);
   if (statut === 'chantier') { agent.productionPas = 0; agent.utilisation = 0; sites.pasChantier(ctx, agent, def); return; }
   if (statut === 'abandonne') { agent.productionPas = 0; agent.utilisation = 0; return; }
-  if (statut === 'liquidation') { agent.productionPas = 0; agent.utilisation = 0; sites.pasLiquidation(ctx, agent, def); sites.fraisFixes(ctx, agent, def); return; }
+  if (statut === 'liquidation') { agent.productionPas = 0; agent.utilisation = 0; sites.pasLiquidation(ctx, agent, def); sites.fraisFixes(ctx, agent, def); sites.payerLoyer(ctx, agent, def); return; }
   if (agent.projet) sites.pasChantier(ctx, agent, def);
   const tp = regles.temperamentParId && regles.temperamentParId[agent.temp] ? regles.temperamentParId[agent.temp] : TEMPERAMENT_NEUTRE;
 
@@ -362,6 +367,7 @@ function agirProducteur(ctx, agent, def) {
   sites.vieillir(ctx, agent, def);
   sites.entretenir(ctx, agent, def);
   sites.fraisFixes(ctx, agent, def);
+  sites.payerLoyer(ctx, agent, def);
 
   // --- 7. Trésorerie ----------------------------------------------------------
   gererTresorerie(ctx, agent, cibleTresorerie(agent, def), dtH);
@@ -408,6 +414,7 @@ function agirCentrale(ctx, agent, def) {
   sites.vieillir(ctx, agent, def);
   sites.entretenir(ctx, agent, def);
   sites.fraisFixes(ctx, agent, def);
+  sites.payerLoyer(ctx, agent, def);
   gererTresorerie(ctx, agent, cibleTresorerie(agent, def), dtH);
 }
 

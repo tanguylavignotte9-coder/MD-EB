@@ -16,7 +16,7 @@ Chaque fichier commence par un champ `_commentaire` qui explique ses champs ; ch
 | `recettes.json` | Recettes de production : intrants, électricité, salaires par unité, accise | établissements PNJ et sites des joueurs |
 | `sites.json` | Types de sites des joueurs : emplacement, recette, employés, capacité, stockage, construction (coût, matériaux, durée), amortissement | `moteur/immobilier.js`, `moteur/production.js` |
 | `vehicules.json` | Véhicules : charge, volume, conditionnements, vitesse, consommation, entretien, révision, prix | `moteur/transport.js` |
-| `immobilier.json` | Emplacements (local, terrain) : nombre par ville, prix de base, loyer | `moteur/immobilier.js` |
+| `immobilier.json` | Emplacements (local, terrain) : nombre par ville, prix de base, loyer (aussi le loyer des établissements PNJ, par emplacement occupé) | `moteur/immobilier.js`, `derivation.js` |
 | `filieres.json` | Filières (chaînes de produits) et sites débutants conseillés | écran Filières, wiki, banc |
 | `saisons.json` | Facteurs mois par mois : coût, demande, capacité | `moteur/effets.js` |
 | `evenements.json` | Catalogue des événements : cause, portée, durée, mois, probabilité, rumeur, effets | `moteur/evenements.js` |

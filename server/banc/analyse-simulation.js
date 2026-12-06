@@ -10,7 +10,7 @@
 const argent = require('../moteur/argent');
 const concurrents = require('../moteur/concurrents');
 const { heureLocale } = require('../temps-paris');
-const { etiqueter } = require('./etiquetage');
+const { etiqueter, referencePropre } = require('./etiquetage');
 const { euros, r3 } = require('../utilitaires');
 
 // Seuils de l'analyse (ce ne sont pas des règles du jeu) :
@@ -159,11 +159,36 @@ function analyserSimulation(brut, objectifs) {
       const direct = z.direct.has(cle);
       if (direct && ecart > amp.directMax) { amp.directMax = ecart; amp.directMarche = cle; }
       if (!direct) { if (ecart > amp.indirectMax) { amp.indirectMax = ecart; amp.indirectMarche = cle; } if (ecart > oPR.tolerance) amp.indirectBouges += 1; }
-      if (ecart <= oPR.tolerance) continue;
+      // Ancienne mesure (jusqu'au tour 2) : niveau d'avant = 7 jours précédant le début, même pollués par un autre
+      // événement. Gardée seulement pour la comparaison (combien de « retours lents » étaient des faux positifs).
+      let ancien = null;
+      if (ecart > oPR.tolerance) {
+        let r = null;
+        for (let d = d2 + 1; d <= N; d++) { const x = prixDe(i, d); if (!Number.isNaN(x) && Math.abs(x / pre - 1) <= oPR.tolerance) { r = d - d2; break; } }
+        ancien = { joursRetour: r, observable: r !== null || N - d2 >= oPR.joursMax };
+      }
+      // Mesure du tour 3 : niveau NORMAL = derniers jours sans aucune influence d'événement (sinon le prix de départ).
+      const propre = referencePropre((d) => prixDe(i, d), (d) => !lab.influence(cle, d), d1, { debut: chauffe + 1 });
+      const normal = propre ? propre.niveau : ref[i];
+      let ecartN = 0;
+      if (normal) for (let d = d1; d <= d2; d++) { const x = prixDe(i, d); if (!Number.isNaN(x)) ecartN = Math.max(ecartN, Math.abs(x / normal - 1)); }
+      if (!normal || (ecartN <= oPR.tolerance && !ancien)) continue;
       let retour = null;
-      for (let d = d2 + 1; d <= N; d++) { const x = prixDe(i, d); if (!Number.isNaN(x) && Math.abs(x / pre - 1) <= oPR.tolerance) { retour = d - d2; break; } }
-      const observable = retour !== null || N - d2 >= oPR.joursMax;
-      recPrix.push({ evenement: ev.id, type: ev.type, marche: cle, etiquette: direct ? 'direct' : 'indirect', ecartMax: r3(ecart), joursRetour: retour, observable });
+      let interrompu = false;
+      if (ecartN > oPR.tolerance) {
+        for (let d = d2 + 1; d <= N; d++) {
+          const x = prixDe(i, d);
+          if (!Number.isNaN(x) && Math.abs(x / normal - 1) <= oPR.tolerance) { retour = d - d2; break; }
+          // Un autre événement touche ce marché avant son retour : le retard n'est plus attribuable à celui-ci.
+          if (lab.autreEnCours(cle, d, ev.id)) { interrompu = true; break; }
+        }
+      }
+      const juge = ecartN > oPR.tolerance;
+      const observable = juge && !interrompu && (retour !== null || N - d2 >= oPR.joursMax);
+      recPrix.push({
+        evenement: ev.id, type: ev.type, marche: cle, etiquette: direct ? 'direct' : 'indirect', ecartMax: r3(ecartN), joursRetour: retour, observable,
+        niveauNormal: Math.round(normal), source: propre ? 'jours sans événement' : 'prix de départ', interrompu, ecarte: !juge, ancien,
+      });
       if (observable) amp.retoursPrix.push(retour); // null = jamais revenu dans la période
     }
     for (const x of recEss.filter((y) => y.evenement === ev.id)) {
@@ -282,8 +307,45 @@ function analyserSimulation(brut, objectifs) {
       etapes: rb2.chronologie.filter((c) => c.a - c.de + 1 >= 24).slice(0, 12).map((c) => ({ etat: c.etat, deJour: Math.floor((c.de - 1) / 24) + 1, aJour: Math.floor((c.a - 1) / 24) + 1 })),
       ravitaillements: rb2.distants ? Object.values(rb2.distants).map((d) => ({ produit: d.produit, source: d.source, vehicule: d.typeVehicule, tournees: d.tournees })) : [],
     } : null;
+    // Producteur (tour 3) : prix réalisé, coût complet par unité vendue (ventes − résultat), capital du site, part de la
+    // demande de la ville. Le résultat est la somme des postes du compte de résultat (stocks compris).
+    let economie = null;
+    if (rb2.metier === 'producteur' && rb2.site && rb2.def && rb2.def.recette) {
+      const produit = R.recetteParId[rb2.def.recette].sortie;
+      const v = s.vendu[produit] || { q: 0, valeur: 0 };
+      const resultat = Object.values(s.postes).reduce((a, b) => a + b, 0);
+      const site = etat.sites[rb2.site.id] || rb2.site;
+      const demande = (R.demandeJour[rb2.villeBanc] || {})[produit] || 0;
+      const pnj = R.etablissements.filter((d) => d.produit === produit && d.ville === rb2.villeBanc).map((d) => etat.agents[d.id]).filter((a) => a && a.statut === 'actif');
+      economie = {
+        produit, qVendueJour: r3(v.q / N),
+        prixRealise: v.q > 0 ? euros(v.valeur / v.q) : null,
+        coutComplet: v.q > 0 ? euros((v.valeur - resultat) / v.q) : null,
+        coutPnj: pnj.length ? euros(pnj.reduce((a, x) => a + x.coutUnitaire, 0) / pnj.length) : null,
+        prixDepart: euros((R.prixDepart[rb2.villeBanc] || {})[produit] || 0),
+        capitalSite: euros(site.valeurConstruction || 0),
+        capaciteJour: rb2.def.capaciteJour,
+        partDemandeVille: demande > 0 ? r3(rb2.def.capaciteJour / demande) : null,
+      };
+    }
+    // Spéculateur sur événements (tour 3) : chacun de ses paris (ouverture → sortie), pour décomposer son résultat.
+    let paris = null;
+    if (Array.isArray(rb2.trace)) {
+      paris = [];
+      const ouverts = {};
+      for (const t of rb2.trace) {
+        if (t.ouvre) ouverts[t.ouvre] = t;
+        else if (t.sort) {
+          const o = ouverts[t.sort] || {};
+          paris.push({ produit: t.sort, evenement: o.ev || null, gain: r3(t.prix / t.cout - 1), servi: r3(o.q ? t.stock / o.q : 1), heures: o.h != null ? t.h - o.h : null, finEvenement: t.fini });
+          delete ouverts[t.sort];
+        } else if (t.ignore) paris.push({ produit: t.ignore, evenement: t.ev, ignore: true });
+        else if (t.abandon) { const o = ouverts[t.abandon] || {}; paris.push({ produit: t.abandon, evenement: o.ev || null, abandon: true }); delete ouverts[t.abandon]; }
+      }
+      for (const o of Object.values(ouverts)) paris.push({ produit: o.ouvre, evenement: o.ev, enCours: true });
+    }
     resRobots.push({
-      nom, metier: rb2.metier, filiere: rb2.filiere || null, ville: rb2.villeBanc, type: rb2.type || null, installe, raisonNonInstalle: inst.raison, finEntreprise,
+      nom, metier: rb2.metier, filiere: rb2.filiere || null, economie, paris, ville: rb2.villeBanc, type: rb2.type || null, installe, raisonNonInstalle: inst.raison, finEntreprise,
       capital: euros(capital), final: euros(final), rendement: r3(rendement), rendementAnnuel: r3(rendement * 365 / N), volatilite: r3(ecartType(variations)),
       decomposition: {
         postes: Object.fromEntries(Object.entries(s.postes).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([p, v]) => [p, euros(v)])),

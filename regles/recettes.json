@@ -26,7 +26,7 @@
       "entrees": { "carburant": 0.01 }, "electriciteKWh": 3, "salaireParUnite": 1200,
       "description": "Tir de mines, chargement par pelleteuse et concassage de la pierre." },
     { "id": "sabliere", "nom": "Sablière", "agent": "Sablière", "sortie": "sable",
-      "entrees": { "carburant": 0.01 }, "salaireParUnite": 1000,
+      "entrees": { "carburant": 0.01 }, "salaireParUnite": 680,
       "description": "Extraction de sable et de graviers à la pelle mécanique, puis criblage." },
     { "id": "raffinage", "nom": "Raffinage", "agent": "Raffinerie", "sortie": "carburant",
       "entrees": { "petrole": 0.85 }, "electriciteKWh": 3, "salaireParUnite": 500,

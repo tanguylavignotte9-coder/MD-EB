@@ -78,6 +78,50 @@ function coutRecetteDepart(r, rec, ville) {
 }
 
 /*
+ * Facteurs du prix d'un emplacement (immobilier.json) : taille de la ville, revenu, et une petite
+ * variation propre à l'emplacement n° `numero` (sans numéro : la variation MOYENNE, celle d'un
+ * emplacement « type » de la ville). Partagé par l'immobilier des joueurs et le loyer des PNJ.
+ */
+function facteursEmplacement(r, ville, numero = null) {
+  const I = r.parametres.immobilier;
+  const taille = (ville.population / I.populationReference) ** I.exposantTaille;
+  const variation = numero === null ? I.variationMin + I.variationAmplitude / 2 : I.variationMin + I.variationAmplitude * (((numero * 37) % 11) / 10);
+  return { taille, revenu: ville.revenuRelatif, variation, total: taille * ville.revenuRelatif * variation };
+}
+
+/*
+ * Charges fixes journalières d'un établissement de k « sites de joueur » de ce type, dans cette ville
+ * (centimes par jour), avec les prix `prix` (prix[ville][produit]) pour les matériaux :
+ *   - entretien : l'usure typique remise à neuf (matériaux et main-d'œuvre, usure.js) ;
+ *   - frais : assurances, taxes locales (pnj.fraisFixesParJour de la valeur des travaux) ;
+ *   - loyer (tour d'équilibrage n° 3) : k emplacements de la ville, au loyer d'un emplacement type
+ *     (même prix qu'un joueur), versé aux habitants ;
+ *   - amortissement (tour 3) : la valeur de construction (travaux + matériaux) de k sites, étalée sur la
+ *     durée d'amortissement du type de site, comme pour un joueur. Ce n'est pas une dépense : c'est le
+ *     capital à reconstituer, compté dans le coût de revient (donc dans le prix) ; l'argent ainsi gagné
+ *     revient aux propriétaires (les habitants) en dividendes.
+ * Avant le tour 3, les établissements PNJ ne payaient ni emplacement ni capital : un avantage sur les
+ * joueurs (jusqu'à 13 % du prix de la betterave, 7 % de celui du bétail).
+ */
+function chargesFixesJour(r, site, villeId, k, prix) {
+  const U = r.parametres.usure;
+  const usureJour = (U.parJourRepos + U.parJourActivite * U.utilisationTypique) * site.usureFacteur;
+  let remiseANeuf = site.construction.cout * U.coutPartConstruction;
+  let valeur = site.construction.cout;
+  for (const [m, q] of Object.entries(site.construction.materiaux || {})) {
+    remiseANeuf += q * U.materiauxPartConstruction * prix[villeId][m];
+    valeur += q * prix[villeId][m];
+  }
+  const emp = r.immobilier.emplacements[site.emplacement];
+  return {
+    entretien: k * usureJour * remiseANeuf,
+    frais: k * site.construction.cout * r.parametres.pnj.fraisFixesParJour,
+    loyer: k * emp.loyerJour * facteursEmplacement(r, r.villeParId[villeId]).total,
+    amortissement: k * valeur / (site.amortissementAns * 365),
+  };
+}
+
+/*
  * Définition d'un établissement PNJ : e = { ville, recette, jour (production visée par jour),
  * taille (capacité nominale par jour, facultative), poids, local, id (facultatif) }.
  * P5 : k = nombre de « sites de joueur » équivalents (production ÷ capacité d'un site du type
@@ -87,7 +131,6 @@ function coutRecetteDepart(r, rec, ville) {
  */
 function definirEtablissement(r, e) {
   const P = r.parametres.producteurs;
-  const U = r.parametres.usure;
   const pasJ = r.pasParJour;
   const rec = r.recetteParId[e.recette];
   const v = r.villeParId[e.ville];
@@ -96,22 +139,26 @@ function definirEtablissement(r, e) {
   const coutU = coutRecetteDepart(r, rec, e.ville);
   const site = r.siteDeRecette[rec.id];
   const k = Math.max(1, parJour / site.capaciteJour);
-  const usureJour = (U.parJourRepos + U.parJourActivite * U.utilisationTypique) * site.usureFacteur;
-  let remiseANeuf = site.construction.cout * U.coutPartConstruction;
-  for (const [m, q] of Object.entries(site.construction.materiaux || {})) remiseANeuf += q * U.materiauxPartConstruction * r.prixDepart[e.ville][m];
-  const entretienJour = k * usureJour * remiseANeuf;
-  const fraisFixesJour = k * site.construction.cout * r.parametres.pnj.fraisFixesParJour;
+  const ch = chargesFixesJour(r, site, e.ville, k, r.prixDepart);
+  const entretienJour = ch.entretien;
+  const fraisFixesJour = ch.frais;
+  const parU = (x) => (parJour > 0 ? x / parJour : 0);
   const def = {
     id: e.id || `pnj:${e.ville}:${rec.id}`, genre: rec.centrale ? 'centrale' : 'etablissement', ville: e.ville, recette: rec.id, produit: rec.sortie,
     nom: e.nom || `${rec.agent} de ${v.nom}`, poids: e.poids, local: Boolean(e.local),
     siteType: site.id, k,
     provisionParUnite: parJour > 0 ? (entretienJour + fraisFixesJour) / parJour : 0,
     fraisFixesJour: Math.round(fraisFixesJour),
+    // Tour 3 : loyer (payé chaque jour aux habitants, × l'échelle du site) et amortissement (dans le coût de revient).
+    loyerJour: Math.round(ch.loyer),
+    loyerParUnite: parU(ch.loyer),
+    amortissementJour: Math.round(ch.amortissement),
+    amortissementParUnite: parU(ch.amortissement),
     demandeJour: parJour,
     capaciteParPas: ((e.taille || parJour) / pasJ) * facteur,
     cibleStock: rec.centrale ? 0 : (parJour / 24) * (r.ressourceParId[rec.sortie].pertesParJour > P.seuilPerissableParJour ? P.stockCibleHeuresPerissables : P.stockCibleHeures),
     ciblesIntrants: {},
-    tresorerieCible: Math.round(parJour * (coutU + (parJour > 0 ? (entretienJour + fraisFixesJour) / parJour : 0)) * facteur * P.tresorerieJours),
+    tresorerieCible: Math.round(parJour * (coutU + parU(entretienJour + fraisFixesJour + ch.loyer)) * facteur * P.tresorerieJours),
   };
   for (const [i, q] of Object.entries(rec.entrees)) def.ciblesIntrants[i] = (parJour / 24) * P.intrantsCibleHeures * q;
   return def;
@@ -266,7 +313,23 @@ function deriverMonde(r) {
 
   // --- 4. Prix de départ, de l'amont vers l'aval ------------------------------------------------
   // Électricité : prix de gros = coût de la centrale « marginale » à charge moyenne (voir reseau.js).
-  const prix = {};
+  // Tour 3 : deux passes. La première donne le prix des matériaux (béton, acier, planches) ; la seconde
+  // ajoute au coût de chaque établissement ses charges fixes par unité (entretien, frais, loyer,
+  // amortissement : chargesFixesJour), évaluées avec ces prix. Le prix de départ est ainsi celui que
+  // l'établissement demandera dès le premier pas (coût de revient complet + marge).
+  let prix = {};
+  let fixesParUnite = new Map(); // établissement → charges fixes par unité (vide à la première passe)
+  for (let passePrix = 0; passePrix < 2; passePrix += 1) {
+  if (passePrix === 1) {
+    for (const e of etablissements) {
+      const rec = r.recetteParId[e.recette];
+      const site = r.siteDeRecette[rec.id];
+      if (rec.centrale || !site || !(e.jour > 0)) continue;
+      const ch = chargesFixesJour(r, site, e.ville, Math.max(1, e.jour / site.capaciteJour), prix);
+      fixesParUnite.set(e, (ch.entretien + ch.frais + ch.loyer + ch.amortissement) / e.jour);
+    }
+  }
+  prix = {};
   for (const v of r.villes) prix[v.id] = {};
   const produitsAmontAval = [...produitsAvalAmont].reverse();
   const coutRecette = (rec, ville) => {
@@ -306,7 +369,7 @@ function deriverMonde(r) {
       const ici = etablissements.filter((e) => e.ville === v.id && e.produit === p.id && e.jour > 0);
       let best = null;
       for (const e of ici) {
-        const c = coutRecette(r.recetteParId[e.recette], v.id) * (1 + P.margeCible);
+        const c = (coutRecette(r.recetteParId[e.recette], v.id) + (fixesParUnite.get(e) || 0)) * (1 + P.margeCible);
         if (best === null || c < best) best = c;
       }
       if (importations[v.id][p.id]) {
@@ -331,6 +394,7 @@ function deriverMonde(r) {
       if (best === null) best = secu[v.id] || (p.exterieur ? prixImport(p, X.margeSecurite) : 1);
       prix[v.id][p.id] = Math.max(1, Math.round(best));
     }
+  }
   }
 
   // --- 5. Définitions des agents PNJ ------------------------------------------------------------
@@ -602,4 +666,4 @@ function deriverBesoinsEmplacements(r) {
   r.besoinsEmplacementsPnj = b;
 }
 
-module.exports = { deriverMonde, villesCommerce, vehiculePnj, unitesParVehicule, fretUnitaire, definirEtablissement };
+module.exports = { deriverMonde, villesCommerce, vehiculePnj, unitesParVehicule, fretUnitaire, definirEtablissement, facteursEmplacement, chargesFixesJour };

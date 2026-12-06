@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { Simulation } = require('../server/moteur/simulation');
+const { Simulation, VERSION_ETAT } = require('../server/moteur/simulation');
 const argent = require('../server/moteur/argent');
 const matiere = require('../server/moteur/matiere');
 const lieux = require('../server/moteur/lieux');
@@ -239,7 +239,7 @@ test('migration d\'une partie v0.3.0 : comptes, entreprises, sites, véhicules e
   const vehicules = Object.keys(etat.vehicules).sort();
   const emplacements = Object.keys(etat.emplacements).length;
   const sim = new Simulation(R, etat);
-  assert.equal(sim.etat.version, 5);
+  assert.equal(sim.etat.version, VERSION_ETAT);
   assert.equal(somme(sim.etat), avant, 'pas un centime créé ni détruit');
   assert.equal(argent.masseMonetaire(sim.etat), masseAvant);
   assert.equal(argent.soldeTheorique(sim.etat), soldeAvant, 'aucune écriture de création ou destruction');

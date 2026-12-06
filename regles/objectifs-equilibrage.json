@@ -132,7 +132,7 @@
     {
       "id": "prix.recuperation",
       "nom": "Prix : retour à la normale après un événement",
-      "explication": "Après la fin d'un événement, chaque marché qu'il a touché revient dans ±tolerance de son niveau d'avant l'événement (moyenne des 7 jours précédant le début) en moins de joursMax jours. Les marchés qui ne s'étaient pas écartés de plus de tolerance ne comptent pas.",
+      "explication": "Après la fin d'un événement, chaque marché qu'il a touché revient dans ±tolerance de son niveau NORMAL en moins de joursMax jours. Niveau normal = moyenne des 7 derniers jours où le marché n'était touché par aucun événement (ni pendant, ni en récupération ; à défaut le prix de départ) : une référence gonflée par un autre événement ne fait plus de faux « retour lent » (tour 3). Un retour interrompu par un autre événement sur ce marché n'est pas jugé. Les marchés qui ne s'étaient pas écartés de plus de tolerance du niveau normal ne comptent pas.",
       "tolerance": 0.15,
       "joursMax": 14,
       "decision": "mediane",

@@ -26,6 +26,12 @@
  *      se traduit par un délestage à Limoges, Brest ou Nice (tour d'équilibrage n° 2 ; avant, ces jours
  *      étaient comptés « hors événement », comme un défaut structurel) ;
  *   5. RÉCUPÉRATION : les (ville, produit) directs ou indirects, pendant `joursRecuperation` jours après la fin.
+ *
+ * NIVEAU NORMAL d'un marché avant un événement (tour d'équilibrage n° 3, `referencePropre`) : la moyenne
+ * des derniers jours où ce marché n'était sous l'influence d'AUCUN événement (ni direct, ni indirect, ni en
+ * récupération). Avant, on prenait les 7 jours précédant l'événement, même si un autre événement gonflait
+ * déjà le prix : le béton de Grenoble, à 94 € pour un prix de départ de 91 €, était jugé « jamais revenu »
+ * parce que son niveau « d'avant » (156 €) venait d'un boom immobilier et d'une grève des dockers.
  */
 
 const { J } = require('../constantes');
@@ -128,6 +134,8 @@ function etiqueter(R, evenements, debutsJours, P) {
     while (lo < hi) { const m = (lo + hi + 1) >> 1; if (debutsJours[m] <= t) lo = m; else hi = m - 1; }
     return lo;
   };
+  const intervalles = new Map(); // cle → [{ id, d1, d2, fin }] : jours actifs d1..d2, récupération jusqu'à fin
+  const noterIntervalle = (cle, x) => { let l = intervalles.get(cle); if (!l) { l = []; intervalles.set(cle, l); } l.push(x); };
   const poser = (cle, d, code, id) => {
     if (d < 1 || d > N) return;
     let tab = tables.get(cle);
@@ -141,6 +149,9 @@ function etiqueter(R, evenements, debutsJours, P) {
     const d1 = Math.max(1, jourDe(ev.debutT));
     const d2 = Math.min(N, jourDe(ev.finT - 1));
     jours[ev.id] = [d1, d2];
+    const iv = { id: ev.id, d1, d2, fin: Math.min(N, d2 + (P.joursRecuperation || 0)) };
+    for (const cle of z.direct) noterIntervalle(cle, iv);
+    for (const cle of z.indirect) noterIntervalle(cle, iv);
     for (let d = d1; d <= d2; d++) {
       for (const cle of z.direct) poser(cle, d, CODES.direct, ev.id);
       for (const cle of z.indirect) poser(cle, d, CODES.indirect, ev.id);
@@ -158,7 +169,28 @@ function etiqueter(R, evenements, debutsJours, P) {
     zones,
     jours,
     jourDe,
+    // Le marché est-il, ce jour-là, sous l'influence d'un événement (récupération comprise) ?
+    influence: (cle, d) => (intervalles.get(cle) || []).some((x) => d >= x.d1 && d <= x.fin),
+    // Un AUTRE événement que `id` est-il en cours (direct ou indirect, sans la récupération) sur ce marché ce jour-là ?
+    autreEnCours: (cle, d, id) => (intervalles.get(cle) || []).some((x) => x.id !== id && d >= x.d1 && d <= x.d2),
   };
 }
 
-module.exports = { etiqueter, zone, produitsDirects, J };
+/*
+ * Niveau normal d'un marché avant le jour d1 : moyenne des `joursRef` derniers jours (au plus `reculMax`
+ * jours en arrière, jamais avant le jour `debut`) où le marché n'était sous l'influence d'aucun événement.
+ *   prixDe(d) → prix du jour d (NaN si aucun échange) ; libre(d) → true si aucun événement ne l'influence.
+ * Retourne { niveau, jours } ou null si aucun jour « propre » n'est trouvé.
+ */
+function referencePropre(prixDe, libre, d1, { joursRef = 7, reculMax = 60, debut = 1 } = {}) {
+  const xs = [];
+  for (let d = d1 - 1; d >= Math.max(debut, d1 - reculMax) && xs.length < joursRef; d--) {
+    if (!libre(d)) continue;
+    const x = prixDe(d);
+    if (!Number.isNaN(x) && x != null) xs.push(x);
+  }
+  if (!xs.length) return null;
+  return { niveau: xs.reduce((a, b) => a + b, 0) / xs.length, jours: xs.length };
+}
+
+module.exports = { etiqueter, zone, produitsDirects, referencePropre, J };

@@ -47,9 +47,10 @@ const liquidation = require('./liquidation');
 const cessions = require('./cessions');
 const societes = require('./societes');
 const { ecrireChemin } = require('../regles');
+const { chargesFixesJour } = require('../derivation');
 const { EPS_FIN } = require('../constantes');
 
-const VERSION_ETAT = 5;
+const VERSION_ETAT = 6;
 
 // Structures ajoutées en P2 (création d'un monde, ou migration d'un monde de P1).
 function ajouterStructuresP2(regles, etat) {
@@ -297,6 +298,27 @@ function migrerV4(regles, etat) {
 }
 
 /*
+ * Migration de la version 5 vers la version 6 (tour d'équilibrage n° 3) : les établissements PNJ paient
+ * le loyer de leurs emplacements et amortissent leur site. Les établissements du monde de départ sont
+ * redérivés des règles (rien à faire) ; ceux que les sociétés ont créés en cours de partie sont gardés
+ * dans etat.defsDyn : on leur ajoute ces charges, calculées comme à leur création. Rien d'autre ne change
+ * (aucun argent créé ni détruit : le premier loyer sera payé au pas suivant).
+ */
+function migrerV5(regles, etat) {
+  for (const def of Object.values(etat.defsDyn || {})) {
+    if (def.genre !== 'etablissement' && def.genre !== 'centrale') continue;
+    const site = regles.siteParId[def.siteType];
+    const ch = chargesFixesJour(regles, site, def.ville, def.k, regles.prixDepart);
+    const parU = (x) => (def.demandeJour > 0 ? x / def.demandeJour : 0);
+    def.loyerJour = Math.round(ch.loyer);
+    def.loyerParUnite = parU(ch.loyer);
+    def.amortissementJour = Math.round(ch.amortissement);
+    def.amortissementParUnite = parU(ch.amortissement);
+  }
+  etat.version = 6;
+}
+
+/*
  * Réglages de l'administrateur (regles/reglages.json) : les valeurs modifiées en jeu sont gardées
  * dans etat.reglages et appliquées par-dessus regles/parametres.json. On repart toujours des
  * valeurs du fichier, pour qu'un réglage annulé revienne bien à sa valeur d'origine.
@@ -322,6 +344,7 @@ class Simulation {
     if (this.etat.version === 2) migrerV2(regles, this.etat);
     if (this.etat.version === 3) migrerV3(regles, this.etat);
     if (this.etat.version === 4) migrerV4(regles, this.etat);
+    if (this.etat.version === 5) migrerV5(regles, this.etat);
     // P5 : les sociétés PNJ ajoutent et retirent des établissements en cours de partie : ce monde a sa propre copie des listes.
     this.regles = societes.reglesDuMonde(regles, this.etat);
     if (this.etat.version !== VERSION_ETAT) throw new Error(`Version de sauvegarde inconnue (${this.etat.version})`);
@@ -679,4 +702,4 @@ class Simulation {
   }
 }
 
-module.exports = { Simulation };
+module.exports = { Simulation, VERSION_ETAT };

@@ -64,7 +64,7 @@ function creerRobotsGrille(sim, g) {
   }
   for (const r of liste) {
     r.ville = r.ville || r.ent && r.ent.siege;
-    if (r.metier === 'producteur' && !r.site) nonInstalles.push(`${r.pseudo} (plus d'emplacement libre)`);
+    if ((r.metier === 'producteur' || r.metier === 'speculateur') && !r.site) nonInstalles.push(`${r.pseudo} (plus d'emplacement libre)`);
   }
   return { robots: ajouterEntretien(Object.fromEntries(liste.map((r) => [r.pseudo, r]))), nonInstalles, nonViables };
 }

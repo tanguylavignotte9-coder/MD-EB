@@ -13,7 +13,7 @@ const http = require('node:http');
 
 const cfg = require('../server/banc/config');
 const { preparerRegles } = require('../server/banc/monde');
-const { etiqueter, zone } = require('../server/banc/etiquetage');
+const { etiqueter, zone, referencePropre } = require('../server/banc/etiquetage');
 const { evaluer } = require('../server/banc/analyse');
 const { comparer, comparaisonMarkdown } = require('../server/banc/comparaison');
 const { empreinteRegles } = require('../server/banc/empreinte');
@@ -93,6 +93,33 @@ test('banc : étiquetage hors / direct / indirect / récupération', () => {
   if (voisine) assert.strictEqual(lab.etiquette(`${voisine.id}|carburant`, 2).etiquette, 'indirect');
   const loin = R.villes.find((v) => R.distances.marseille[v.id] > 600);
   assert.strictEqual(lab.etiquette(`${loin.id}|carburant`, 2).etiquette, 'hors');
+});
+
+test('banc : niveau normal d\'un marché = derniers jours sans aucun événement (tour 3)', () => {
+  // Cas du tour 2 : béton à Grenoble, prix de départ 91 €, gonflé à 156 € par un boom immobilier
+  // juste avant une grève des transports ; après la grève, il revient à 94 € et était jugé « jamais revenu ».
+  const R = chargerRegles();
+  const J = 86400000;
+  const N = 40;
+  const debuts = [0]; for (let d = 1; d <= N + 1; d++) debuts.push(d * J);
+  const boom = R.evenements.find((e) => e.id === 'boom-immobilier');
+  const greve = R.evenements.find((e) => e.id === 'greve-transports');
+  const evs = [
+    { id: 'boom', type: boom.id, villes: ['grenoble'], effets: boom.effets, debutT: 10 * J, finT: 20 * J },
+    { id: 'greve', type: greve.id, villes: [], effets: greve.effets, debutT: 20 * J, finT: 25 * J },
+  ];
+  const P = { profondeurAval: 2, rayonKm: 250, amont: false, joursRecuperation: 3 };
+  const lab = etiqueter(R, evs, debuts, P);
+  const prix = (d) => (d >= 10 && d < 20 ? 156 : 91 + (d > 25 ? 3 : 0));
+  const cle = 'grenoble|beton';
+  const ref = referencePropre(prix, (d) => !lab.influence(cle, d), lab.jours.greve[0]);
+  assert.strictEqual(ref.niveau, 91); // pas 156 : les jours du boom sont exclus
+  assert.ok(Math.abs(94 / ref.niveau - 1) <= 0.15); // 94 € est donc revenu à la normale
+  // L'ancienne référence (7 jours avant) aurait pris 156.
+  assert.ok(lab.influence(cle, 15) && !lab.influence(cle, 5) && !lab.influence(cle, 30));
+  assert.ok(lab.autreEnCours(cle, 21, 'boom') && !lab.autreEnCours(cle, 21, 'greve'));
+  // Aucun jour propre : null (l'appelant prend le prix de départ).
+  assert.strictEqual(referencePropre(prix, () => false, 20), null);
 });
 
 test('banc : un événement électrique local touche l\'électricité de toutes les villes (réseau maillé)', () => {

@@ -108,7 +108,7 @@ Diagnostics ajoutés au tour d'équilibrage n° 1 :
   - les robots exclus, avec la graine et la raison ;
   - les robots ruinés en cours de passage. Ils restent comptés : l'installation se juge à la création du monde, pour chaque graine.
 - **Retour lent des prix** : `joursMax` jours après la fin d'un événement, pour les marchés qu'il visait et qui ne sont pas revenus, le banc capture :
-  - le prix et le niveau d'avant ;
+  - le prix et le niveau normal du marché (depuis le tour 3, voir plus bas) ;
   - les meilleures offres, avec le **coût du stock de chaque vendeur** ;
   - l'offre totale et le nombre de vendeurs ;
   - les **sites PNJ du produit fermés pendant l'événement**, et ceux remis en service depuis.
@@ -133,6 +133,13 @@ Diagnostics ajoutés au tour d'équilibrage n° 2 :
   - ravitaillements par la route.
 - **Lieu du pire jour des essentiels** hors événement : produit, ville, jour, graine, et événements en cours ailleurs ce jour-là.
 
+Diagnostics ajoutés au tour d'équilibrage n° 3 :
+
+- **Niveau normal** d'un marché, référence du retour des prix après un événement : moyenne de ses 7 derniers jours sans **aucune** influence d'événement (ni pendant, ni récupération), à défaut le prix de départ. Avant, c'était la moyenne des 7 jours précédant le début, même gonflée par un autre événement : de faux « retours lents ». Un retour interrompu par un autre événement sur le même marché n'est pas jugé. La section « Prix » compte les faux positifs de l'ancienne référence.
+- **Économie des producteurs par filière** (section « Métiers ») : prix réalisé ÷ prix de départ, ÷ coût complet du robot, ÷ coût de revient du PNJ local ; capital du site ; capacité du site ÷ demande de la ville ; rotation du capital ; rendement. Pour séparer un problème de coûts d'un problème de débouchés.
+- **Paris du spéculateur sur événements** (section « Métiers ») : par événement et produit, nombre de paris, gain à la sortie, part de l'achat servie, durée, paris ignorés (le robot ne rejoue pas un pari qui a peu rapporté) et abandonnés.
+- **Cases non viables** : aussi quand personne n'achète le produit dans la ville (ni habitants, ni distributeur qui s'y fournit, ni douane). Un spéculateur qui ne trouve pas de local pour sa réserve est « non installé ».
+
 ### Hors événement, pendant, récupération
 
 Chaque mesure (ville × produit × jour) est étiquetée : **direct** (l'événement la vise), **indirect** (par ricochet), **récupération** (les `joursRecuperation` jours après la fin), sinon **hors**. La règle (réglable dans `regles/objectifs-equilibrage.json`, section `propagation`) : produits directs = ceux que les effets de l'événement nomment ; indirect = l'aval de la filière sur `profondeurAval` étages (l'électricité compte comme intrant) et les villes à moins de `rayonKm` km ; `amont` ajoute les intrants ; `electriciteNationale` : un événement qui touche l'électricité rend l'électricité et son aval « indirects » dans toutes les villes, car le réseau est maillé. Un problème **hors** événement est **structurel** : c'est là qu'il faut chercher d'abord.
@@ -145,6 +152,7 @@ Chaque mesure (ville × produit × jour) est étiquetée : **direct** (l'événe
 4. **Vérifier l'effet annoncé**, et les effets de bord (comparaison : objectifs dégradés, problèmes apparus).
 5. Seulement alors, reporter la valeur dans `regles/`, refaire un passage complet et **noter le tout dans `docs/JOURNAL-EQUILIBRAGE.md`** (hypothèse, changement, effet attendu, effet mesuré, passages).
 6. Toujours un passage **référence sans événement** à côté : il sépare ce qui est structurel de ce qui vient des événements.
+7. **Un essai court ne s'extrapole pas par un facteur.** Les frais de démarrage pèsent lourd sur 10 ou 45 jours ; l'écart avec l'année est plutôt un **décalage** (tour 2 : transporteurs à +65 %/an sur 10 jours, +129 % sur l'année ; l'essai à −3,5 % a donné +58,9 % sur l'année, pas « ×2 »). Pour prévoir, mesurer ce décalage sur un passage connu.
 
 ## Premier passage « standard » (procédure)
 

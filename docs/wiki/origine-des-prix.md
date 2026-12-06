@@ -13,6 +13,9 @@ Chaque producteur PNJ calcule son **coût de revient** pour une unité :
 | Achat hors simulation | pour les importations (pétrole brut, grains, grumes) |
 | Transport | distance × coût au km, depuis la région productrice la plus proche |
 | Taxe | l'accise sur les carburants |
+| Entretien et usure | provisionnés, voir [L'usure et l'entretien](wiki:l-usure-et-l-entretien) |
+| Loyer | celui de ses emplacements : un établissement grand comme k sites de joueur paie k loyers de sa ville, **versés aux habitants**, comme vous |
+| Amortissement | la valeur de construction de ses sites (travaux et matériaux) étalée sur leur durée de vie, comme pour vos sites |
 
 Son **prix demandé** = coût de revient × (1 + marge de 10 %) × **correction selon le stock** :
 

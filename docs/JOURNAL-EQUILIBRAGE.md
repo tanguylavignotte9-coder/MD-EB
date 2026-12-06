@@ -17,6 +17,94 @@ Registre de **chaque** changement d'équilibrage, dans l'ordre. Règle : une hyp
 
 ## Registre
 
+### 2026-12-06 — Bilan du tour 2 (passage « tour 2 - fret beton robots »)
+
+Passage : beta, commit `18ac888`, complet, grille de robots, graines 1 à 5, 365 jours.
+
+| Changement du tour 2 | Attendu | Mesuré | Verdict |
+|---|---|---|---|
+| Fret par enchère (transporteurs) | 0 à +40 %/an | **+58,9 %/an**, homogène (+57 à +75 % selon les villes) | Dans la cible (20–80 %). **Gardé** |
+| Robot producteur (ravitaillement, embauche, plancher) | plus de −100 % « mal joués » | robots à −100 % : de plus de 40 à **1** (papier-emballages à Marseille, liquidé à chaque graine) ; 20 cases non viables écartées | **Gardé**. Le dernier cas est expliqué au tour 3 (personne n'achète d'emballages à Marseille) |
+| Béton (diagnostic) | médiane −5 à +25 % | **−4 %**, Paris **−25 %** | Amélioré, pas résolu : voir « Tour 3, A » |
+| Spéculateur « événements » sur tous les produits | au-dessus de 0 % | **+0,0 %** | Pas résolu : voir « Tour 3, B » |
+| Étiquetage de l'électricité (réseau maillé) | pire jour des essentiels hors événement > 80 % | **85,3 %** | **Gardé** |
+| Monde sans événement | métiers équilibrés | rapport des métiers **1,04** | **Gardé** |
+
+**Pourquoi le transport dépasse la prévision (+58,9 % contre 0 à +40 %).** La prévision venait des essais de 10 jours (+2 % et −9 %/an), corrigés par « le 10 jours sous-estime l'année d'environ ×2 » (ancien code : +65 % sur 10 jours, +129 % sur l'année). Cette correction était fausse dans sa forme : l'écart entre 10 jours et un an n'est pas un **facteur** mais un **décalage** d'environ +64 points (frais de démarrage : location des camions dès le premier jour, premiers trajets à vide pour se placer, peu de lots les premiers jours, le tout annualisé sur 10 jours). Doubler un résultat proche de zéro donne encore zéro ; ajouter le décalage donne −3,5 + 64 ≈ **+60 %**, ce qui est le résultat mesuré. Rien à corriger dans le jeu ; la leçon va dans la méthode : un essai court se corrige par un décalage mesuré sur un passage connu, pas par un facteur.
+
+### 2026-12-06 — Tour 3, 1 : retour des prix après un événement (qualité de la mesure)
+
+- **Problème** : 826 retours « trop lents » et 170 « jamais revenus ». Exemple du rapport : béton à Grenoble « jamais revenu » à 94 € contre 156 € « avant », alors que son prix de départ est 91 € et que les habitants sont servis à 100 %.
+- **Cause** : le « niveau d'avant » était la moyenne des 7 jours précédant le début, **même pendant un autre événement** ou sa récupération (à Grenoble : boom immobilier puis grève des dockers). Le prix revenait à la normale, mais pas au niveau gonflé.
+- **Changement (banc seulement, aucun effet sur le jeu)** : référence = **niveau normal** du marché = moyenne de ses 7 derniers jours sans **aucune** influence d'événement (ni pendant, ni dans la fenêtre de récupération ; 60 jours en arrière au plus, après les jours de mise en route), à défaut le prix de départ (`server/banc/etiquetage.js`, `referencePropre`). Un retour **interrompu** par un autre événement sur le même marché n'est plus jugé (le retard ne lui est plus attribuable). Le diagnostic des retours lents (`execution.js`) utilise la même référence. Le rapport donne, pour chaque passage, les deux comptes (ancienne et nouvelle référence) et le nombre de faux positifs (jamais écartés du niveau normal, interrompus, « jamais revenus »). Test : le cas Grenoble (boom puis grève) donne bien le niveau normal d'avant le boom.
+- **Mesure ici** (50 jours, 1 graine, événements ×2, sans robots) : 262 couples (événement, marché) ; 198 jugés « écartés » avec l'ancienne référence, 226 avec la nouvelle. **36** n'étaient écartés que d'une référence déformée (faux écarts), **64** étaient vraiment écartés de leur niveau normal mais masqués par une référence déjà déformée (faux calmes), **53** retours interrompus par un autre événement. Aucun retour trop lent dans les deux cas sur 50 jours.
+- **Non mesurable ici** : combien des 826 et des 170 disparaissent. Il faut les données du passage annuel (le PC de jeu). La ligne « Niveau de référence du retour » du prochain rapport le donne directement.
+- **Décision** : appliqué (outil de mesure, pas une règle du jeu).
+
+### 2026-12-06 — Tour 3, A : les établissements PNJ paient leur emplacement et leur capital
+
+- **Problème** : écart de rendement entre filières, de −18 % (papier-emballages) à +139 % (sable-verre) ; béton −4 % (Paris −25 %).
+- **Cause 1 (règle « mêmes règles pour tous » non tenue)** : un établissement PNJ du socle occupait une zone industrielle **gratuite**, sur un seul emplacement quelle que soit sa taille (k sites de joueur), et ne comptait pas l'amortissement de sa construction. Seuls les concurrents PNJ payaient un loyer. Son prix (coût × (1 + marge)) ignorait donc le coût du capital qu'un joueur, lui, paie.
+- **Changement (mécanisme)** :
+  - Loyer : k emplacements de la ville, au loyer d'un emplacement type de sa taille (variation moyenne), **versé aux habitants** comme le loyer d'un joueur (`pnj-sites.payerLoyer`, flux interne « loyers ») ; pas de loyer pendant un chantier ni après l'abandon ; au plus un jour d'arriéré.
+  - Amortissement : k × (coût de construction + matériaux au prix de départ) ÷ (durée de vie × 365) par jour.
+  - Les deux entrent dans le **coût de revient** (infobulle du prix PNJ : deux lignes de plus), donc dans le prix, le plancher, la marge lissée (agrandir, fermer) et la marge attendue d'une reprise.
+  - Prix de départ (`derivation.js`) : deuxième passe qui ajoute les charges fixes par unité (entretien, frais, loyer, amortissement) avant la marge. La trésorerie de départ couvre aussi le loyer.
+  - Migration de l'état v5 → v6 : les établissements créés en partie reçoivent ces champs (test).
+- **Correction liée (cohérence d'une règle existante)** : `recettes.sabliere.salaireParUnite` **1000 → 680** c. Convention : le salaire PNJ par unité ≈ salaire d'un joueur à plein effectif ÷ 0,85. Depuis que P5 a relevé la capacité de la sablière (65 → 95 t/j), son ratio était tombé à 0,58 (les autres : 0,79 à 0,9) ; le sable PNJ était surpayé. Test ajouté sur la convention pour tous les sites.
+- **Correction liée (robots, pas le jeu)** : une case de la grille est « non viable » si personne n'achète le produit dans la ville (ni habitants, ni distributeur qui s'y fournit, ni douane qui exporte). Seule la cartonnerie de Marseille est concernée : elle produisait dans le vide, d'où le −100 % de chaque graine.
+- **Effet sur la masse monétaire** : le loyer est un transfert interne (entreprises PNJ → habitants), **≈ 744 000 €/jour** (4,3 % des salaires, 2,2 % des achats des habitants) ; il ne crée ni ne détruit d'argent. Masse au jour 1 : 574,9 → 585,2 M€ (+1,8 % : trésorerie de départ des PNJ un peu plus haute). Dérive J15 → J45 (pilotes de 45 jours, 2 graines) : −2,2 / −2,7 % avant, −1,8 / −3,4 % après : pas d'écart au-delà du bruit.
+- **Effet sur les prix de départ** (moyenne des villes) : céréales +7 %, betterave +2,5 % (Paris +20,5 %), **sable −11 %** (salaire de la sablière), farine +8,7 %, pâte à papier +8,5 %, emballages +9,6 %, acier +8,2 %, ciment +6,9 %, pain +5,2 % (Paris +9,2 %), viande +10,1 %, fromage +8 %, sucre +10,2 %, vin +8,7 %, meubles +4,9 %, électroménager +6,3 %, béton +4,1 % (Paris +9,4 %), carburant +0,8 %, plastique +1,6 %, électricité 0. Part (loyer + amortissement) dans le prix d'un PNJ : betterave 11,5 %, sable 9,9 %, bétail et raisin 6,7 %, lait 6,1 %, calcaire 5,9 %, céréales 4,8 %… carburant 0,2 %.
+- **Analyse par filière** (calcul statique à partir des règles, robot à pleine capacité aux prix de départ ; puis pilotes de 45 jours) :
+
+  | Filière | Site débutant | Capacité / demande de la ville | Marge complète du joueur | Capital du site | Rendement statique (capital 99 k€) | Rendement mesuré (tour 2, 365 j) |
+  |---|---|---|---|---|---|---|
+  | sable-verre | sablière | 4 à 32 % | 19–20 % | 56 k€ | 73–77 %/an | **+139 %** |
+  | lait-fromage | fromagerie (Rennes) | 3 % | 15 % | 51 k€ | 186 %/an | **+136 %** (Rennes) |
+  | bois-meubles | menuiserie | 0 à 4 % | 20–25 % | 75 k€ | 213–269 %/an | **+103 %** |
+  | élevage-viande | abattoir (Rennes ; ailleurs le bétail vient de loin) | 5 % | 12 % | 69 k€ | 242 %/an | **+101 %** |
+  | céréales-pain | boulangerie | 0 à 2 % | 18–19 % | 52 k€ | 132–136 %/an | +56 % |
+  | acier-électroménager | atelier | 0 à 4 % | 21–27 % | 79 k€ | 136–190 %/an | +37 % |
+  | betterave-sucre | ferme à betteraves | 2 à 39 % | 20–21 % | 69 k€ | 82–86 %/an | +22 % |
+  | ciment-béton | centrale à béton | 1 à 7 % | 13–14 % | 49 k€ | 126–141 %/an | **−4 %** (Paris −25 %) |
+  | papier-emballages | cartonnerie | **18 à 95 %** | 13 % | 75 k€ | 189–193 %/an | **−18 %** |
+
+  - Lecture : **à pleine capacité, toutes les filières rapportent 70 à 270 %/an** aux prix de départ (après loyer et amortissement). L'écart mesuré ne vient donc pas de la structure des coûts, mais de ce que le robot **vend réellement** sur l'année (volume et prix réalisé). Deux causes communes :
+    1. **Le coût du capital absent chez les PNJ** (cause 1, corrigée ici) : le prix PNJ des filières à forte part de terrain et de capital était trop bas pour un joueur qui paie tout.
+    2. **La profondeur du marché** : un site débutant fait 0 à 5 % de la demande de la ville en pain, meubles, fromage, viande (le joueur vend tout au prix du PNJ : filières « trop rentables ») mais 18 à 95 % en emballages (sa production fait baisser le prix ; le PNJ, dont le stock monte, baisse le sien jusqu'au plancher) : filière « trop faible ». Ce n'est pas un défaut du jeu (un petit marché rapporte moins à qui l'inonde, c'est l'économie voulue) : **pas de rustine**. Le béton à Paris (−25 %) reste à expliquer : un PNJ très gros (123 emplacements, 17 189 €/jour de loyer) et des concurrents PNJ ; le nouveau tableau du rapport le dira. Le sable fait exception à la cause 2 (marge statique basse, +139 % mesuré) : son prix PNJ était gonflé par le salaire de la sablière (corrigé, prix −11 %).
+  - **Ajout au banc** : tableau « Économie des producteurs par filière » (prix réalisé ÷ prix de départ, ÷ coût complet, ÷ coût du PNJ ; capital ; capacité ÷ demande de la ville ; rotation du capital ; rendement) pour vérifier ces deux causes sur le passage annuel.
+- **Pilotes de 45 jours** (2 graines, ancienne règle → nouvelle ; rendement annualisé médian ; 45 jours surestiment la mise en route) : céréales-pain 53 → 81 %, bois-meubles 102 → 118 %, betterave-sucre 63 → 106 %, élevage-viande −49 → −17 %, acier-électroménager 68 → 83 %, ciment-béton 24 → 48 %, sable-verre 151 → 66 %, papier-emballages 54 → 77 %, pétrole 65 → 75 %, vigne-vin 58 → 96 %, électricité 8 → 15 %, lait-fromage 124 → 148 %. Producteurs (médiane) 53 → 73 %.
+- **Effet attendu sur le passage annuel** (graines 1 à 5) : béton −4 → **+5 à +20 %** (Paris −25 → −10 à +5 %) ; papier-emballages −18 → **−5 à +15 %** (Marseille exclue, prix +9,6 %) ; sable-verre +139 → **+60 à +100 %** ; betterave-sucre +22 → +35 à +55 % ; céréales-pain +56 → +65 à +85 % ; acier-électroménager +37 → +45 à +60 % ; bois-meubles +103 → +105 à +125 % ; lait-fromage +136 → +140 à +160 % ; élevage-viande +101 → +100 à +120 %. Médiane des producteurs : en hausse de 10 à 20 points. **Risque** : dépasser la borne haute de la cible (80 %) ; si c'est le cas, la cause est la profondeur des gros marchés (cause 2), pas la marge PNJ.
+- **Décision** : reporté dans `regles/` (salaire de la sablière) et dans le moteur (loyer, amortissement). À mesurer au passage annuel.
+
+### 2026-12-06 — Tour 3, B : le spéculateur ne gagne rien (+0,0 %)
+
+- **Décomposition** (pilotes de 45 jours, graines 1 et 2, avant et après les corrections ; gain = cours ÷ coût du stock − 1 à la décision de vendre, avant taxes de 0,3 % par échange et loyer) :
+
+  | Pari | Où | Gain | Commentaire |
+  |---|---|---|---|
+  | Boom immobilier → béton | Paris | **+8 %** sur 1 m³ (avant) → **+112 %** sur 103 m³ (après) | bug du robot corrigé (voir plus bas) |
+  | Gel des vignes → raisin | Lyon | **+38 %** | ordre servi à 24–47 % seulement (profondeur du marché, plafond d'achat) |
+  | Salon de la maison → meubles | Lyon | **+8 à +9 %** | |
+  | Vague de froid / envolée du pétrole → carburant | Marseille | **+35 à +91 %** (−8 % une fois) | le port se vide : le prix s'envole |
+  | Vague de froid / envolée du pétrole → carburant | Paris, Lyon | **−3 à +5 %** (souvent +1 à +2 %) | essentiel : marge PNJ plafonnée à coût × 1,07 ; le pétrole ne fait que 34 % du coût (accise) et passe lentement dans le prix (stocks achetés avant) |
+
+  - Loyer de la réserve : 35 à 98 €/jour (Lille à Paris), soit 13 à 36 %/an d'un capital de 100 000 € : le poste fixe le plus lourd.
+- **Part du robot** (corrigée) :
+  1. **Mesure** : la moitié des spéculateurs ne s'installaient pas (Rennes, Lille : 3 locaux, pris par les producteurs de la grille ; parfois Lyon) et comptaient pour 0 % : c'est ce qui fixait la médiane à **exactement +0,0 %**. Ils sont maintenant « non installés » (exclus de la graine, raison donnée).
+  2. **Prix normal pollué** : la moyenne de la semaine gardait le prix gonflé de l'événement précédent ; le robot rachetait au plus haut (carburant à 175 € à Paris pour un normal de 150 €). Le prix normal ne retient plus que les heures où aucun événement annoncé ne pousse le produit.
+  3. **Pari fermé trop tôt** : le premier lot servi moins cher que le cours affichait +8 % et la vente supprimait l'ordre d'achat (boom de Paris fermé après 1 m³ de béton). La position n'est jugée qu'une fois l'achat terminé (lot complet ou délai écoulé).
+  4. **Paris répétés qui ne paient pas** : le robot rejouait le carburant à Paris et à Lyon à chaque vague de froid. Il se souvient maintenant de ses sorties : un pari (type d'événement, produit) dont les 2 dernières sorties ont rapporté en moyenne moins de 3 % n'est plus rejoué (comme un joueur prévoyant). Test ajouté.
+- **Part du jeu** : aucune correction. Le jeu laisse gagner qui lit bien (béton du boom, raisin gelé, meubles du salon, carburant des ports) et perdre qui se trompe (carburant à Paris : il paie taxes et loyer pour rien). Le plafond des essentiels (rustine recensée) supprime le gain sur le carburant là où les PNJ ont du stock : c'est voulu (protéger les habitants) ; sa cause (offre trop lente) reste dans l'inventaire. Le lissage des prix PNJ et le coût de stockage (énergie de la réserve : quelques dizaines d'euros) ne pèsent pas. Le loyer de la réserve est un vrai coût, le même que pour tout local.
+- **Ajout au banc** : tableau « Paris du spéculateur sur événements » (par événement et produit : nombre, gain médian, min/max, part servie, durée, ignorés, abandonnés).
+- **Effet attendu** (passage annuel) : spéculateur « événements » de +0,0 % à **+10 à +40 %/an** en médiane (Marseille et Paris gagnent sur les gros paris ; Paris et Lyon cessent de perdre sur le carburant après 2 essais) ; dispersion forte (−30 à +150 %), normale pour un métier de pari. Spéculateur « moyenne » : inchangé (−20 à −45 % sur 45 jours, surtout le loyer) ; il n'achète que sous la moyenne : à revoir au tour suivant si le passage annuel le confirme.
+- **Décision** : appliqué (robots et banc ; aucune règle du jeu modifiée).
+
+### 2026-12-06 — Tour 3 : emplacements réservés aux joueurs (vérification, aucun changement)
+
+- 155 emplacements pour les joueurs dans les 20 villes : **84 locaux, 71 terrains** (Paris 14 / 10, Marseille 7 / 5, Lyon et Toulouse 5 / 4, 4 villes à 4 / 3, les 12 autres à 3 / 3). Le nombre est fixe (il ne grandit pas). Les établissements PNJ du socle ne les prennent pas (zones à part) ; un concurrent PNJ (6 au plus dans le monde, 1 par ville) en laisse toujours 2 libres.
+- **20 joueurs** : au plus 3 entreprises chacun ; avec 1 à 3 sites par joueur, 20 à 60 emplacements sur 155. **Suffisant au total.** Mais la place est **locale** : dans 12 villes, 3 locaux et 3 terrains seulement ; 3 joueurs suffisent à remplir les locaux de Rennes (c'est ce que fait la grille du banc : les spéculateurs n'y trouvent plus de réserve). À surveiller dans le vrai jeu (occupation par ville) quand on traitera les « emplacements libres ».
+
 ### 2026-12-05 — Bilan du tour 1 (passage « tour 1 - demarrage reseau pnj »)
 
 Passage : beta, commit `a72135b`, complet, grille de robots, graines 1 à 5, 365 jours.

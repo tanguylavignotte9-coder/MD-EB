@@ -43,7 +43,7 @@ class VuesPnj {
     const tp = R.temperamentParId[a.temp] || null;
     const u = `€/${R.ressourceParId[a.produit].symbole}`;
     return explique(euros(a.prixVente), u, [
-      ligne('Coût de revient (intrants, électricité, salaires, entretien et usure provisionnés)', euros(a.coutUnitaire), u),
+      ligne('Coût de revient (intrants, électricité, salaires, entretien et usure provisionnés, loyer des emplacements, amortissement du site)', euros(a.coutUnitaire), u),
       ligne(`Marge visée : ${pct(P.margeCible)} % × le tempérament « ${tp ? tp.nom : 'neutre'} » (×${tp ? tp.marge : 1})`, pct(P.margeCible * (tp ? tp.marge : 1)), '%', '×'),
       ligne(`Stock : ${a.ratioStock !== undefined ? pct(a.ratioStock) : '—'} % de la cible — plus il est bas, plus le prix monte`, arrondi(a.facteurStock || 1, 3), '', '×'),
       a.facteurTemperament && a.facteurTemperament !== 1 ? ligne(a.baisseEnCours ? `Baisse ciblée contre un concurrent voisin (−${pct(a.baisseEnCours)} %) et autres réactions` : 'Réaction du tempérament (rumeur, entente avec un partenaire)', arrondi(a.facteurTemperament, 3), '', '×') : null,

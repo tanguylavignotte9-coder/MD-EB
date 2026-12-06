@@ -270,12 +270,31 @@ function evaluer(o, scenario, runs, R) {
       const parRun = runs.map((r) => ko.filter((x) => x.run === r).length / Math.max(1, cas.filter((x) => x.run === r).length));
       const d = distribution(parRun);
       const v = decisive(d, o.decision, 'haut');
-      res.seuil = ess ? `retour ≥ ${pc0(o.seuil, 0)} en ${o.joursMax} jours au plus` : `retour dans ±${pc0(o.tolerance, 0)} du niveau d'avant en moins de ${o.joursMax} jours`;
+      res.seuil = ess ? `retour ≥ ${pc0(o.seuil, 0)} en ${o.joursMax} jours au plus` : `retour dans ±${pc0(o.tolerance, 0)} du niveau normal en moins de ${o.joursMax} jours`;
       res.valeur = `${ko.length} retour(s) trop lent(s) sur ${cas.length} (part décisive ${pc0(v)})`;
       res.distribution = { partTropLents: d, joursRetour: distribution(cas.map((x) => (x.joursRetour === null ? NaN : x.joursRetour))) };
       res.grainesEnEchec = echec(runs.filter((r) => ko.some((x) => x.run === r)).length);
       res.statut = v === 0 || v === null ? 'atteint' : 'non atteint';
       res.detail = `durée de retour : médiane ${res.distribution.joursRetour.mediane ?? '—'} j, max ${res.distribution.joursRetour.max ?? '—'} j ; ${ko.filter((x) => x.joursRetour === null).length} jamais revenus avant la fin`;
+      if (!ess) {
+        // Tour 3 : comparaison avec l'ancienne référence (7 jours avant l'événement, même pollués par un autre événement).
+        const tous = runs.flatMap((r) => r.prix.recuperations.map((x) => ({ ...x, run: r })));
+        const anciens = tous.filter((x) => x.ancien && x.ancien.observable);
+        const anciensKo = anciens.filter((x) => x.ancien.joursRetour === null || x.ancien.joursRetour > o.joursMax);
+        const cleCas = (x) => `${x.run.graine}|${x.run.scenario}|${x.evenement}|${x.marche}`;
+        const encoreKo = new Set(ko.map(cleCas));
+        const fauxPositifs = anciensKo.filter((x) => !encoreKo.has(cleCas(x)));
+        res.comparaisonReference = {
+          ancienne: { cas: anciens.length, tropLents: anciensKo.length, jamais: anciensKo.filter((x) => x.ancien.joursRetour === null).length },
+          nouvelle: { cas: cas.length, tropLents: ko.length, jamais: ko.filter((x) => x.joursRetour === null).length },
+          fauxPositifs: fauxPositifs.length,
+          dontEcartes: fauxPositifs.filter((x) => x.ecarte).length,
+          dontInterrompus: fauxPositifs.filter((x) => x.interrompu).length,
+          fauxJamais: fauxPositifs.filter((x) => x.ancien.joursRetour === null).length,
+        };
+        const c = res.comparaisonReference;
+        res.detail += ` ; référence = niveau normal (derniers jours sans aucun événement sur ce marché). Avec l'ancienne référence (7 jours avant, même pendant un autre événement) : ${c.ancienne.tropLents} trop lents dont ${c.ancienne.jamais} jamais revenus ; ${c.fauxPositifs} faux positifs (${c.dontEcartes} jamais vraiment écartés du niveau normal, ${c.dontInterrompus} interrompus par un autre événement, ${c.fauxJamais} « jamais revenus »)`;
+      }
       const parCle = {};
       for (const x of ko) { const k = `${x.type}|${ess ? `${x.ville}|${x.produit}` : x.marche}`; (parCle[k] = parCle[k] || []).push(x); }
       for (const xs of Object.values(parCle).sort((a, b) => b.length - a.length).slice(0, 8)) {

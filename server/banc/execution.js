@@ -24,7 +24,7 @@ const ordres = require('../moteur/ordres');
 const lieux = require('../moteur/lieux');
 const valorisation = require('../moteur/valorisation');
 const { creerMonde, injecter } = require('./monde');
-const { produitsDirects } = require('./etiquetage');
+const { produitsDirects, zone, referencePropre } = require('./etiquetage');
 const { analyserSimulation } = require('./analyse-simulation');
 const { H } = require('../constantes');
 
@@ -87,6 +87,13 @@ function executerSimulation(job, options = {}) {
   const instru = { echangesAppels: 0, echangesMsEchantillon: 0, relevesMs: 0, suiviMs: 0 };
   const noter = (cle, debut) => { instru[cle] += Number(process.hrtime.bigint() - debut) / 1e6; };
   const compterEchange = (e) => {
+    // Ventes des robots (tour 3) : quantité et valeur par produit, pour le prix réalisé et le coût complet.
+    const nomVendeur = e.vendeur && entRobot.get(e.vendeur.id);
+    if (nomVendeur) {
+      const v = robotsSuivi[nomVendeur].vendu;
+      const x = v[e.marche.produit] || (v[e.marche.produit] = { q: 0, valeur: 0 });
+      x.q += e.q; x.valeur += e.q * e.prix;
+    }
     let m = echangesJour.get(e.marche);
     if (!m) { m = { a: {}, v: {} }; echangesJour.set(e.marche, m); }
     const ca = cat(e.acheteur); const cv = cat(e.vendeur);
@@ -114,7 +121,7 @@ function executerSimulation(job, options = {}) {
   const incidents = [];
   const episodes = new Map(); // `${ville}|${produit}` → { debut, pire, n }
   const robotsSuivi = {};
-  for (const nom of Object.keys(robots)) robotsSuivi[nom] = { patrimoine: [], postes: {}, analytique: {}, missions: [] };
+  for (const nom of Object.keys(robots)) robotsSuivi[nom] = { patrimoine: [], postes: {}, analytique: {}, missions: [], vendu: {} };
   const entRobot = new Map();
   const missionsVues = new Set();
   const tailles = [];
@@ -286,8 +293,16 @@ function executerSimulation(job, options = {}) {
   // directement et qui ne sont pas revenus à ±tolerance de leur niveau d'avant, on capture le prix, le coût
   // du stock des vendeurs, l'offre et les sites PNJ fermés pendant l'événement.
   const oPR = objectifs.objectifs.find((o) => o.id === 'prix.recuperation') || {};
+  const propagation = objectifs.propagation;
+  const chauffe = (objectifs.periodeChauffe && objectifs.periodeChauffe.joursIgnores) || 0;
   const recuperationsVues = new Set();
   const jourDe = (t) => { let k = 1; while (k + 1 < debutsJours.length && debutsJours[k + 1] <= t) k += 1; return k; };
+  // Influence des événements vus sur un marché (même règle que l'étiquetage du rapport, récupération comprise).
+  const zones = new Map();
+  const zoneDe = (ev) => { if (!zones.has(ev.id)) zones.set(ev.id, zone(R, ev, propagation)); return zones.get(ev.id); };
+  const touche = (ev, k) => { const z = zoneDe(ev); return z.direct.has(k) || z.indirect.has(k); };
+  const influence = (k, x) => [...evenementsVus.values()].some((ev) => { const a = jourDe(ev.debutT); const b = ev.finT ? jourDe(ev.finT) : Infinity; return x >= a && x <= b + (propagation.joursRecuperation || 0) && touche(ev, k); });
+  const autreEnCours = (k, x, id) => [...evenementsVus.values()].some((ev) => ev.id !== id && x >= jourDe(ev.debutT) && (!ev.finT || ev.finT > etat.dernierPas || x <= jourDe(ev.finT)) && touche(ev, k));
   function capturerRetoursLents(d) {
     if (!oPR.joursMax) return;
     for (const ev of evenementsVus.values()) {
@@ -302,9 +317,11 @@ function executerSimulation(job, options = {}) {
         const k = `${v}|${p}`;
         const i = marches.indexOf(k);
         if (i < 0) continue;
-        const avant = releves.slice(Math.max(0, d1 - 8), Math.max(0, d1 - 1)).map((r) => r.prix[i]).filter((x) => !Number.isNaN(x));
-        if (!avant.length) continue;
-        const ref = avant.reduce((a, b) => a + b, 0) / avant.length;
+        // Niveau NORMAL (tour 3) : derniers jours où aucun événement n'influençait ce marché, sinon le prix de départ ;
+        // pas de diagnostic si un autre événement touche encore ce marché (le retard n'est pas le sien).
+        const propre = referencePropre((x) => (releves[x - 1] ? releves[x - 1].prix[i] : NaN), (x) => !influence(k, x), d1, { debut: chauffe + 1 });
+        const ref = propre ? propre.niveau : (R.prixDepart[v] && R.prixDepart[v][p]) || null;
+        if (!ref || autreEnCours(k, d, ev.id)) continue;
         const prix = etat.marches[k].dernierPrix;
         if (prix == null || Math.abs(prix / ref - 1) <= oPR.tolerance) continue;
         cas.push({ v, p, ref, ecart: prix / ref - 1 });

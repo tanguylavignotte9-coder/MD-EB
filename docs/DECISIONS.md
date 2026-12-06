@@ -9,6 +9,7 @@ Ce document a deux parties : d'abord **les règles en vigueur** (l'état actuel,
 - [Règles en vigueur (v1.0)](#règles-en-vigueur-v10)
 - [Ce qui reste abstrait (v1.0)](#ce-qui-reste-abstrait-v10)
 - [Fichiers renommés en V1](#fichiers-renommés-en-v1)
+- [Tour d'équilibrage n° 3](#tour-déquilibrage-n-3)
 - [Tour d'équilibrage n° 2](#tour-déquilibrage-n-2)
 - [Tour d'équilibrage n° 1](#tour-déquilibrage-n-1)
 - [Version 1.0 — Stabilisation](#version-10--stabilisation)
@@ -36,7 +37,7 @@ Résumé de ce qui est vrai aujourd'hui, par thème. Les valeurs sont dans `regl
 | **Production des joueurs** | Recette × employés ; salaires versés aux habitants ; électricité au prix rendu de l'heure ; usure et entretien des sites | P2, P4, P5 |
 | **Transport** | Capacité en t et m³, conditionnements (général, liquide, alimentaire, vrac) ; temps de conduite, pauses, repos (`transport.*`) ; carburant physique ; révisions ; navettes | P2, P4 |
 | **Fret** | Payé par l'expéditeur (habitants de destination, négociant ou joueur), jamais créé ; lots des négociants réservés aux joueurs quelques heures (`fretPnj.delaiPublicationH`), à un prix qui monte par enchère (`fretPnj.partDepartEnchere`) jusqu'au coût de revient du transporteur PNJ (`fretPnj.margeTransporteurPnj`, `fretPnj.tauxUtilisation`), puis convoi PNJ payé à ce plafond | P2, P4, tour 2 |
-| **PNJ** | Mêmes règles que les joueurs (coûts, carnet, anti-accaparement, comptabilité) ; établissements possédés par des sociétés à tempérament ; ils investissent, ferment, sont repris ; jamais de création d'argent ni de marchandise | P3, P4, P5 |
+| **PNJ** | Mêmes règles que les joueurs (coûts, carnet, anti-accaparement, comptabilité) ; établissements possédés par des sociétés à tempérament ; ils investissent, ferment, sont repris ; jamais de création d'argent ni de marchandise ; un établissement paie le loyer de ses k emplacements aux habitants et compte l'amortissement de sa construction dans son coût de revient | P3, P4, P5, tour 3 |
 | **Emplacements** | Nombre limité par ville ; chaque ville garde des emplacements libres pour les joueurs (`pnj.reserveJoueursParTaille`) ; les PNJ ont leurs zones industrielles | P2, P5 |
 | **Monde vivant** | Saisons (facteurs mensuels interpolés) ; événements tirés à l'heure avec rumeurs plus ou moins fiables ; période calme au début (`evenements.joursCalmeDebut`) ; concurrents PNJ | P3 |
 | **Occasion** | Revente à un PNJ (décote) ou à un joueur (prix convenu) ; sites et véhicules PNJ usagés rachetables | P3, P5 |
@@ -73,6 +74,23 @@ L'historique ci-dessous cite les noms de fichiers de son époque. Correspondance
 | grille de robots dans `server/banc/monde.js` | `server/robots/grille.js` |
 | `scripts/simuler.js`, `simuler-p2.js` … `simuler-p5.js` (`npm run simuler*`) | supprimés : remplacés par le banc (`npm run banc`) et `npm run empreinte` |
 | `docs/RAPPORT-SIMULATION*.md`, `docs/RAPPORT-BANC-DEMO.md` | `docs/historique/` |
+
+# Tour d'équilibrage n° 3
+
+Rapport de départ : « tour 2 - fret beton robots » (beta, commit `18ac888`, 5 graines, 365 jours). Le détail et les mesures sont dans [`JOURNAL-EQUILIBRAGE.md`](JOURNAL-EQUILIBRAGE.md).
+
+| Décision | Raison |
+|---|---|
+| Un établissement PNJ paie le **loyer** de ses k emplacements (loyer d'un emplacement type de sa ville et de sa taille, variation moyenne), versé aux habitants, et compte l'**amortissement** de sa construction (k × coût de construction et matériaux ÷ durée de vie) ; les deux entrent dans son coût de revient, son prix, son plancher, ses décisions (agrandir, fermer, reprendre) et l'infobulle de son prix ; les prix de départ en tiennent compte | « Mêmes règles pour tous » : il occupait une zone gratuite, sur un seul emplacement quelle que soit sa taille, sans coût du capital ; son prix était trop bas pour un joueur qui paie tout. Modèle le plus simple : un loyer (pas d'achat de terrain), proportionnel à la taille, à la place d'une zone gratuite |
+| Pas de loyer pendant un chantier ni après l'abandon ; au plus un jour d'arriéré | Comme un emplacement pas encore occupé ; pas de dette qui grossit sans fin |
+| Migration de l'état **v5 → v6** : les établissements créés en partie reçoivent loyer et amortissement, calculés comme à leur création | Une partie existante doit se charger |
+| `recettes.sabliere.salaireParUnite` 1000 → **680** | Convention : salaire PNJ par unité ≈ salaire d'un joueur à plein effectif ÷ 0,85 ; la sablière était à 0,58 depuis la hausse de sa capacité en P5 (test ajouté) |
+| Pas de correction de la « profondeur du marché » (un site débutant pèse 0 à 5 % d'un gros marché, 18 à 95 % d'un petit) | Ce n'est pas un défaut : un petit marché rapporte moins à qui l'inonde. On mesure d'abord (nouveau tableau du rapport) |
+| Banc : retour des prix jugé par rapport au **niveau normal** du marché (7 derniers jours sans aucun événement, à défaut le prix de départ) ; retour interrompu par un autre événement non jugé ; le rapport compte les faux positifs de l'ancienne référence | Le « niveau d'avant » était gonflé quand un autre événement était en cours (béton de Grenoble « jamais revenu ») |
+| Banc : une case est non viable si personne n'achète le produit dans la ville ; un spéculateur sans réserve est « non installé » ; tableaux « Économie des producteurs par filière » et « Paris du spéculateur » | Distinguer l'impossible du mal joué ; décomposer les résultats |
+| Robot spéculateur : prix normal pris aux heures calmes ; position jugée une fois l'achat terminé ; ne rejoue plus un pari dont les 2 dernières sorties ont rapporté moins de 3 % en moyenne | Un robot joue comme un joueur prévoyant (pas une règle du jeu) |
+| **Pas de changement** du plafond des essentiels, du lissage des prix PNJ ni du loyer de la réserve pour la spéculation | Le jeu laisse déjà gagner qui lit bien (béton du boom +112 %, raisin gelé +38 %) ; le carburant plafonné là où les PNJ ont du stock protège les habitants (rustine recensée, cause dans l'inventaire) |
+| Empreinte : `8ce67ffaa40f5af2` → `5db424fa00de3cf1` | Changement voulu : loyer et amortissement des PNJ, sablière, robots |
 
 # Tour d'équilibrage n° 2
 

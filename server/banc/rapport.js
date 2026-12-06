@@ -245,6 +245,32 @@ function sectionsDetaillees(donnees, R) {
     for (const x of robots.filter((y) => y.installe)) (metiers[x.metier] = metiers[x.metier] || []).push(x.rendementAnnuel);
     md.push('| Métier | Robots | Médiane | 10e centile | 90e centile | Pire | Meilleur |', '|---|---|---|---|---|---|---|');
     for (const [m, xs] of Object.entries(metiers)) { const d = distribution(xs); md.push(`| ${m} | ${d.n} | **${pc(d.mediane)}** | ${pc(d.p10)} | ${pc(d.p90)} | ${pc(d.min)} | ${pc(d.max)} |`); }
+    // Tour 3 : l'économie des producteurs, par filière (médianes des robots installés).
+    const eco = robots.filter((y) => y.installe && y.economie && y.economie.prixRealise);
+    if (eco.length) {
+      const parF = {};
+      for (const x of eco) (parF[x.filiere] = parF[x.filiere] || []).push(x);
+      const med = (xs, f) => quantile(xs.map(f).filter((y) => y !== null && Number.isFinite(y)), 0.5);
+      md.push('', 'Économie des producteurs par filière (médiane des robots) : **prix réalisé** (ventes ÷ quantité vendue) contre **coût complet** du robot par unité vendue (ventes − résultat : intrants, salaires, loyer, énergie, amortissement, transport, stocks) et coût de revient du PNJ local ; **capital** du site (travaux et matériaux) ; capacité du site rapportée à la **demande de la ville** au départ ; **rotation** = chiffre d\'affaires annuel ÷ capital du site.', '');
+      md.push('| Filière | Robots | Prix réalisé / prix de départ | Prix réalisé / coût complet | Prix réalisé / coût PNJ | Capital du site | Capacité / demande ville | Rotation du capital | Rendement |', '|---|---|---|---|---|---|---|---|---|');
+      for (const [f, xs] of Object.entries(parF).sort()) {
+        const e = (x) => x.economie;
+        md.push(`| ${f} | ${xs.length} | ×${num(med(xs, (x) => e(x).prixRealise / e(x).prixDepart), 2)} | ×${num(med(xs, (x) => e(x).prixRealise / e(x).coutComplet), 2)} | ${e(xs[0]).coutPnj ? `×${num(med(xs, (x) => (e(x).coutPnj ? e(x).prixRealise / e(x).coutPnj : null)), 2)}` : '—'} | ${num(med(xs, (x) => e(x).capitalSite))} € | ${pc0(med(xs, (x) => e(x).partDemandeVille), 0)} | ×${num(med(xs, (x) => (e(x).qVendueJour * e(x).prixRealise * 365) / Math.max(1, e(x).capitalSite)), 1)} | ${pc(med(xs, (x) => x.rendementAnnuel), 0)} |`);
+      }
+    }
+    // Tour 3 : les paris du spéculateur sur événements, par (événement, produit), toutes graines.
+    const paris = robots.filter((y) => y.installe && Array.isArray(y.paris)).flatMap((y) => y.paris.map((p) => ({ ...p, ville: y.ville })));
+    if (paris.length) {
+      const parCle = {};
+      for (const p of paris) (parCle[`${p.evenement || '?'} → ${p.produit}`] = parCle[`${p.evenement || '?'} → ${p.produit}`] || []).push(p);
+      md.push('', 'Paris du spéculateur sur événements (toutes graines et villes) : gain à la décision de vendre (cours ÷ coût du stock − 1, avant taxes et loyer), part de l\'ordre d\'achat servie, durée ; « ignorés » = paris que le robot ne rejoue plus parce que ses derniers ont trop peu rapporté ; « abandonnés » = ordre d\'achat pas servi.', '');
+      md.push('| Événement → produit | Paris | Gain médian | Gain min / max | Servi (médiane) | Durée médiane | Ignorés | Abandonnés | Ouverts à la fin |', '|---|---|---|---|---|---|---|---|---|');
+      for (const [k, xs] of Object.entries(parCle).sort((a, b) => b[1].length - a[1].length).slice(0, 20)) {
+        const faits = xs.filter((x) => x.gain != null);
+        const g = faits.map((x) => x.gain);
+        md.push(`| ${k} | ${faits.length} | ${g.length ? pc(quantile(g, 0.5), 1) : '—'} | ${g.length ? `${pc(Math.min(...g), 0)} / ${pc(Math.max(...g), 0)}` : '—'} | ${faits.length ? pc0(quantile(faits.map((x) => x.servi), 0.5), 0) : '—'} | ${faits.length ? `${num(quantile(faits.map((x) => x.heures), 0.5))} h` : '—'} | ${xs.filter((x) => x.ignore).length} | ${xs.filter((x) => x.abandon).length} | ${xs.filter((x) => x.enCours).length} |`);
+      }
+    }
     const non = robots.filter((x) => !x.installe);
     if (non.length) md.push('', `Robots non installés (exclus de la graine où ils ont échoué seulement ; jugé à la création du monde) : ${non.slice(0, 12).map((x) => `${x.nom} (graine ${x.graine} : ${x.raisonNonInstalle || 'raison inconnue'})`).join(' ; ')}${non.length > 12 ? ` ; et ${non.length - 12} autre(s)` : ''}.`);
     const tombes = robots.filter((x) => x.installe && x.finEntreprise);
@@ -318,6 +344,11 @@ function sectionsDetaillees(donnees, R) {
   }
   const rp = runs.flatMap((r) => r.prix.recuperations.filter((x) => x.observable));
   md.push(`Pendant un événement : ${quantile(runs.map((r) => r.prix.pendant.dehors), 0.5)} marché-jours hors bornes (médiane). Retour après événement : ${rp.length} marchés écartés de plus de la tolérance ; retour médian ${quantile(rp.map((x) => (x.joursRetour == null ? NaN : x.joursRetour)), 0.5) ?? '—'} j, jamais revenus : ${rp.filter((x) => x.joursRetour == null).length}.`, '');
+  const oRecPrix = donnees.objectifs.find((x) => x.id === 'prix.recuperation' && x.scenario === principal);
+  if (oRecPrix && oRecPrix.comparaisonReference) {
+    const c = oRecPrix.comparaisonReference;
+    md.push(`Niveau de référence du retour : le **niveau normal** du marché (moyenne de ses derniers jours sans aucun événement, à défaut le prix de départ) ; un retour interrompu par un autre événement n'est pas jugé. Avec l'ancienne référence (7 jours avant le début, même pendant un autre événement), toutes graines : ${c.ancienne.tropLents} retours trop lents dont ${c.ancienne.jamais} « jamais revenus » ; avec la nouvelle : ${c.nouvelle.tropLents} dont ${c.nouvelle.jamais}. Faux positifs de l'ancienne : **${c.fauxPositifs}** (${c.dontEcartes} jamais écartés du niveau normal, ${c.dontInterrompus} interrompus par un autre événement, ${c.fauxJamais} « jamais revenus »).`, '');
+  }
 
   // Électricité
   md.push('### Électricité et congestion', '');
@@ -360,7 +391,7 @@ function sectionsDetaillees(donnees, R) {
   const tousEv = donnees.simulationsDetail.flatMap((r) => r.evenements.filter((x) => x.amplitude).map((x) => ({ ...x, scenario: r.scenario, graine: r.graine })));
   if (!tousEv.length) md.push('Aucun événement survenu.', '');
   else {
-    md.push('Par type (toutes graines et tous scénarios, isolés compris) : écart de prix maximal sur les marchés directs (par rapport aux 7 jours d\'avant), marchés indirects qui ont bougé de plus de la tolérance, essentiel au plus bas, durée de retour des prix (médiane / max, jours après la fin).', '');
+    md.push('Par type (toutes graines et tous scénarios, isolés compris) : écart de prix maximal sur les marchés directs (par rapport aux 7 jours d\'avant), marchés indirects qui ont bougé de plus de la tolérance, essentiel au plus bas, durée de retour des prix vers leur niveau normal (médiane / max, jours après la fin).', '');
     md.push('| Événement | Survenus | Écart direct (médiane) | Indirects touchés (médiane) | Essentiel au plus bas | Retour des prix (méd. / max) |', '|---|---|---|---|---|---|');
     const parType = {};
     for (const x of tousEv) (parType[x.type] = parType[x.type] || []).push(x);
